@@ -15,7 +15,11 @@
 //! los mandos de D-Bus se reenvian al JS como eventos Tauri `mpris://command`.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::path::Path;
 use std::sync::Arc;
+
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -28,7 +32,7 @@ const BUS_NAME: &str = "org.mpris.MediaPlayer2.bookosplayer";
 const OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
 const NO_TRACK: &str = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct Track {
     /// Ruta del fichero; es la clave con la que el JS identifica todo.
     pub path: String,
@@ -71,7 +75,10 @@ impl Track {
             m.insert("mpris:artUrl".into(), Value::from(self.art_url.clone()));
         }
         m.insert("xesam:title".into(), Value::from(self.title.clone()));
-        m.insert("xesam:artist".into(), Value::from(vec![self.artist.clone()]));
+        m.insert(
+            "xesam:artist".into(),
+            Value::from(vec![self.artist.clone()]),
+        );
         m.insert("xesam:album".into(), Value::from(self.album.clone()));
         m.insert("xesam:url".into(), Value::from(file_uri(&self.path)));
         m
@@ -90,6 +97,40 @@ fn file_uri(path: &str) -> String {
         .replace('#', "%23")
         .replace('?', "%3F");
     format!("file://{escaped}")
+}
+
+// Android rechaza data: y KDE Connect solo transfiere archivos locales.
+// El hash del contenido cambia la URL cuando llega una portada nueva de la misma pista.
+fn cache_art_url(art_url: &str, cache: &Path) -> Result<String, String> {
+    if !art_url.starts_with("data:") {
+        return Ok(art_url.to_owned());
+    }
+    let (header, encoded) = art_url.split_once(',').ok_or("Portada sin datos")?;
+    let extension = match header {
+        "data:image/jpeg;base64" => "jpg",
+        "data:image/png;base64" => "png",
+        "data:image/webp;base64" => "webp",
+        "data:image/gif;base64" => "gif",
+        _ => return Err("Formato de portada no compatible con MPRIS".into()),
+    };
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    art_url.hash(&mut hash);
+    let path = cache.join(format!("{:016x}.{extension}", hash.finish()));
+    if !path.exists() {
+        let bytes = STANDARD
+            .decode(encoded)
+            .map_err(|e| format!("Portada inválida: {e}"))?;
+        std::fs::create_dir_all(cache)
+            .map_err(|e| format!("No se pudo crear la caché de portadas: {e}"))?;
+        let temporary = path.with_extension(format!("{:?}.tmp", std::thread::current().id()));
+        std::fs::write(&temporary, bytes)
+            .map_err(|e| format!("No se pudo guardar la portada: {e}"))?;
+        std::fs::rename(temporary, &path)
+            .map_err(|e| format!("No se pudo publicar la portada: {e}"))?;
+    }
+    tauri::Url::from_file_path(path)
+        .map(String::from)
+        .map_err(|_| "La ruta de la portada no es absoluta".into())
 }
 
 /// Espejo del estado que empuja el front.
@@ -119,6 +160,22 @@ impl PlayerState {
             return None;
         }
         self.queue.get(self.index as usize)
+    }
+
+    pub fn cache_artwork(&mut self) -> Result<(), String> {
+        let cache = dirs::cache_dir()
+            .ok_or("No se encontró el directorio de caché")?
+            .join("bookos-player/mpris-art");
+        for track in &mut self.queue {
+            track.art_url = match cache_art_url(&track.art_url, &cache) {
+                Ok(url) => url,
+                Err(error) => {
+                    log::warn!("No se pudo publicar la portada de {}: {error}", track.path);
+                    String::new()
+                }
+            };
+        }
+        Ok(())
     }
 
     fn find(&self, id: &ObjectPath<'_>) -> Option<&Track> {
@@ -289,7 +346,8 @@ impl PlayerIface {
 
     #[zbus(property)]
     async fn set_volume(&self, value: f64) {
-        self.0.command("volume", Some(value.clamp(0.0, 1.0).to_string()));
+        self.0
+            .command("volume", Some(value.clamp(0.0, 1.0).to_string()));
     }
 
     // Position no emite PropertiesChanged por spec: los clientes la preguntan
@@ -493,11 +551,10 @@ impl Mpris {
     pub async fn publish(&self, new_state: PlayerState) -> zbus::Result<()> {
         let (track_changed, queue_changed, seeked_to) = {
             let mut s = self.shared.state.lock().await;
-            let old_current = s.current().map(|t| t.path.clone());
+            let metadata_changed = s.current() != new_state.current();
             let old_queue: Vec<String> = s.queue.iter().map(|t| t.path.clone()).collect();
             let old_position = s.position;
 
-            let new_current = new_state.current().map(|t| t.path.clone());
             let new_queue: Vec<String> = new_state.queue.iter().map(|t| t.path.clone()).collect();
             // Un salto de mas de dos segundos hacia atras o hacia delante no es
             // el avance normal de la reproduccion: es un seek.
@@ -506,7 +563,7 @@ impl Mpris {
 
             *s = new_state;
             (
-                old_current != new_current,
+                metadata_changed,
                 old_queue != new_queue,
                 if jumped { Some(position) } else { None },
             )
@@ -571,5 +628,45 @@ impl Mpris {
             .interface::<_, ExtrasIface>(OBJECT_PATH)
             .await?;
         ExtrasIface::favorite_changed(extras.signal_emitter(), track_id, value).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portada_publicada_es_un_archivo_legible_y_la_url_cambia_con_el_contenido() {
+        let cache = std::env::temp_dir().join(format!("bookos-portadas-{}", std::process::id()));
+        let first =
+            cache_art_url("data:image/png;base64,aG9sYQ==", &cache).expect("portada base64 válida");
+        let path = tauri::Url::parse(&first)
+            .expect("URL de archivo válida")
+            .to_file_path()
+            .expect("ruta local");
+        assert_eq!(std::fs::read(path).expect("portada guardada"), b"hola");
+        assert_eq!(
+            first,
+            cache_art_url("data:image/png;base64,aG9sYQ==", &cache).expect("portada cacheada")
+        );
+        assert_ne!(
+            first,
+            cache_art_url("data:image/png;base64,b3RyYQ==", &cache).expect("otra portada válida")
+        );
+        std::fs::remove_dir_all(cache).expect("caché de prueba eliminada");
+    }
+
+    #[test]
+    fn rechaza_base64_invalido_y_conserva_urls_existentes() {
+        let cache = std::env::temp_dir();
+        assert!(cache_art_url("data:image/png;base64,???", &cache).is_err());
+        assert!(cache_art_url("data:text/html;base64,aG9sYQ==", &cache).is_err());
+        for url in [
+            "",
+            "file:///tmp/portada.png",
+            "https://example.org/portada.jpg",
+        ] {
+            assert_eq!(cache_art_url(url, &cache).expect("URL sin conversión"), url);
+        }
     }
 }

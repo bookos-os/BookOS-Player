@@ -41,8 +41,8 @@
     return {
       status,
       position: Math.round((audio.currentTime || 0) * 1e6),
-      // state.volume, no audio.volume: con el grafo de Web Audio montado el nivel
-      // vive en un GainNode y el elemento se queda fijo en 1.
+      // state.volume, no audio.volume: durante un fundido el elemento va a
+      // media rampa y publicaría un volumen que el usuario no ha elegido.
       volume: typeof state.volume === 'number' ? state.volume : 1,
       shuffle: !!state.shuffle,
       loop_status: REPEAT_TO_LOOP[state.repeat] || 'None',

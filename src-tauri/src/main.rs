@@ -481,8 +481,9 @@ static MPRIS: OnceLock<mpris::Mpris> = OnceLock::new();
 
 /// El front empuja aquí su estado en cada cambio de pista, cola o ajuste.
 #[tauri::command]
-async fn mpris_publish(state: mpris::PlayerState) -> Result<(), String> {
+async fn mpris_publish(mut state: mpris::PlayerState) -> Result<(), String> {
     let Some(m) = MPRIS.get() else { return Ok(()) };
+    state.cache_artwork()?;
     m.publish(state).await.map_err(|e| e.to_string())
 }
 
@@ -521,6 +522,108 @@ fn desactivar_zoom_por_pellizco<R: tauri::Runtime>(
     });
 }
 
+/// Qué quiere elegir el frontend. Cada campo es una bandera `--pick-*` de
+/// `bookos-explorer`.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Eleccion {
+    modo: ModoEleccion,
+    #[serde(default)]
+    multiple: bool,
+    #[serde(default)]
+    patrones: Vec<String>,
+    nombre_filtro: Option<String>,
+    titulo: Option<String>,
+    nombre: Option<String>,
+    inicio: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ModoEleccion {
+    Open,
+    Save,
+    Folder,
+}
+
+/// Selector de archivos del sistema: `bookos-explorer` en modo portal
+/// (AI-DESIGN-SYSTEM §9), nunca el diálogo de GTK. `None` es que el usuario
+/// canceló. Sin el explorador instalado devuelve el error `sin-explorador` y
+/// el frontend cae al diálogo de Tauri.
+#[tauri::command]
+async fn elegir_ruta(eleccion: Eleccion) -> Result<Option<Vec<String>>, String> {
+    let salida = std::env::temp_dir().join(format!(
+        "{}-pick-{}-{}.txt",
+        env!("CARGO_PKG_NAME"),
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos()
+    ));
+    let mut orden = std::process::Command::new("bookos-explorer");
+    orden.arg("--bookos-portal").arg(&salida).arg("--pick-mode").arg(match eleccion.modo {
+        ModoEleccion::Open => "open",
+        ModoEleccion::Save => "save",
+        ModoEleccion::Folder => "folder",
+    });
+    if eleccion.multiple {
+        orden.arg("--pick-multiple");
+    }
+    for patron in &eleccion.patrones {
+        orden.arg("--pick-pattern").arg(patron);
+    }
+    for (bandera, valor) in [
+        ("--pick-filter-name", &eleccion.nombre_filtro),
+        ("--pick-title", &eleccion.titulo),
+        ("--pick-name", &eleccion.nombre),
+        ("--pick-start", &eleccion.inicio),
+    ] {
+        if let Some(valor) = valor {
+            orden.arg(bandera).arg(valor);
+        }
+    }
+    let mut hijo = match orden.spawn() {
+        Ok(hijo) => hijo,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("sin-explorador".into()),
+        Err(e) => return Err(e.to_string()),
+    };
+    // Se espera a que el explorador salga y solo entonces se lee: escribe el
+    // fichero justo antes de `exit`, y leerlo en cuanto aparece (lo que hace
+    // el Viewer) puede pillarlo vacío y tomarlo por una cancelación. Es lo
+    // mismo que hace el portal del compositor.
+    tauri::async_runtime::spawn_blocking(move || {
+        let fin = hijo.wait();
+        let texto = std::fs::read_to_string(&salida);
+        // Sin fichero es que se canceló: no hay nada que borrar.
+        let _ = std::fs::remove_file(&salida);
+        fin.map_err(|e| e.to_string())?;
+        let rutas: Vec<String> = texto.unwrap_or_default().lines().map(str::to_owned).collect();
+        Ok((!rutas.is_empty()).then_some(rutas))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bookos_language() -> String {
+    let locale = std::env::var("LANG").unwrap_or_else(|_| "en".into());
+    let Some(home) = std::env::var_os("HOME") else {
+        return if locale.to_lowercase().starts_with("es") { "es" } else { "en" }.into();
+    };
+    let path = std::path::PathBuf::from(home).join(".config/bookos/settings.json");
+    let language = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+        .and_then(|settings| settings.get("AppLanguage").and_then(|value| value.as_str()).map(str::to_owned));
+    match language.as_deref() {
+        Some("es") => "es".into(),
+        Some("en") => "en".into(),
+        _ if locale.to_lowercase().starts_with("es") => "es".into(),
+        _ => "en".into(),
+    }
+}
+
 fn main() {
     log::set_logger(&LOGGER).ok();
     log::set_max_level(log::LevelFilter::Debug);
@@ -545,12 +648,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            elegir_ruta,
             bookos_palette_css,
             load_state,
             save_state,
             read_track_meta,
             scan_folder,
             read_covers,
+            bookos_language,
             detect_system_theme,
             read_audio_bytes,
             get_server_port,

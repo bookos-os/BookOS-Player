@@ -5,8 +5,8 @@ pkgver=0.6.1
 pkgrel=1
 pkgdesc="BookOS Player — reproductor de música"
 arch=('x86_64')
-url="https://github.com/Evelynx08/BookOS-Player"
-license=('MIT')
+url="https://github.com/bookos-os/BookOS-Player"
+license=('LicenseRef-BookOS')
 depends=('webkit2gtk-4.1' 'gtk3' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad')
 # El binario de tauri-cli (cargo-tauri) se asume ya instalado vía `cargo install`,
 # no como paquete de pacman — por eso no está en makedepends.

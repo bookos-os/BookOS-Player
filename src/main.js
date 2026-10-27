@@ -3,9 +3,50 @@
 // ── Tauri ─────────────────────────────────────────────────────────────────
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { getCurrentWindow } = window.__TAURI__.window;
-const { open: dialogOpen } = window.__TAURI__.dialog;
 const appWindow = getCurrentWindow();
+
+// El idioma y el tema se eligen en Ajustes de BookOS, no por ventana.
+for (const id of ["theme-btn", "lang-btn"]) {
+  const control = document.getElementById(id);
+  if (control) control.hidden = true;
+}
+for (const id of ["ui-lang", "seg-theme"]) {
+  const control = document.getElementById(id);
+  control?.closest(".detail-item")?.remove();
+}
+const selectorTema = document.getElementById("themePicker")?.closest(".settings-row");
+if (selectorTema) selectorTema.hidden = true;
+
+
 document.getElementById('app').classList.add('oled-mode');
+
+// Selector de archivos: el explorador de BookOS (AI-DESIGN-SYSTEM §9). Toma las
+// opciones de `dialog.open/save` de Tauri para que, si el explorador no está
+// instalado, pasen tal cual al diálogo de siempre.
+async function elegirRuta(modo, opciones = {}) {
+  const filtros = opciones.filters || [];
+  const exts = filtros.flatMap(f => f.extensions);
+  // Un filtro «*» es «todo»; el explorador solo aplica uno, la unión del resto.
+  const patrones = exts.includes('*') ? [] : exts.map(e => '*.' + e);
+  const ruta = opciones.defaultPath || '';
+  const corte = ruta.lastIndexOf('/');
+  try {
+    const rutas = await window.__TAURI__.core.invoke('elegir_ruta', { eleccion: {
+      modo: opciones.directory ? 'folder' : modo,
+      multiple: !!opciones.multiple,
+      patrones,
+      nombreFiltro: filtros.length === 1 ? filtros[0].name : undefined,
+      titulo: opciones.title,
+      nombre: modo === 'save' && ruta ? ruta.slice(corte + 1) : undefined,
+      inicio: corte > 0 ? ruta.slice(0, corte) : undefined,
+    } });
+    if (!rutas) return null;
+    return opciones.multiple ? rutas : rutas[0];
+  } catch (e) {
+    if (e !== 'sin-explorador') throw e;
+    return window.__TAURI__.dialog[modo](opciones);
+  }
+}
 
 // ── Block native context menu (no "inspect element") ───────────────────────
 // Our custom track menu calls preventDefault + showCtx itself, so this only
@@ -25,8 +66,8 @@ document.addEventListener('keydown', e => {
 }, { passive: false });
 
 // ── i18n ───────────────────────────────────────────────────────────────────
-const LANG = navigator.language.startsWith('es') ? 'es' : 'en';
-const T = {
+let LANG = navigator.language.startsWith('es') ? 'es' : 'en';
+const TRADUCCIONES = {
   es: {
     songs: 'Canciones', albums: 'Álbumes', artists: 'Artistas',
     playlists: 'Listas', settings: 'Ajustes',
@@ -64,6 +105,7 @@ const T = {
     colorMain: 'Color principal', colorSecond: 'Segundo color',
     useGradient: 'Degradado', angle: 'Ángulo',
     chooseImage: 'Elegir imagen', autoMosaic: 'Mosaico automático',
+    colorAuto: 'Automático', colorCustom: 'Personalizado',
     reset: 'Quitar', mosaicNeedsFour: 'Hacen falta 4 carátulas',
     viewList: 'Vista de lista', viewGrid: 'Vista de cuadrícula', density: 'Densidad',
     crossfade: 'Crossfade', off: 'Desactivado',
@@ -106,12 +148,14 @@ const T = {
     colorMain: 'Main color', colorSecond: 'Second color',
     useGradient: 'Gradient', angle: 'Angle',
     chooseImage: 'Choose image', autoMosaic: 'Auto mosaic',
+    colorAuto: 'Automatic', colorCustom: 'Custom',
     reset: 'Clear', mosaicNeedsFour: 'Needs 4 covers',
     viewList: 'List view', viewGrid: 'Grid view', density: 'Density',
     crossfade: 'Crossfade', off: 'Off',
     crossfadeSub: 'Blends the end of a song into the start of the next one',
   }
-}[LANG];
+};
+let T = TRADUCCIONES[LANG];
 
 // ── State ──────────────────────────────────────────────────────────────────
 let state = {
@@ -173,75 +217,15 @@ const audioB = document.getElementById('audioEl2');
 let audio = audioA;
 const idleAudio = () => (audio === audioA ? audioB : audioA);
 
-// El servidor local manda `Access-Control-Allow-Origin: *`, pero sin este
-// atributo la petición va en modo no-CORS y el medio queda "tainted": Web Audio
-// leería silencio. Se pone antes de cualquier src.
-[audioA, audioB].forEach(el => { el.crossOrigin = 'anonymous'; });
-
-// ── Web Audio: análisis de nivel ───────────────────────────────────────────
-// Solo sirve para detectar el silencio del final. El volumen pasa a un GainNode
-// cuando el grafo está activo, en vez de a el.volume: así no dependemos de si
-// esta implementación aplica .volume antes o después del nodo de origen — con
-// el grafo montado, el nivel lo controlamos nosotros y punto.
-let _actx = null;
-let webAudioReady = false;
-const _nodes = new Map();   // el -> { gain, analyser }
-
-function initWebAudio() {
-  if (webAudioReady || _actx === false) return webAudioReady;
-  try {
-    _actx = new (window.AudioContext || window.webkitAudioContext)();
-    for (const el of [audioA, audioB]) {
-      const src = _actx.createMediaElementSource(el);
-      const gain = _actx.createGain();
-      const analyser = _actx.createAnalyser();
-      analyser.fftSize = 512;
-      src.connect(gain); gain.connect(analyser); analyser.connect(_actx.destination);
-      gain.gain.value = state.volume;
-      el.volume = 1;                       // el nivel lo lleva el gain
-      _nodes.set(el, { gain, analyser, buf: new Uint8Array(analyser.fftSize) });
-    }
-    webAudioReady = true;
-  } catch (err) {
-    // Si algo falla se sigue con el.volume de siempre: sin detección de
-    // silencio, pero sin romper la reproducción.
-    console.error('Web Audio init failed, usando volumen del elemento:', err);
-    _actx = false;
-    webAudioReady = false;
-  }
-  return webAudioReady;
-}
-
-// Punto único para el nivel de un elemento, con grafo o sin él.
-function resumeWebAudio() {
-  // El contexto nace suspendido hasta que hay un gesto del usuario; sin esto,
-  // la primera pista tras activar el crossfade se quedaría muda.
-  if (webAudioReady && _actx && _actx.state === 'suspended') _actx.resume().catch(() => { });
-}
-
+// El nivel va por el.volume y NO por un grafo de Web Audio. Se probó con
+// createMediaElementSource → GainNode → destination para medir además el
+// silencio del final, y en WebKitGTK 2.54 la salida del AudioContext entrega
+// silencio digital a ratos aunque el grafo tenga señal: capturando el flujo de
+// PipeWire, 7 s de 40 con sonido (pico 0 el resto) frente a pico ~1300
+// constante con el.volume. Como el elemento deja de sonar por su cuenta en
+// cuanto se engancha al grafo, activar el crossfade dejaba el reproductor mudo.
 function setLevel(el, v) {
-  v = Math.max(0, Math.min(1, v));
-  const n = _nodes.get(el);
-  if (webAudioReady && n) n.gain.gain.value = v;
-  else el.volume = v;
-}
-
-function getLevel(el) {
-  const n = _nodes.get(el);
-  return (webAudioReady && n) ? n.gain.gain.value : el.volume;
-}
-
-// Pico de la señal ahora mismo, 0..1. null si no hay grafo.
-function currentPeak(el) {
-  const n = _nodes.get(el);
-  if (!webAudioReady || !n) return null;
-  n.analyser.getByteTimeDomainData(n.buf);
-  let peak = 0;
-  for (let i = 0; i < n.buf.length; i++) {
-    const d = Math.abs(n.buf[i] - 128);
-    if (d > peak) peak = d;
-  }
-  return peak / 128;
+  el.volume = Math.max(0, Math.min(1, v));
 }
 
 // ── DOM shortcuts ──────────────────────────────────────────────────────────
@@ -617,7 +601,7 @@ function makeRow(track, index, tracks, cols = '4col', opts = null) {
   const dur = fmt(track.duration);
   const coverHtml = track.cover
     ? `<img class="tr-cover" src="${esc(track.cover)}" loading="lazy" alt="">`
-    : `<div class="tr-cover-ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/></svg></div>`;
+    : `<div class="tr-cover-ph"><svg width="14" height="14" width="1.8" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>`;
 
   const likeHtml = `<button class="tr-like${isFavorite(track.path) ? ' active' : ''}" title="${T.like}">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="${isFavorite(track.path) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
@@ -813,7 +797,7 @@ function renderAlbums() {
   Object.values(albums).sort((a, b) => a.name.localeCompare(b.name)).forEach(alb => {
     const card = document.createElement('div');
     card.className = 'album-card';
-    card.innerHTML = (alb.cover ? `<img src="${esc(alb.cover)}" loading="lazy" alt="">` : `<div class="album-card-ph"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/></svg></div>`)
+    card.innerHTML = (alb.cover ? `<img src="${esc(alb.cover)}" loading="lazy" alt="">` : `<div class="album-card-ph"><svg width="40" height="40" width="1.5" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>`)
       + `<div class="album-card-info"><div class="album-card-name">${esc(alb.name)}</div><div class="album-card-artist">${esc(alb.artist)}</div></div>`;
     card.addEventListener('click', () => showAlbumDetail(alb));
     grid.appendChild(stagger(card, grid.childElementCount));
@@ -1104,7 +1088,7 @@ $('plSearchInput').addEventListener('input', e => {
 
 // Elegir una imagen del disco como portada. Devuelve el data URL o null.
 async function pickCoverImage() {
-  const path = await dialogOpen({
+  const path = await elegirRuta('open', {
     multiple: false, directory: false,
     filters: [{ name: 'Imagen', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }],
   }).catch(() => null);
@@ -1156,6 +1140,100 @@ $('newPlaylistBtn').addEventListener('click', () => {
   });
 });
 
+// ── Selector de color ───────────────────────────────────────────────────────
+// El de bookos-explorer (swatchRow/wireSwatches en explorer/src/main.js): los
+// seis tonos fijos y un «+» que despliega superficie, tono y hex. Sustituye a
+// <input type="color">, que en WebKitGTK abre el diálogo de GTK: otra ventana,
+// con otro tema y sin la paleta.
+const SWATCHES = ['#FFCC00', '#FF3B30', '#FF9500', '#34C759', '#007AFF', '#AF52DE'];
+const icoTrazo = (d, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const ICO_CHECK = icoTrazo('m4.5 12.75 6 6 9-13.5', 2.5);
+const ICO_PLUS = icoTrazo('M12 4.5v15m7.5-7.5h-15');
+const ICO_NONE = icoTrazo('M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636');
+
+function hsvHex(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map(n => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function hexHsv(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, max ? d / max : 0, max];
+}
+
+// Pinta el selector dentro de `root`. `onPick` recibe el hex elegido, o cadena
+// vacía al volver al color automático. Devuelve `set(hex)` para mostrar otro
+// color sin avisar (al cambiar de qué parada del degradado se edita).
+function colorPicker(root, onPick) {
+  root.innerHTML = `<div class="swatches">
+      <button type="button" class="sw sw-auto" data-color="" title="${T.colorAuto}">${ICO_NONE}</button>` +
+    SWATCHES.map(hex => `<button type="button" class="sw" data-color="${hex}" style="--sw:${hex}">${ICO_CHECK}</button>`).join('') +
+    `<button type="button" class="sw sw-add" title="${T.colorCustom}">${ICO_PLUS}${ICO_CHECK}</button>
+    </div>
+    <div class="custom-color" hidden>
+      <div class="picker-surface"><i class="picker-dot"></i></div>
+      <input class="picker-hue" type="range" min="0" max="360" value="210">
+      <label>HEX</label><input class="hex-input" type="text" maxlength="7" spellcheck="false" placeholder="#RRGGBB">
+    </div>`;
+  const q = sel => root.querySelector(sel);
+  const surface = q('.picker-surface'), dot = q('.picker-dot'), hue = q('.picker-hue');
+  const hexIn = q('.hex-input'), custom = q('.custom-color'), add = q('.sw-add');
+  let h = 210, s = .5, v = .8;
+
+  // `desdeHex` es false cuando el cambio viene de arrastrar: sacar el tono de
+  // vuelta de un gris o un negro da 0, y la superficie saltaría a rojo bajo
+  // el puntero.
+  const pinta = (hex, desdeHex) => {
+    const libre = !!hex && !SWATCHES.includes(hex);
+    root.querySelectorAll('.sw[data-color]').forEach(b => b.classList.toggle('on', b.dataset.color === hex));
+    add.classList.toggle('on', libre);
+    add.style.setProperty('--sw', libre ? hex : 'transparent');
+    if (hex) {
+      hexIn.value = hex;
+      if (desdeHex) [h, s, v] = hexHsv(hex);
+    }
+    surface.style.background = `linear-gradient(to bottom,transparent,#000),linear-gradient(to right,#fff,hsl(${h} 100% 50%))`;
+    hue.value = h;
+    dot.style.left = s * 100 + '%';
+    dot.style.top = (1 - v) * 100 + '%';
+  };
+  const elige = (hex, desdeHex = true) => { pinta(hex, desdeHex); onPick(hex); };
+
+  q('.swatches').onclick = ev => {
+    const b = ev.target.closest('.sw');
+    if (!b) return;
+    if (b === add) { custom.hidden = !custom.hidden; return; }
+    // Un tono fijo no necesita el panel libre: abierto, el diálogo no cabe
+    // en la ventana mínima (700 px) con el degradado activo.
+    custom.hidden = true;
+    elige(b.dataset.color);
+  };
+  hue.oninput = () => { h = Number(hue.value); elige(hsvHex(h, s, v), false); };
+  const arrastra = ev => {
+    const r = surface.getBoundingClientRect();
+    s = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    v = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+    elige(hsvHex(h, s, v), false);
+  };
+  surface.onpointerdown = ev => { surface.setPointerCapture(ev.pointerId); arrastra(ev); };
+  surface.onpointermove = ev => { if (ev.buttons) arrastra(ev); };
+  hexIn.oninput = () => {
+    const hex = hexIn.value.trim().toUpperCase();
+    if (/^#[0-9A-F]{6}$/.test(hex)) elige(hex);
+  };
+
+  return {
+    set(hex) {
+      const libre = !!hex && !SWATCHES.includes(hex);
+      if (libre) custom.hidden = false;
+      pinta(hex, true);
+    },
+  };
+}
+
 // ── Editor de lista (nombre, color, portada) ───────────────────────────────
 // Los cambios se aplican EN VIVO sobre la cabecera real de la lista: se ve al
 // instante qué toca cada control (el degradado tiñe el banner, la portada y el
@@ -1170,8 +1248,11 @@ function openPlaylistEditor(id) {
     cover: pl.cover,
   };
 
-  const initial = pl.gradient || { from: pl.color || '#7c5cfc', to: pl.color || '#7c5cfc', angle: 135 };
+  // Cadena vacía en `from` = sin color propio (el de la app).
+  const mayus = c => (c || '').toUpperCase();
+  const tono = { from: mayus(pl.gradient?.from || pl.color), to: mayus(pl.gradient?.to || pl.color) };
   let twoTone = !!pl.gradient && pl.gradient.from !== pl.gradient.to;
+  let parada = 'from';
 
   openFormModal({
     title: T.editPlaylist,
@@ -1186,15 +1267,19 @@ function openPlaylistEditor(id) {
     fieldsHtml: `
       <div class="mf-field">
         <div class="mf-label">${T.fieldColor}</div>
-        <div class="mf-row">
-          <input type="color" class="mf-color" id="mfFrom" value="${esc(initial.from)}" title="${T.colorMain}">
-          <input type="color" class="mf-color" id="mfTo" value="${esc(initial.to)}" title="${T.colorSecond}">
-          <label class="mf-check"><input type="checkbox" id="mfTwo"> ${T.useGradient}</label>
-          <button class="btn-sec mf-mini" id="mfClearGrad">${T.reset}</button>
+        <div class="bk-seg" id="mfParadas">
+          <button type="button" data-parada="from"><i></i>${T.colorMain}</button>
+          <button type="button" data-parada="to"><i></i>${T.colorSecond}</button>
         </div>
-        <div class="mf-row mf-angle-row" id="mfAngleRow">
-          <span class="mf-label">${T.angle}</span>
-          <input type="range" class="mf-angle" id="mfAngle" min="0" max="360" step="5" value="${initial.angle}">
+        <div id="mfPicker"></div>
+        <div class="mf-line">
+          <span>${T.useGradient}</span>
+          <button type="button" class="bk-toggle" id="mfTwo" role="switch"></button>
+        </div>
+        <div class="mf-line" id="mfAngleRow">
+          <span>${T.angle}</span>
+          <input type="range" class="s-range" id="mfAngle" min="0" max="360" step="5" value="${pl.gradient?.angle ?? 135}">
+          <span class="s-range-val" id="mfAngleVal"></span>
         </div>
       </div>
       <div class="mf-field">
@@ -1202,38 +1287,70 @@ function openPlaylistEditor(id) {
         <div class="mf-row">
           <button class="btn-action" id="mfPickCover">${T.chooseImage}</button>
           <button class="btn-action" id="mfMosaic">${T.autoMosaic}</button>
-          <button class="btn-action danger" id="mfClearCover">${T.reset}</button>
+          <button class="btn-action" id="mfClearCover">${T.reset}</button>
         </div>
       </div>`,
     onReady: () => {
-      const from = $('mfFrom'), to = $('mfTo'), angle = $('mfAngle'), two = $('mfTwo');
-      two.checked = twoTone;
-
-      const syncControls = () => {
-        to.style.display = two.checked ? '' : 'none';
-        $('mfAngleRow').style.display = two.checked ? '' : 'none';
-      };
+      const angle = $('mfAngle'), two = $('mfTwo'), paradas = $('mfParadas');
 
       const apply = () => {
-        if (two.checked) {
-          pl.gradient = { from: from.value, to: to.value, angle: Number(angle.value) };
-          pl.color = from.value;
-        } else {
-          pl.gradient = null;
-          pl.color = from.value;
-        }
+        pl.color = tono.from || null;
+        pl.gradient = tono.from && twoTone
+          ? { from: tono.from, to: tono.to, angle: Number(angle.value) }
+          : null;
         applyPlaylistTheme(pl);
       };
 
-      syncControls();
-      [from, to, angle].forEach(el => el.addEventListener('input', apply));
-      two.addEventListener('change', () => { syncControls(); apply(); });
-
-      $('mfClearGrad').addEventListener('click', () => {
-        pl.color = null; pl.gradient = null;
-        two.checked = false; syncControls();
-        applyPlaylistTheme(pl);
+      const picker = colorPicker($('mfPicker'), hex => {
+        if (!hex) {
+          // «Automático» quita el color entero, no una parada suelta.
+          tono.from = tono.to = '';
+          twoTone = false;
+          parada = 'from';
+        } else {
+          tono[parada] = hex;
+          // Sin degradado las dos paradas van juntas: al activarlo se parte
+          // del color que ya se ve, no de uno guardado de otra vez.
+          if (!twoTone) tono.to = hex;
+        }
+        sync();
+        apply();
       });
+
+      const sync = () => {
+        two.classList.toggle('on', twoTone);
+        two.setAttribute('aria-checked', twoTone);
+        paradas.hidden = !twoTone;
+        $('mfAngleRow').hidden = !twoTone;
+        paradas.querySelectorAll('button').forEach(b => {
+          b.classList.toggle('on', b.dataset.parada === parada);
+          b.querySelector('i').style.background = tono[b.dataset.parada];
+        });
+        angle.style.setProperty('--pct', (angle.value / 360) * 100 + '%');
+        $('mfAngleVal').textContent = angle.value + '°';
+      };
+
+      sync();
+      picker.set(tono.from);
+
+      paradas.onclick = ev => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        parada = b.dataset.parada;
+        sync();
+        picker.set(tono[parada]);
+      };
+      two.onclick = () => {
+        twoTone = !twoTone;
+        // Activar sobre una lista sin color: se parte del primer tono fijo.
+        if (twoTone && !tono.from) tono.from = tono.to = SWATCHES[4];
+        // Lo siguiente que se elige es el segundo color, que es lo que falta.
+        parada = twoTone ? 'to' : 'from';
+        sync();
+        picker.set(tono[parada]);
+        apply();
+      };
+      angle.oninput = () => { sync(); apply(); };
 
       $('mfPickCover').addEventListener('click', async () => {
         const url = await pickCoverImage();
@@ -1473,7 +1590,7 @@ async function preloadNext(idx) {
     const url = await getAudioSrc(t.path);
     if (_preload !== mine) return;              // se descartó mientras cargaba
     ok = await trySrc(url, el);
-    if (!ok && !webAudioReady && _preload === mine) ok = await trySrc(convertFileSrc(t.path), el);
+    if (!ok && _preload === mine) ok = await trySrc(convertFileSrc(t.path), el);
   } catch (err) {
     console.error('crossfade preload failed:', err);
   }
@@ -1483,26 +1600,6 @@ async function preloadNext(idx) {
   if (!ok) { discardPreload(); return; }
   setLevel(el, 0);
   mine.ready = true;
-}
-
-// Muchas pistas traen segundos de silencio pegados al final del archivo. Como
-// el punto de fundido se calcula desde el final del ARCHIVO, el solape caía
-// entero dentro de ese silencio: la música paraba, y la siguiente entraba sola
-// y despacio sobre la nada. Midiendo la señal se sabe dónde acaba la música.
-const SILENCE_PEAK = 0.012;        // ≈ -38 dBFS
-const SILENCE_HOLD_MS = 400;       // sostenido, para no confundirlo con un compás en blanco
-const SILENCE_WINDOW = 45;         // solo se vigila cerca del final
-let _silentSince = 0;
-
-// Devuelve true si la pista activa lleva ya un rato en silencio de verdad.
-function tailWentSilent(left) {
-  if (left > SILENCE_WINDOW) { _silentSince = 0; return false; }
-  const peak = currentPeak(audio);
-  if (peak === null) return false;               // sin grafo: no se puede saber
-  if (peak > SILENCE_PEAK) { _silentSince = 0; return false; }
-  const now = performance.now();
-  if (!_silentSince) { _silentSince = now; return false; }
-  return now - _silentSince >= SILENCE_HOLD_MS;
 }
 
 // Llamado desde 'timeupdate' del elemento activo (~4 veces por segundo).
@@ -1517,38 +1614,27 @@ function maybeCrossfade() {
   if (_preload && _preload.idx !== n) discardPreload();   // cambió la cola
 
   const left = dur - audio.currentTime;
-  // Se precarga con margen suficiente para cubrir también el caso del silencio,
-  // que puede adelantar el relevo bastante más que `secs`.
-  if (left <= SILENCE_WINDOW && !_preload) preloadNext(n);
+  if (left <= secs + PRELOAD_LEAD && !_preload) preloadNext(n);
 
-  const silent = tailWentSilent(left);
-  if (!silent && (left > secs || left < .25)) return;
+  if (left > secs || left < .25) return;
   if (!_preload || !_preload.ready) return;              // aún cargando: se reintenta al siguiente tick
-
-  // Con la saliente ya en silencio no hay nada que fundir: la entrante entra a
-  // volumen normal con una rampa mínima (evita el chasquido) y la vieja se
-  // aparca en el acto. Cruzar sobre silencio es justo lo que sonaba raro.
-  if (silent) beginFade(n, 200, true);
-  else beginFade(n, Math.min(secs, left) * 1000, false);
+  beginFade(n, Math.min(secs, left) * 1000);
 }
 
 // Síncrona a propósito: en el punto de solape ya no se puede esperar a nada.
-function beginFade(idx, ms, cutTail) {
+function beginFade(idx, ms) {
   const t = state.queue[idx];
   const incoming = _preload.el;
   _preload = null;
-  _silentSince = 0;
   if (!t) { parkAudio(incoming); return; }
 
   const outgoing = audio;
   crossfading = true;
-  resumeWebAudio();
   setLevel(incoming, 0);
   const p = incoming.play();
   if (p && p.catch) p.catch(() => { crossfading = false; parkAudio(incoming); });
 
-  if (cutTail) cancelRamp(outgoing), outgoing.pause();
-  else rampVolume(outgoing, getLevel(outgoing), 0, ms);
+  rampVolume(outgoing, outgoing.volume, 0, ms);
   rampVolume(incoming, 0, state.volume, ms);
 
   // El relevo de "pista actual" es inmediato: la barra, el inmersivo, MPRIS y
@@ -1574,9 +1660,6 @@ function beginFade(idx, ms, cutTail) {
 async function loadAndPlay(idx) {
   let t = state.queue[idx];
   if (!t) return;
-  // El grafo de Web Audio solo se monta si el crossfade está activo: con el
-  // ajuste a 0 la ruta de audio se queda exactamente como estaba.
-  if (state.crossfade) initWebAudio();
   // Un cambio de pista manual manda sobre cualquier fundido en curso.
   cancelCrossfade();
   setLevel(audio, state.volume);
@@ -1596,7 +1679,7 @@ async function loadAndPlay(idx) {
     const srcUrl = await getAudioSrc(t.path);
     if (myGen !== _loadGen) return;
     let ok = await trySrc(srcUrl);
-    if (!ok && !webAudioReady && myGen === _loadGen) {
+    if (!ok && myGen === _loadGen) {
       ok = await trySrc(convertFileSrc(t.path));
     }
     if (!ok && myGen === _loadGen) {
@@ -1605,7 +1688,7 @@ async function loadAndPlay(idx) {
       ok = await trySrc(blobUrl);
     }
     if (myGen !== _loadGen) return;
-    if (ok) { resumeWebAudio(); await audio.play(); }
+    if (ok) await audio.play();
   } catch (err) {
     console.error('playback failed:', err);
   } finally {
@@ -1898,6 +1981,9 @@ $('sidebarToggle').addEventListener('click', () => $('sidebar').classList.toggle
 async function syncMaximizedState() {
   const maxed = await appWindow.isMaximized().catch(() => false);
   app.classList.toggle('maximized', maxed);
+  // Mismos dos glifos que decoracion.rs del escritorio.
+  $('maxBtn').querySelector('path').setAttribute('d',
+    maxed ? 'M5.5 3.5H12.5V10.5H5.5ZM3.5 5.5V12.5H10.5' : 'M3.5 3.5H12.5V12.5H3.5Z');
 }
 syncMaximizedState();
 appWindow.onResized(syncMaximizedState).catch(() => { });
@@ -1997,7 +2083,7 @@ function renderQueuePanel() {
     item.className = 'qp-item';
     const coverHtml = t.cover
       ? `<img class="qp-item-cover" src="${esc(t.cover)}" loading="lazy" alt="">`
-      : `<div class="qp-item-cover qp-item-cover-ph"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/></svg></div>`;
+      : `<div class="qp-item-cover qp-item-cover-ph"><svg width="13" height="13" width="1.8" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>`;
     item.innerHTML = `<span class="qp-item-num">${i + 1}</span>
       ${coverHtml}
       <div class="qp-item-info">
@@ -2046,7 +2132,7 @@ document.querySelectorAll('.sb-item[data-view]').forEach(btn => {
 
 // ── Add folder ─────────────────────────────────────────────────────────────
 async function addFolder() {
-  const folder = await dialogOpen({ directory: true, multiple: false }).catch(() => null);
+  const folder = await elegirRuta('open', { directory: true, multiple: false }).catch(() => null);
   if (!folder || state.music_folders.includes(folder)) return;
   state.music_folders.push(folder);
   renderFolders(); await saveState(); await scanAll();
@@ -2059,7 +2145,7 @@ $('settingsAddFolderBtn').addEventListener('click', addFolder);
 const AUDIO_FILTER_EXTS = ['mp3', 'flac', 'ogg', 'opus', 'm4a', 'aac', 'wav', 'wv', 'ape', 'mpc'];
 
 async function importFiles(playlistId) {
-  const picked = await dialogOpen({
+  const picked = await elegirRuta('open', {
     multiple: true, directory: false,
     filters: [{ name: 'Audio', extensions: AUDIO_FILTER_EXTS }],
   }).catch(() => null);
@@ -2184,7 +2270,7 @@ function paintCrossfade() {
 
 function setCrossfade(v, persist) {
   state.crossfade = Number(v) || 0;
-  if (state.crossfade) initWebAudio(); else cancelCrossfade();
+  if (!state.crossfade) cancelCrossfade();
   paintCrossfade();
   if (persist) saveState();
 }
@@ -2352,7 +2438,7 @@ function applyTranslations() {
   $('pbTitle').textContent = T.noPlayback;
   $('immTitle').textContent = T.noPlayback;
   $('deletePlBtn').textContent = T.deletePlaylist;
-  $('settingsAddFolderBtn').textContent = '+ ' + T.addFolder;
+  $('settingsAddFolderLabel').textContent = T.addFolder;
   // Settings labels
   const srows = document.querySelectorAll('.settings-row');
   srows[0].querySelector('.sr-title').textContent = T.theme;
@@ -2417,7 +2503,11 @@ wireSortHead('artHead', 'artist', () => { if (currentArtist) showArtistDetail(cu
 
 async function init() {
   await loadState();
+  LANG = await invoke('bookos_language').catch(() => LANG);
+  T = TRADUCCIONES[LANG];
+  state.theme = 'auto';
   await applyTheme(state.theme);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme('auto'); });
   applyVisual(state.visual);
   setVolume(state.volume);
   applyTranslations();

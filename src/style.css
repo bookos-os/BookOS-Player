@@ -167,7 +167,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px 0 12px;
+  padding: 0 6px 0 12px;
   background: transparent;
   position: relative;
   z-index: 50;
@@ -204,7 +204,24 @@ body {
   color: var(--text)
 }
 
-.tb-btn.close-btn:hover {
+/* Botones de ventana: los del escritorio, medida por medida (§11.2). Tinta
+   del texto al 55 %, placa solo al señalar y rojo solo en cerrar. */
+.tb-btn.win-btn {
+  width: 28px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.tb-btn.win-btn:hover {
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+  color: var(--text)
+}
+
+.light-mode .tb-btn.win-btn:hover {
+  background: color-mix(in srgb, var(--text) 14%, transparent)
+}
+
+#app .tb-btn.close-btn:hover {
   background: var(--danger);
   color: #fff
 }
@@ -522,7 +539,7 @@ body {
   background: var(--accent);
   border: none;
   cursor: pointer;
-  color: #fff;
+  color: var(--on-accent, #fff);
   font-size: 13px;
   font-weight: 600;
   font-family: inherit;
@@ -1133,7 +1150,7 @@ body {
   background: var(--accent);
   border: none;
   cursor: pointer;
-  color: #fff;
+  color: var(--on-accent, #fff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1442,7 +1459,9 @@ body {
 .pl-header-label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--pl-accent);
+  /* No var(--pl-accent): el color de la lista lo elige el usuario y puede ser
+     casi negro (o casi blanco); como tinta deja el texto sin contraste. */
+  color: var(--text-2);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
@@ -1546,7 +1565,7 @@ body {
   justify-content: center;
   font-size: 26px;
   font-weight: 600;
-  color: #fff;
+  color: var(--on-accent, #fff);
   margin: 0 auto 12px;
 }
 
@@ -1588,7 +1607,7 @@ body {
   justify-content: center;
   font-size: 46px;
   font-weight: 600;
-  color: #fff;
+  color: var(--on-accent, #fff);
   box-shadow: var(--sh-pop);
 }
 
@@ -1621,9 +1640,34 @@ body {
   letter-spacing: .02em
 }
 
+/* Añadir es la última fila de la propia lista (HIG «lista con añadir») */
 .sc-add {
-  margin: 8px 20px 16px;
-  font-family: inherit
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 20px;
+  min-height: 48px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: 500 14px/1 inherit;
+  cursor: pointer;
+  transition: background var(--d-press) var(--ease);
+}
+
+.sc-add:hover {
+  background: var(--hover)
+}
+
+.sc-add i {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .settings-row {
@@ -1680,11 +1724,11 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 150px;
-  height: 5px;
-  border-radius: 999px;
+  height: 4px;
+  border-radius: 2px;
   background: linear-gradient(to right,
       var(--accent) 0 var(--pct, 0%),
-      var(--surface) var(--pct, 0%) 100%);
+      var(--toggle-off) var(--pct, 0%) 100%);
   outline: none;
   cursor: pointer;
   transition: background var(--d-hover) var(--ease);
@@ -1693,8 +1737,8 @@ body {
 .s-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: #fff;
   border: none;
@@ -1848,9 +1892,7 @@ body {
   background: var(--divider)
 }
 
-.folder-row:last-of-type::after {
-  display: none
-}
+
 
 .folder-path {
   flex: 1;
@@ -2235,7 +2277,7 @@ body {
   height: 42px;
   border-radius: 14px;
   background: var(--accent);
-  color: #fff !important;
+  color: var(--on-accent, #fff) !important;
   box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 45%, transparent);
   transition: background .45s var(--ease), filter .12s var(--ease), transform .08s var(--ease), box-shadow .3s var(--ease);
 }
@@ -3369,9 +3411,15 @@ body {
 
 /* ── Modal de formulario (editar lista) ─────────────────────────── */
 .modal.modal-form {
-  width: 380px;
-  gap: 14px;
+  width: 420px;
+  gap: 16px;
   text-align: left;
+}
+
+#modalFields:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .mf-field {
@@ -3394,56 +3442,253 @@ body {
   flex-wrap: wrap;
 }
 
-/* Selector de color libre: sin presets, el usuario elige el suyo */
-.mf-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
+.mf-row[hidden],
+.mf-line[hidden],
+.bk-seg[hidden],
+.custom-color[hidden] {
+  display: none
 }
 
-.mf-check input {
-  accent-color: var(--accent);
+/* Fila etiqueta + control dentro del formulario */
+.mf-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mf-line .s-range {
+  flex: 1;
+  width: auto;
+}
+
+.mf-line .s-range-val {
+  min-width: 38px
+}
+
+/* Interruptor del HIG: pista 46×28, pulgar 22 con 3 de margen */
+.bk-toggle {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 14px;
+  background: var(--toggle-off);
+  cursor: pointer;
+  transition: background 250ms var(--ease);
+}
+
+.bk-toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  transition: transform 250ms var(--ease-spring);
+}
+
+.bk-toggle.on {
+  background: var(--accent)
+}
+
+.bk-toggle.on::after {
+  transform: translateX(18px)
+}
+
+/* Pestañas segmentadas del HIG; aquí eligen qué parada del degradado se edita */
+.bk-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.bk-seg button {
+  flex: 1;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  font: 600 13px/1 inherit;
+  cursor: pointer;
+  transition: background var(--d-press) var(--ease), color var(--d-press) var(--ease);
+}
+
+.bk-seg button.on {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.bk-seg i {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+
+/* Selector de color: el de bookos-explorer (explorer/src/style.css) */
+.swatches {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 2px;
+}
+
+.sw {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 999px;
+  background: var(--sw);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  cursor: pointer;
+  transition: transform var(--d-press) var(--ease);
+}
+
+.sw svg {
   width: 16px;
   height: 16px;
+  opacity: 0;
+  transition: opacity var(--d-press) var(--ease);
+}
+
+.sw:hover {
+  transform: scale(1.1)
+}
+
+.sw:active {
+  transform: scale(.94)
+}
+
+.sw.on svg {
+  opacity: 1
+}
+
+/* «Automático» y «+» no son un color: van en superficie, con su icono a la
+   vista. El «+» pasa a enseñar el color libre cuando es el elegido. */
+.sw-auto,
+.sw-add {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sw-auto svg,
+.sw-add svg:first-child {
+  opacity: .75
+}
+
+.sw-auto.on {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent);
+}
+
+.sw-add svg:last-child {
+  display: none
+}
+
+.sw-add.on {
+  background: var(--sw);
+  color: #fff;
+  /* un tono libre oscuro se fundiría con la tarjeta */
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.sw-add.on svg:first-child {
+  display: none
+}
+
+.sw-add.on svg:last-child {
+  display: block;
+  /* el tono libre puede ser claro: sin esto la palomita blanca se pierde */
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7));
+}
+
+.custom-color {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.picker-surface {
+  position: relative;
+  grid-column: 1/-1;
+  height: 110px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picker-dot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .7);
+  pointer-events: none;
+}
+
+.picker-hue {
+  -webkit-appearance: none;
+  appearance: none;
+  grid-column: 1/-1;
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  outline: none;
   cursor: pointer;
 }
 
-.mf-mini {
-  padding: 8px 12px;
-  font-size: 13px;
+.picker-hue::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--card);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
 }
 
-.mf-angle-row {
-  gap: 10px
+.custom-color label {
+  letter-spacing: .04em
 }
 
-.mf-color {
-  width: 38px;
-  height: 38px;
-  padding: 0;
+.hex-input {
+  width: 92px;
   border: none;
-  border-radius: 12px;
-  background: none;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.mf-color::-webkit-color-swatch-wrapper {
-  padding: 0
-}
-
-.mf-color::-webkit-color-swatch {
-  border: 1.5px solid var(--border);
-  border-radius: 12px;
-}
-
-.mf-angle {
-  flex: 1;
-  min-width: 90px;
-  accent-color: var(--accent);
+  background: transparent;
+  color: var(--text);
+  font: 600 13px/1 inherit;
+  text-align: right;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ── Vista de lista: cuadrícula y densidad ──────────────────────── */
@@ -3559,7 +3804,7 @@ body {
 
 .pl-view-btn.active {
   background: var(--card);
-  color: var(--pl-accent, var(--accent));
+  color: var(--text);
   box-shadow: var(--sh-rest);
 }
 
