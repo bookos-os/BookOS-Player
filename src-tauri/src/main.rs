@@ -2,12 +2,15 @@
 
 mod mpris;
 mod bookos_activity;
+mod youtube;
+mod audio_output;
 
 use std::fs;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use base64::{engine::general_purpose, Engine as _};
 use lofty::prelude::*;
+use lofty::file::FileType;
 use lofty::probe::Probe;
 use lofty::tag::ItemKey;
 use walkdir::WalkDir;
@@ -45,7 +48,6 @@ fn load_state() -> serde_json::Value {
     }
     serde_json::json!({
         "theme": "auto",
-        "visual": "oled",
         "playlists": [],
         "music_folders": [],
         "volume": 1.0,
@@ -90,11 +92,183 @@ struct TrackMeta {
     duration: Option<f64>,
     cover: Option<String>,
     genre: Option<String>,
+    replay_gain: Option<f64>,
+    replay_peak: Option<f64>,
 }
 
 #[tauri::command]
 fn read_track_meta(path: String) -> TrackMeta {
     read_track_meta_inner(path, true)
+}
+
+#[tauri::command]
+async fn read_audio_quality(path: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let calidad = calidad_de(&path);
+        serde_json::json!({
+            "codec": calidad.codec,
+            "sample_rate": calidad.sample_rate,
+            "bit_depth": calidad.bit_depth,
+            "bitrate": calidad.bitrate,
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// El códec del fichero por su contenido, no por la extensión: un `.m4a` puede
+/// ser AAC o ALAC, y eso es justo lo que separa «con pérdida» de «sin pérdida».
+fn codec_de(path: &std::path::Path) -> Option<&'static str> {
+    {
+        use lofty::iff::wav::{WavFile, WavFormat};
+        use lofty::mp4::{Mp4Codec, Mp4File};
+        use lofty::mpeg::{Layer, MpegFile};
+        let probe = Probe::open(path).ok()?.guess_file_type().ok()?;
+        let tipo = probe.file_type()?;
+        let opciones = lofty::config::ParseOptions::new().read_tags(false);
+        let mut archivo = probe.into_inner();
+        Some(match tipo {
+            FileType::Aac => "AAC",
+            FileType::Flac => "FLAC",
+            FileType::Opus => "Opus",
+            FileType::Vorbis => "Vorbis",
+            FileType::Speex => "Speex",
+            FileType::Ape => "Monkey’s Audio",
+            FileType::Mpc => "Musepack",
+            FileType::WavPack => "WavPack",
+            FileType::Mpeg => match MpegFile::read_from(&mut archivo, opciones).ok()?.properties().layer() {
+                Layer::Layer1 => "MP1",
+                Layer::Layer2 => "MP2",
+                Layer::Layer3 => "MP3",
+            },
+            FileType::Mp4 => match Mp4File::read_from(&mut archivo, opciones).ok()?.properties().codec() {
+                Mp4Codec::AAC => "AAC",
+                Mp4Codec::ALAC => "ALAC",
+                Mp4Codec::FLAC => "FLAC",
+                Mp4Codec::MP3 => "MP3",
+                _ => return None,
+            },
+            FileType::Wav => match WavFile::read_from(&mut archivo, opciones).ok()?.properties().format() {
+                WavFormat::PCM => "PCM",
+                WavFormat::IEEE_FLOAT => "PCM Float",
+                WavFormat::Other(_) => return None,
+            },
+            _ => return None,
+        })
+    }
+}
+
+/// Lo que el centro de control de BookOS enseña como calidad: códec, frecuencia,
+/// bits y tasa. Se lee solo de la pista actual y se recuerda por ruta: el front
+/// publica en cada cambio de estado y releer el fichero cada vez sería tirar
+/// disco.
+fn calidad_de(path: &str) -> mpris::Calidad {
+    type FirmaArchivo = (u64, std::time::SystemTime);
+    type Cache = std::collections::HashMap<String, (FirmaArchivo, mpris::Calidad)>;
+    static CACHE: OnceLock<std::sync::Mutex<Cache>> = OnceLock::new();
+    let ruta = std::path::Path::new(path.strip_prefix("file://").unwrap_or(path));
+    let firma = fs::metadata(ruta)
+        .ok()
+        .and_then(|meta| Some((meta.len(), meta.modified().ok()?)));
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some((guardada, calidad)) = cache.lock().ok().and_then(|c| c.get(path).cloned()) {
+        if Some(guardada) == firma {
+            return calidad;
+        }
+    }
+    let opciones = lofty::config::ParseOptions::new().read_tags(false);
+    let props = Probe::open(ruta)
+        .ok()
+        .map(|p| p.options(opciones))
+        .and_then(|p| p.read().ok())
+        .map(|f| f.properties().clone());
+    let calidad = mpris::Calidad {
+        codec: codec_de(ruta).unwrap_or_default().to_string(),
+        sample_rate: props.as_ref().and_then(|p| p.sample_rate()).unwrap_or(0),
+        bit_depth: props.as_ref().and_then(|p| p.bit_depth()).unwrap_or(0),
+        bitrate: props.as_ref().and_then(|p| p.audio_bitrate()).unwrap_or(0),
+    };
+    if let (Some(firma), Ok(mut c)) = (firma, cache.lock()) {
+        c.insert(path.to_string(), (firma, calidad.clone()));
+    }
+    calidad
+}
+
+#[tauri::command]
+async fn read_local_lyrics(path: PathBuf) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::{ErrorKind, Read};
+        let archivo = match fs::File::open(path.with_extension("lrc")) {
+            Ok(archivo) => archivo,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.to_string()),
+        };
+        let mut letra = String::new();
+        archivo
+            .take(1024 * 1024)
+            .read_to_string(&mut letra)
+            .map_err(|error| error.to_string())?;
+        Ok(Some(letra))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn descargar_letra(
+    path: PathBuf,
+    titulo: String,
+    artista: String,
+    album: Option<String>,
+    duracion: Option<f64>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::{ErrorKind, Write};
+        let ruta = path.with_extension("lrc");
+        if !path.is_file() || titulo.trim().is_empty() || artista.trim().is_empty() {
+            return Err("Faltan datos de la pista para buscar la letra".into());
+        }
+        if ruta.exists() {
+            return fs::read_to_string(ruta)
+                .map(Some)
+                .map_err(|error| error.to_string());
+        }
+        let salida = std::process::Command::new("python3")
+            .args(["-c", include_str!("descargar_letra.py"), &titulo, &artista])
+            .arg(album.unwrap_or_default())
+            .arg(
+                duracion
+                    .filter(|segundos| (1.0..=3600.0).contains(segundos))
+                    .map(|segundos| segundos.round().to_string())
+                    .unwrap_or_default(),
+            )
+            .output()
+            .map_err(|error| error.to_string())?;
+        if !salida.status.success() {
+            return Err(String::from_utf8_lossy(&salida.stderr).trim().to_owned());
+        }
+        if salida.stdout.is_empty() {
+            return Ok(None);
+        }
+        let letra = String::from_utf8(salida.stdout).map_err(|error| error.to_string())?;
+        match fs::OpenOptions::new().write(true).create_new(true).open(&ruta) {
+            Ok(mut archivo) => {
+                if let Err(error) = archivo.write_all(letra.as_bytes()) {
+                    if let Err(limpieza) = fs::remove_file(&ruta) {
+                        log::warn!("No se pudo retirar la letra incompleta: {limpieza}");
+                    }
+                    return Err(error.to_string());
+                }
+                Ok(Some(letra))
+            }
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => fs::read_to_string(ruta)
+                .map(Some)
+                .map_err(|error| error.to_string()),
+            Err(error) => Err(error.to_string()),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Lee los metadatos de una pista. `with_cover` decide si además se decodifica
@@ -113,6 +287,8 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
         duration: None,
         cover: None,
         genre: None,
+        replay_gain: None,
+        replay_peak: None,
     };
 
     // Filename fallback for title
@@ -125,6 +301,19 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
         // Duration
         let props = tagged.properties();
         meta.duration = Some(props.duration().as_secs_f64());
+
+        let valor = |clave| {
+            tagged.tags().iter().find_map(|tag| {
+                tag.get_string(&clave)?
+                    .split_whitespace()
+                    .next()?
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|n| n.is_finite())
+            })
+        };
+        meta.replay_gain = valor(ItemKey::ReplayGainTrackGain);
+        meta.replay_peak = valor(ItemKey::ReplayGainTrackPeak);
 
         if let Some(tag) = tagged.primary_tag() {
             meta.title = tag.get_string(&ItemKey::TrackTitle).map(str::to_string);
@@ -147,6 +336,10 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
             }
             }
         }
+    }
+
+    if with_cover {
+        meta.cover = youtube::portada_local(std::path::Path::new(&path)).or(meta.cover);
     }
 
     if meta.title.is_none() {
@@ -221,12 +414,19 @@ async fn read_image_as_data_url(path: String) -> Result<String, String> {
     // scan_folder/read_covers ya usan spawn_blocking.
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-        let mime = mime_guess::from_path(&path).first_or_octet_stream().to_string();
-        let b64 = general_purpose::STANDARD.encode(&bytes);
-        Ok(format!("data:{};base64,{}", mime, b64))
+        let extension = std::path::Path::new(&path)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or_default();
+        Ok(imagen_data_url(extension, &bytes))
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn imagen_data_url(extension: &str, datos: &[u8]) -> String {
+    let mime = mime_guess::from_ext(extension).first_or_octet_stream();
+    format!("data:{mime};base64,{}", general_purpose::STANDARD.encode(datos))
 }
 
 /// El tema del escritorio, preguntado al portal XDG.
@@ -484,6 +684,12 @@ static MPRIS: OnceLock<mpris::Mpris> = OnceLock::new();
 async fn mpris_publish(mut state: mpris::PlayerState) -> Result<(), String> {
     let Some(m) = MPRIS.get() else { return Ok(()) };
     state.cache_artwork()?;
+    if let Some(t) = usize::try_from(state.index).ok().and_then(|i| state.queue.get_mut(i)) {
+        let path = t.path.clone();
+        t.calidad = tauri::async_runtime::spawn_blocking(move || calidad_de(&path))
+            .await
+            .ok();
+    }
     m.publish(state).await.map_err(|e| e.to_string())
 }
 
@@ -653,6 +859,23 @@ fn main() {
             load_state,
             save_state,
             read_track_meta,
+            read_audio_quality,
+            audio_output::read_audio_output,
+            read_local_lyrics,
+            descargar_letra,
+            youtube::leer_lista_youtube,
+            youtube::tiene_sesion_youtube,
+            youtube::guardar_sesion_youtube,
+            youtube::importar_sesion_navegador,
+            youtube::iniciar_sesion_youtube,
+            youtube::cerrar_sesion_youtube,
+            youtube::leer_biblioteca_youtube,
+            youtube::foto_artista_youtube,
+            youtube::descargar_pista_youtube,
+            youtube::recuperar_portada_youtube,
+            youtube::preparar_video_inmersivo,
+            youtube::leer_almacenamiento,
+            youtube::borrar_almacenamiento,
             scan_folder,
             read_covers,
             bookos_language,

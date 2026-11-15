@@ -23,6 +23,44 @@
   // y la de sus vecinas, que son las que se ven en la isla.
   const ART_WINDOW = 10;
 
+  // Las pistas de YouTube solo traen `artwork`, una URL https: el escritorio y
+  // KDE Connect solo leen ficheros, así que sin esto no salía portada. Se baja
+  // una vez a data: (yt3.googleusercontent e i.ytimg mandan
+  // Access-Control-Allow-Origin: *, comprobado) y mpris.rs la guarda en caché.
+  const remotas = new Map();
+  function portadaLocal(t) {
+    if (t.cover) return t.cover;
+    // YouTube Music da muchas miniaturas a 120 px (`=w120-h120-…`) y en el
+    // centro de control se veían borrosas; googleusercontent sirve el tamaño
+    // que se pida en ese sufijo (comprobado: devuelve 544×544).
+    const url = (t.artwork || '').replace(/=w\d+-h\d+/, '=w544-h544');
+    if (!/^https?:/.test(url)) return url;
+    const hecha = remotas.get(url);
+    if (hecha !== undefined) return hecha || '';
+    remotas.set(url, null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = url;
+    img.decode().then(() => {
+      // Cuadrada y sin las franjas negras que i.ytimg pone en sus 4:3
+      // (hqdefault es 480×360 con el vídeo 16:9 dentro): el escritorio recorta
+      // al centro y las franjas se colaban arriba y abajo.
+      let { naturalWidth: w, naturalHeight: h } = img, y0 = 0;
+      if (/ytimg\.com/.test(url) && Math.abs(w / h - 4 / 3) < .01) { y0 = h / 8; h = h * 3 / 4; }
+      const lado = Math.min(w, h), x = (w - lado) / 2, y = y0 + (h - lado) / 2;
+      // 512 px: la tarjeta grande del centro la pinta a ~170 lógicos ×3.
+      const c = document.createElement('canvas');
+      c.width = c.height = Math.min(512, Math.round(lado));
+      c.getContext('2d').drawImage(img, x, y, lado, lado, 0, 0, c.width, c.height);
+      remotas.set(url, c.toDataURL('image/jpeg', .85));
+      publish();
+    }).catch(err => {
+      console.warn('portada remota ilegible:', url, err);
+      remotas.set(url, '');
+    });
+    return '';
+  }
+
   function snapshot() {
     const idx = state.current_index;
     const queue = (state.queue || []).map((t, i) => ({
@@ -30,7 +68,8 @@
       title: t.title || (t.path || '').split('/').pop(),
       artist: t.artist || '',
       album: t.album || '',
-      art_url: (t.cover && Math.abs(i - idx) <= ART_WINDOW) ? t.cover : '',
+      // Las remotas solo para la actual y las cuatro que enseña la isla: cada una es una descarga.
+      art_url: Math.abs(i - idx) <= ART_WINDOW ? (t.cover || (Math.abs(i - idx) <= 4 ? portadaLocal(t) : '')) : '',
       length: Math.round((t.duration || 0) * 1e6),
       favorite: isFavorite(t.path),
     }));
@@ -56,6 +95,9 @@
   let activityCoverAt = 0;
   let activityQueueKey = '';
   let activityQueueAt = 0;
+  // Solo cierra la isla quien la abrió: una ventana sin cola mandaba
+  // CloseActivity cada 5 s y borraba la del Player que sí sonaba.
+  let activityPublished = false;
   function publish() {
     // Se agrupan las ráfagas: al cargar una pista saltan playing/durationchange/
     // timeupdate casi a la vez y no hace falta mandar tres veces lo mismo.
@@ -66,9 +108,13 @@
       invoke('mpris_publish', { state: mpris }).catch(() => { });
       const current = mpris.queue[mpris.index];
       if (!current) {
-        invoke('bookos_activity_close', { appId: 'com.bookos.player' }).catch(() => { });
+        if (activityPublished) {
+          activityPublished = false;
+          invoke('bookos_activity_close', { appId: 'com.bookos.player' }).catch(() => { });
+        }
         return;
       }
+      activityPublished = true;
       const now = Date.now();
       const coverChanged = current.art_url !== activityCover;
       const sendCover = coverChanged || now - activityCoverAt > 30000;
@@ -130,9 +176,9 @@
   event.listen('mpris://command', ({ payload }) => {
     const { action, arg } = payload || {};
     switch (action) {
-      case 'play': if (audio.paused) audio.play(); break;
+      case 'play': reproducirCola(); break;
       case 'pause': if (!audio.paused) audio.pause(); break;
-      case 'playpause': audio.paused ? audio.play() : audio.pause(); break;
+      case 'playpause': alternarReproduccion(); break;
       case 'stop': audio.pause(); audio.currentTime = 0; break;
       case 'next': playNext(); break;
       case 'previous': playPrev(); break;
@@ -164,8 +210,7 @@
         // la canción que suena pasaría a ser otra.
         if (i < state.current_index) state.current_index--;
         else if (i === state.current_index) state.current_index = Math.min(i, state.queue.length - 1);
-        renderQueuePanel();
-        saveState();
+        actualizarCola();
         break;
       }
       case 'queue-add': {
@@ -178,8 +223,7 @@
         state.queue.splice(at, 0, track);
         if (at <= state.current_index) state.current_index++;
         if (req.play) playIndex(at);
-        renderQueuePanel();
-        saveState();
+        actualizarCola();
         break;
       }
 
@@ -200,7 +244,7 @@
   event.listen('bookos://activity-action', ({ payload }) => {
     const action = payload?.action;
     const value = payload?.value || '';
-    if (action === 'play-pause') audio.paused ? audio.play() : audio.pause();
+    if (action === 'play-pause') alternarReproduccion();
     else if (action === 'previous') playPrev();
     else if (action === 'next') playNext();
     else if (action === 'seek') audio.currentTime = Number(value) * (audio.duration || 0);
@@ -211,18 +255,12 @@
       if (i >= 0) {
         state.queue.splice(i, 1);
         if (i < state.current_index) state.current_index--;
-        renderQueuePanel(); saveState();
+        actualizarCola();
       }
     } else if (action === 'queue-move-up' || action === 'queue-move-down') {
       const i = findIndex(value);
       const target = i + (action === 'queue-move-up' ? -1 : 1);
-      if (i >= 0 && target >= 0 && target < state.queue.length) {
-        const currentPath = state.queue[state.current_index]?.path;
-        const [track] = state.queue.splice(i, 1);
-        state.queue.splice(target, 0, track);
-        state.current_index = findIndex(currentPath);
-        renderQueuePanel(); saveState();
-      }
+      moverEnCola(i, target);
     } else if (action === 'favorite') {
       const i = findIndex(value); if (i >= 0) toggleFavorite(value, null);
     }

@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <meta name="referrer" content="no-referrer">
   <title>BookOS Player</title>
   <link rel="stylesheet" href="style.css">
   <script src="bookos-palette.js"></script>
@@ -15,13 +16,19 @@
     <!-- ── Titlebar ──────────────────────────────────────────────────────── -->
     <header class="titlebar" data-tauri-drag-region>
       <div class="tb-left" data-tauri-drag-region>
-        <button class="tb-btn" id="sidebarToggle" title="Sidebar">
+        <button class="tb-btn" id="sidebarToggle" aria-controls="sidebar" aria-expanded="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
           </svg>
         </button>
       </div>
+      <button class="btn-action transfer-indicator" id="youtubeTransfersBtn" type="button" hidden>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+        </svg>
+        <span id="youtubeTransfersLabel"></span>
+      </button>
       <div class="tb-right">
         <!-- Glifos y medidas de bookos-shell/src/decoracion.rs (AI-DESIGN-SYSTEM §11.2) -->
         <button class="tb-btn win-btn" id="minBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8H12.5" /></svg></button>
@@ -64,6 +71,10 @@
                 <svg width="18" height="18" width="2" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clip-rule="evenodd"/></svg>
                 Artistas
               </button>
+              <button class="sb-item" data-view="library">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h4v14H3zm7-2h4v16h-4zm7 2 4-1 3 14-4 1z" transform="translate(-.5)"/></svg>
+                Biblioteca
+              </button>
               <button class="sb-item" data-view="favorites">
                 <svg width="18" height="18" width="2" viewBox="0 0 24 24" fill="currentColor"><path d="m11.645 20.91-.007-.003-.022-.012a15.247 15.247 0 0 1-.383-.218 25.18 25.18 0 0 1-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0 1 12 5.052 5.5 5.5 0 0 1 16.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 0 1-4.244 3.17 15.247 15.247 0 0 1-.383.219l-.022.012-.007.004-.003.001a.752.752 0 0 1-.704 0l-.003-.001Z"/></svg>
                 Favoritos
@@ -71,17 +82,9 @@
             </section>
           </div>
 
-          <div class="sb-card">
+          <div class="sb-card" id="pinnedPlaylists" hidden>
             <section class="sb-section">
-              <div class="sb-section-title">
-                Listas
-                <button class="sb-add-btn" id="newPlaylistBtn" title="Nueva lista">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                </button>
-              </div>
+              <h2 class="sb-section-title" id="pinnedPlaylistsTitle">Listas fijadas</h2>
               <div id="playlistNav"></div>
             </section>
           </div>
@@ -104,7 +107,7 @@
         <!-- Home view -->
         <div class="view" id="view-home">
           <div class="view-header">
-            <h1 class="view-title" id="homeTitle">Home</h1>
+            <h1 class="view-title" id="homeTitle">Inicio</h1>
           </div>
           <div class="home-wrap" id="homeWrap">
 
@@ -123,6 +126,10 @@
               </button>
             </div>
 
+            <div class="smart-actions">
+              <button class="btn-action" id="smartRecentBtn">Añadidas esta semana</button>
+              <button class="btn-action" id="smartUnplayedBtn">Sin escuchar</button>
+            </div>
             <div class="home-section-head">
               <span class="home-section-title" id="historyTitle">Reproducido recientemente</span>
               <button class="btn-action accent" id="homeShuffleBtn">
@@ -148,8 +155,9 @@
         <!-- Songs view -->
         <div class="view" id="view-songs">
           <div class="view-header">
-            <h1 class="view-title">Canciones</h1>
+            <h1 class="view-title" id="songsTitle">Canciones</h1>
             <div class="view-actions">
+              <button class="btn-action" id="clearSmartBtn" hidden>Todas las canciones</button>
               <button class="btn-action" id="importFilesBtn">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round">
@@ -200,10 +208,29 @@
                   d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z" />
               </svg>
             </div>
-            <p class="empty-title">Tu biblioteca está vacía</p>
-            <p class="empty-sub">Añade una carpeta con música para comenzar</p>
+            <p class="empty-title" id="emptyTitle">Tu biblioteca está vacía</p>
+            <p class="empty-sub" id="emptySub">Añade una carpeta con música para comenzar</p>
             <button class="btn-primary" id="emptyAddBtn">Añadir carpeta</button>
           </div>
+        </div>
+
+        <div class="view" id="view-library">
+          <div class="view-header">
+            <h1 class="view-title" id="libraryTitle">Biblioteca</h1>
+            <div class="view-actions">
+              <button class="btn-action" id="libraryLinkBtn" type="button">Vincular listas</button>
+              <button class="btn-action" id="newPlaylistBtn" type="button">Nueva lista</button>
+            </div>
+          </div>
+          <div class="view-header library-playlists-header">
+            <h2 class="home-section-title" id="libraryPlaylistsTitle">Listas</h2>
+            <div class="pl-search-wrap library-playlist-search">
+              <input class="pl-search" id="libraryPlaylistSearch" type="search" aria-label="Buscar listas"
+                placeholder="Buscar listas…" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="album-grid" id="libraryPlaylistGrid" aria-labelledby="libraryPlaylistsTitle"></div>
+          <p class="empty-state empty-sub" id="libraryPlaylistEmpty" role="status"></p>
         </div>
 
         <!-- Albums view -->
@@ -222,7 +249,7 @@
               <div class="ad-art-ph" id="adArtPh"><svg width="34" height="34" width="1.5" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>
             </div>
             <div class="ad-info">
-              <span class="ad-type">Álbum</span>
+              <span class="ad-type" id="adType">Álbum</span>
               <h1 class="ad-title" id="adTitle"></h1>
               <div class="ad-meta" id="adMeta"></div>
               <div class="ad-actions">
@@ -292,24 +319,39 @@
 
         <!-- Playlist view -->
         <div class="view" id="view-playlist">
-          <div class="pl-header">
-            <div class="pl-cover" id="plCover" title="Cambiar portada">
-              <img id="plCoverImg" src="" alt="" style="display:none">
-              <div class="pl-cover-ph" id="plCoverPh"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" />
-                </svg></div>
-              <div class="pl-cover-edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
-                </svg><span id="plCoverEditLabel">Cambiar</span></div>
-            </div>
-            <div class="pl-header-info">
-              <span class="pl-header-label" id="plHeaderLabel">Lista</span>
-              <h1 class="view-title" id="plViewTitle">Lista</h1>
-              <div class="pl-count" id="plCount"></div>
+          <div class="pl-banner">
+            <div class="pl-header">
+              <button class="pl-cover" id="plCover" type="button" aria-label="Personalizar lista">
+                <img id="plCoverImg" src="" alt="" style="display:none">
+                <span class="pl-cover-ph" id="plCoverPh"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                      d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" />
+                  </svg></span>
+                <span class="pl-cover-edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                      d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
+                  </svg><span id="plCoverEditLabel">Cambiar</span></span>
+              </button>
+              <div class="pl-header-info">
+                <span class="pl-header-label" id="plHeaderLabel" hidden>YouTube Music</span>
+                <h1 class="view-title" id="plViewTitle">Lista</h1>
+                <div class="pl-count" id="plCount"></div>
+                <p class="playlist-description" id="plDescription" hidden></p>
+                <div class="pl-play-actions">
+                  <button class="btn-primary pl-play" id="plPlayBtn" type="button">
+                    <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M5 4a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 5 20z"/>
+                    </svg><span id="plPlayLabel">Reproducir</span>
+                  </button>
+                  <button class="btn-action pl-shuffle" id="plShuffleBtn" type="button">
+                    <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
+                    </svg><span id="plShuffleLabel">Aleatorio</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="view-header">
@@ -359,9 +401,18 @@
                 </svg>
                 <span id="plImportLabel">Importar canciones</span>
               </button>
-              <button class="btn-action danger" id="deletePlBtn">Eliminar lista</button>
+              <button class="btn-action" id="youtubeSyncBtn" hidden>
+                <svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
+</svg> <span id="youtubeSyncLabel">Sincronizar ahora</span>
+              </button>
+              <button class="btn-action" id="youtubeDownloadBtn" hidden>Descargar pendientes</button>
+              <button class="btn-action" id="playlistLinkBtn" type="button">Vincular listas</button>
+              <button class="btn-action" id="playlistLinkSync" type="button" hidden>Sincronizar ahora</button>
+              <button class="btn-action" id="deletePlBtn">Eliminar lista</button>
             </div>
           </div>
+          <p class="playlist-sync-status" id="youtubeStatus" role="status" hidden></p>
           <div class="track-table-head" id="plHead">
             <span class="th-num">#</span>
             <span class="th-title" data-sort="title">Título</span>
@@ -407,61 +458,152 @@
           </div>
         </div>
 
-        <!-- Settings view -->
+        <!-- Ajustes -->
         <div class="view" id="view-settings">
-          <div class="view-header">
-            <h1 class="view-title">Ajustes</h1>
+          <div class="view-header settings-header">
+            <button type="button" class="btn-action settings-back" id="settingsBackBtn" aria-label="Volver">
+              <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+            </button>
+            <button type="button" class="settings-parent" id="settingsParent" hidden>Ajustes</button>
+            <span class="settings-crumb" id="settingsCrumb" aria-hidden="true" hidden>›</span>
+            <h1 class="view-title" id="settingsTitle" tabindex="-1">Ajustes</h1>
           </div>
           <div class="settings-wrap">
-
-            <div class="settings-card">
-              <div class="settings-row">
-                <div class="sr-label"><span class="sr-title">Tema</span><span class="sr-sub">Claro, oscuro o del
-                    sistema</span></div>
-                <div class="s-picker" id="themePicker" data-value="auto">
-                  <button class="s-picker-btn" type="button">
-                    <span class="s-picker-label"></span>
-                    <svg class="s-picker-chev" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                    </svg>
-                  </button>
-                  <div class="s-picker-menu">
-                    <button class="s-picker-opt" type="button" data-value="auto">Automático</button>
-                    <button class="s-picker-opt" type="button" data-value="dark">Oscuro</button>
-                    <button class="s-picker-opt" type="button" data-value="light">Claro</button>
-                  </div>
+            <nav class="settings-navigation settings-card" id="settingsNavigation" aria-label="Ajustes">
+              <button class="settings-category" type="button" data-settings-panel="youtube" aria-controls="settingsYoutubePanel">
+                <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg></span>
+                <span class="settings-category-copy"><span id="settingsYoutubeLabel">YouTube Music</span><small id="settingsYoutubeHelp">Cuenta, sincronización y descargas</small></span>
+              </button>
+              <button class="settings-category" type="button" data-settings-panel="playback" aria-controls="settingsPlaybackPanel">
+                <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16M8 5v6m8 2v6"/></svg></span>
+                <span class="settings-category-copy"><span id="settingsPlaybackLabel">Reproducción</span><small id="settingsPlaybackHelp">Apariencia, volumen y fundido</small></span>
+              </button>
+              <button class="settings-category" type="button" data-settings-panel="library" aria-controls="settingsLibraryPanel">
+                <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 3h9v10H3z"/></svg></span>
+                <span class="settings-category-copy"><span id="settingsLibraryLabel">Biblioteca</span><small id="settingsLibraryHelp">Carpetas y fotos de artistas</small></span>
+              </button>
+              <button class="settings-category" type="button" data-settings-panel="storage" aria-controls="settingsStoragePanel">
+                <span class="settings-category-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 17.25v-.228a4.5 4.5 0 0 0-.12-1.03l-2.268-9.64a3.375 3.375 0 0 0-3.285-2.602H7.923a3.375 3.375 0 0 0-3.285 2.602l-2.268 9.64a4.5 4.5 0 0 0-.12 1.03v.228m19.5 0a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3m19.5 0a3 3 0 0 0-3-3H5.25a3 3 0 0 0-3 3m16.5 0h.008v.008h-.008v-.008Zm-3 0h.008v.008h-.008v-.008Z"/> </svg></span>
+                <span class="settings-category-copy"><span id="storageLabel">Almacenamiento</span><small id="storageHelp">Espacio ocupado por las descargas y la caché</small></span>
+              </button>
+            </nav>
+            <section class="settings-card youtube-settings" id="settingsYoutubePanel" aria-labelledby="settingsTitle" hidden>
+              <div class="settings-row youtube-account-row">
+                <div class="sr-label" id="youtubeAccountState" role="status" aria-atomic="true" tabindex="-1">
+                  <span class="sr-title" id="youtubeAccountLabel">Comprobando sesión…</span>
+                  <span class="sr-sub" id="youtubeAccountStatus"></span>
+                  <span class="sr-sub" id="youtubeAccountDate" hidden></span>
+                </div>
+                <div class="youtube-account-actions" id="youtubeAccountActions" hidden>
+                  <button class="btn-primary" id="youtubeAccountSyncBtn" type="button">Sincronizar ahora</button>
+                  <button class="btn-action" id="youtubeDisconnectBtn" type="button">Desconectar</button>
                 </div>
               </div>
+              <div id="youtubeConnectOptions" hidden>
+                <div class="settings-row">
+                  <label class="sr-label" for="youtubeBrowser"><span class="sr-title" id="youtubeBrowserLabel">Sesión del navegador</span>
+                    <span class="sr-sub" id="youtubeBrowserHelp">Abre YouTube Music en el navegador e inicia sesión antes de conectarlo.</span></label>
+                  <div class="settings-control">
+                    <span class="settings-select-wrap youtube-browser-select">
+                      <select class="settings-select" id="youtubeBrowser" aria-labelledby="youtubeBrowserLabel" aria-describedby="youtubeBrowserHelp">
+                        <option value="firefox">Firefox</option>
+                        <option value="brave">Brave</option>
+                        <option value="chrome">Chrome</option>
+                        <option value="chromium">Chromium</option>
+                        <option value="vivaldi">Vivaldi</option>
+                        <option value="edge">Edge</option>
+                        <option value="opera">Opera</option>
+                      </select>
+                      <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                      </svg>
+                    </span>
+                    <button type="button" class="btn-primary" id="youtubeBrowserBtn">Conectar</button>
+                  </div>
+                </div>
+                <details class="youtube-connection-methods" id="youtubeConnectionMethods">
+                  <summary id="youtubeMethodsLabel">Otros métodos de conexión</summary>
+                  <div class="settings-row">
+                    <div class="sr-label"><span class="sr-title" id="youtubeLoginLabel">Inicio de sesión</span>
+                      <span class="sr-sub" id="youtubeLoginHelp">Abre el inicio de sesión de Google en otra ventana.</span></div>
+                    <button type="button" class="btn-action" id="youtubeLoginBtn">Iniciar sesión con Google</button>
+                  </div>
+                  <form class="settings-row youtube-session-form" id="youtubeSessionForm">
+                    <label class="sr-label" for="youtubeSession"><span class="sr-title" id="youtubeSessionLabel">Token de sesión</span>
+                      <span class="sr-sub" id="youtubeSessionHelp">Pega la cookie o las cabeceras de una solicitud a YouTube Music. Se guardan en este equipo.</span></label>
+                    <div class="settings-control">
+                      <input class="settings-input" id="youtubeSession" type="password" required
+                        autocomplete="off" spellcheck="false" autocapitalize="off"
+                        aria-labelledby="youtubeSessionLabel" aria-describedby="youtubeSessionHelp">
+                      <button type="submit" class="btn-action" id="youtubeConnectBtn">Conectar</button>
+                    </div>
+                  </form>
+                </details>
+              </div>
+              <div class="settings-row youtube-transfer-row" id="youtubeTransfersRow" hidden>
+                <div class="sr-label">
+                  <span class="sr-title" id="youtubeTransferCount"></span>
+                  <span class="sr-sub" id="youtubeTransferDetail"></span>
+                  <progress id="youtubeTransferProgress" max="100" aria-labelledby="youtubeTransferDetail"></progress>
+                </div>
+              </div>
+              <h3 class="sc-title settings-group-title" id="youtubePreferencesTitle">Sincronización y descargas</h3>
               <div class="settings-row">
-                <div class="sr-label"><span class="sr-title" id="crossfadeTitle">Crossfade</span><span class="sr-sub"
-                    id="crossfadeSub">Funde el final de una canción con el principio de la siguiente</span></div>
+                <label class="sr-label" for="youtubeSyncToggle"><span class="sr-title" id="youtubeSyncToggleLabel">Sincronización automática</span>
+                  <span class="sr-sub" id="youtubeSyncToggleHelp">Actualiza tu biblioteca al abrir y cada 15 minutos</span></label>
+                <input class="replay-gain-toggle" id="youtubeSyncToggle" type="checkbox" role="switch"
+                  aria-labelledby="youtubeSyncToggleLabel" aria-describedby="youtubeSyncToggleHelp">
+              </div>
+              <div class="settings-row">
+                <label class="sr-label" for="youtubeDownloadToggle"><span class="sr-title" id="youtubeDownloadToggleLabel">Descargar automáticamente las nuevas canciones</span>
+                  <span class="sr-sub" id="youtubeDownloadToggleHelp">Al sincronizar, guarda las pistas pendientes para escucharlas sin conexión</span></label>
+                <input class="replay-gain-toggle" id="youtubeDownloadToggle" type="checkbox" role="switch"
+                  aria-labelledby="youtubeDownloadToggleLabel" aria-describedby="youtubeDownloadToggleHelp">
+              </div>
+              <div class="settings-row">
+                <label class="sr-label" for="youtubeQuality"><span class="sr-title" id="youtubeQualityLabel">Calidad de descarga</span>
+                  <span class="sr-sub" id="youtubeQualityHelp">Se aplica a las próximas descargas</span></label>
+                <span class="settings-select-wrap">
+                  <select class="settings-select" id="youtubeQuality" aria-labelledby="youtubeQualityLabel" aria-describedby="youtubeQualityHelp">
+                    <option value="original">Original (mejor disponible)</option>
+                    <option value="equilibrada">Equilibrada · AAC 128 kb/s</option>
+                    <option value="ahorro">Ahorro · Opus 64 kb/s</option>
+                  </select>
+                  <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                  </svg>
+                </span>
+              </div>
+            </section>
+
+            <section class="settings-card settings-general" id="settingsPlaybackPanel" aria-labelledby="appearanceTitle" hidden>
+              <h2 class="sc-title" id="appearanceTitle">Apariencia y reproducción</h2>
+              <div class="settings-row">
+                <label class="sr-label" for="replayGainToggle"><span class="sr-title" id="replayGainTitle">Igualar volumen</span>
+                  <span class="sr-sub" id="replayGainSub">Usa las etiquetas ReplayGain de cada archivo</span></label>
+                <input class="replay-gain-toggle" type="checkbox" id="replayGainToggle" role="switch"
+                  aria-labelledby="replayGainTitle" aria-describedby="replayGainSub">
+              </div>
+              <div class="settings-row settings-crossfade">
+                <label class="sr-label" for="crossfadeRange"><span class="sr-title" id="crossfadeTitle">Crossfade</span><span class="sr-sub"
+                    id="crossfadeSub">Funde el final de una canción con el principio de la siguiente</span></label>
                 <div class="s-range-wrap">
-                  <input type="range" class="s-range" id="crossfadeRange" min="0" max="12" step="1" value="0">
+                  <input type="range" class="s-range" id="crossfadeRange" aria-labelledby="crossfadeTitle"
+                    aria-describedby="crossfadeSub crossfadeVal" min="0" max="12" step="1" value="0">
                   <span class="s-range-val" id="crossfadeVal">Desactivado</span>
                 </div>
               </div>
-              <div class="settings-row">
-                <div class="sr-label"><span class="sr-title">Modo visual</span><span class="sr-sub">OLED (negro puro) o
-                    Blur (color dinámico del álbum)</span></div>
-                <div class="s-picker" id="visualPicker" data-value="oled">
-                  <button class="s-picker-btn" type="button">
-                    <span class="s-picker-label"></span>
-                    <svg class="s-picker-chev" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                    </svg>
-                  </button>
-                  <div class="s-picker-menu">
-                    <button class="s-picker-opt" type="button" data-value="oled">OLED</button>
-                    <button class="s-picker-opt" type="button" data-value="blur">Blur</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </section>
 
-            <div class="settings-card">
-              <div class="sc-title">Carpetas de música</div>
+            <section class="settings-card settings-general" id="settingsLibraryPanel" aria-labelledby="settingsTitle" hidden>
+              <div class="settings-row">
+                <label class="sr-label" for="artistPhotosToggle">
+                  <span class="sr-title" id="artistPhotosLabel">Fotos de artistas en línea</span>
+                  <span class="sr-sub" id="artistPhotosHelp">Busca fotos en YouTube Music al mostrar un artista de tu biblioteca.</span>
+                </label>
+                <input type="checkbox" class="replay-gain-toggle" id="artistPhotosToggle" role="switch" aria-labelledby="artistPhotosLabel" aria-describedby="artistPhotosHelp">
+              </div>
+              <h3 class="sc-title settings-group-title" id="musicFoldersTitle">Carpetas de música</h3>
               <div id="foldersList"></div>
               <button class="sc-add" id="settingsAddFolderBtn">
                 <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -470,8 +612,25 @@
                   </svg></i>
                 <span id="settingsAddFolderLabel">Añadir carpeta</span>
               </button>
-            </div>
-
+            </section>
+            <section class="settings-card settings-general" id="settingsStoragePanel" aria-labelledby="settingsTitle" hidden>
+              <div class="settings-row">
+                <div class="sr-label">
+                  <span class="sr-title" id="storageTotalLabel">Total descargado</span>
+                  <strong class="storage-total" id="storageTotal">—</strong>
+                </div>
+                <button class="btn-action" type="button" id="storageRefresh">Actualizar</button>
+              </div>
+              <p class="storage-status" id="storageStatus" role="status"></p>
+              <dl class="storage-breakdown" id="storageBreakdown" hidden>
+                <div class="settings-row"><dt id="storageAudio">Canciones</dt><dd data-storage="audio"></dd></div>
+                <div class="settings-row"><dt id="storageVideo">Vídeos</dt><dd data-storage="video"></dd><button class="btn-action danger storage-delete" type="button" data-storage-delete="video" aria-describedby="storageVideo">Borrar</button></div>
+                <div class="settings-row"><dt id="storageArtwork">Carátulas</dt><dd data-storage="portadas"></dd></div>
+                <div class="settings-row"><dt id="storageLyrics">Letras</dt><dd data-storage="letras"></dd><button class="btn-action danger storage-delete" type="button" data-storage-delete="letras" aria-describedby="storageLyrics">Borrar</button></div>
+                <div class="settings-row" id="storageOtherRow" hidden><dt id="storageOther">Otros archivos</dt><dd data-storage="otros"></dd></div>
+                <div class="settings-row"><dt id="storageCache">Caché de fotos de artistas</dt><dd data-storage="fotos_artistas"></dd><button class="btn-action danger storage-delete" type="button" data-storage-delete="fotos_artistas" aria-describedby="storageCache">Borrar</button></div>
+              </dl>
+            </section>
           </div>
         </div>
 
@@ -486,8 +645,8 @@
 
       <!-- Left: cover + title/artist -->
       <div class="pb-left">
-        <div class="pb-art" id="pbArt">
-          <img id="pbArtImg" src="" alt="" style="display:none">
+        <button class="pb-art" id="pbArt" type="button" aria-label="Vista inmersiva">
+          <img id="pbArtImg" src="" alt="" draggable="false" style="display:none">
           <div class="pb-art-ph" id="pbArtPh">
             <svg width="18" height="18" width="1.5" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg>
           </div>
@@ -501,7 +660,7 @@
                 d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
             </svg>
           </div>
-        </div>
+        </button>
         <div class="pb-info-row">
           <div class="pb-title" id="pbTitle">Sin reproducción</div>
           <div class="pb-artist" id="pbArtist">—</div>
@@ -565,7 +724,7 @@
 
       <!-- Right: queue + volumen vertical, ocupa las dos filas -->
       <div class="pb-right">
-        <button class="pb-queue-btn js-queue-btn" id="queueBtn" title="A continuación">
+        <button class="pb-queue-btn js-queue-btn" id="queueBtn" aria-controls="queuePanel" aria-expanded="false" title="A continuación">
           <svg width="16" height="16" width="2" viewBox="0 0 24 24" fill="currentColor"><path d="M5.625 3.75a2.625 2.625 0 1 0 0 5.25h12.75a2.625 2.625 0 0 0 0-5.25H5.625ZM3.75 11.25a.75.75 0 0 0 0 1.5h16.5a.75.75 0 0 0 0-1.5H3.75ZM3 15.75a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75ZM3.75 18.75a.75.75 0 0 0 0 1.5h16.5a.75.75 0 0 0 0-1.5H3.75Z"/></svg>
         </button>
         <div class="pb-vol-row">
@@ -583,9 +742,9 @@
     </footer>
 
     <!-- ── Queue panel ("Up next") ──────────────────────────────────────── -->
-    <div class="queue-panel" id="queuePanel">
+    <div class="queue-panel" id="queuePanel" inert>
       <div class="qp-head">
-        <span class="qp-title" id="qpTitle">A continuación</span>
+        <span class="qp-title" id="qpTitle">Cola</span>
         <button class="qp-close" id="qpClose"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 18 18 6M6 6l12 12" />
@@ -593,16 +752,17 @@
       </div>
       <div class="qp-list" id="qpList"></div>
       <div class="qp-empty" id="qpEmpty">Nada en cola</div>
+      <div class="qp-feedback" id="qpFeedback" role="status"></div>
     </div>
 
     <!-- ── Immersive overlay ─────────────────────────────────────────────── -->
-    <div class="immersive" id="immersive">
+    <div class="immersive" id="immersive" role="dialog" aria-modal="true" aria-labelledby="immTitle" inert>
       <!-- Dos capas: el cambio de carátula funde con opacity (background-image
            no es interpolable, antes era un corte seco). -->
       <div class="imm-bg show" id="immBg"></div>
       <div class="imm-bg" id="immBg2"></div>
       <div class="imm-scrim"></div>
-      <div class="imm-handle"></div>
+      <div class="imm-drag" data-tauri-drag-region></div>
       <div class="imm-top-actions">
         <button class="imm-top-btn imm-fav" id="immFav" title="Me gusta">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
@@ -610,7 +770,12 @@
             <path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
           </svg>
         </button>
-        <button class="imm-top-btn js-queue-btn" id="immQueueBtn" title="A continuación">
+        <button class="imm-top-btn" id="immLyricsBtn" title="Letras" aria-pressed="false">
+          <svg width="18" height="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
+</svg>
+        </button>
+        <button class="imm-top-btn js-queue-btn" id="immQueueBtn" aria-controls="queuePanel" aria-expanded="false" title="A continuación">
           <svg width="16" height="16" width="2" viewBox="0 0 24 24" fill="currentColor"><path d="M5.625 3.75a2.625 2.625 0 1 0 0 5.25h12.75a2.625 2.625 0 0 0 0-5.25H5.625ZM3.75 11.25a.75.75 0 0 0 0 1.5h16.5a.75.75 0 0 0 0-1.5H3.75ZM3 15.75a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75ZM3.75 18.75a.75.75 0 0 0 0 1.5h16.5a.75.75 0 0 0 0-1.5H3.75Z"/></svg>
         </button>
         <button class="imm-top-btn" id="immClose"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -619,14 +784,69 @@
           </svg></button>
       </div>
       <div class="imm-body">
-        <div class="imm-art-wrap">
-          <img class="imm-art" id="immArt" src="" alt="" style="display:none">
-          <div class="imm-art-ph" id="immArtPh"><svg width="60" height="60" width="1.2" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>
+        <div class="imm-media">
+          <div class="imm-art-wrap">
+            <img class="imm-art" id="immArt" src="" alt="" draggable="false" style="display:none">
+            <div class="imm-art-ph" id="immArtPh"><svg width="60" height="60" width="1.2" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>
+            <div class="imm-video-stage"><div class="imm-video-frame">
+              <video id="immVideo" muted playsinline preload="none" hidden aria-hidden="true"></video>
+            </div></div>
+            <div class="imm-video-tools">
+              <button type="button" id="immVideoExpand" class="imm-video-expand" hidden>
+                <svg class="imm-video-icon-expand" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/> </svg>
+                <svg class="imm-video-icon-restore" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9 3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5 5.25 5.25"/> </svg>
+              </button>
+            </div>
+            <div class="imm-video-message" id="immVideoMessage" hidden>
+              <span id="immVideoSpinner" class="imm-video-spinner" aria-hidden="true" hidden></span>
+              <span id="immVideoStatus" role="status"></span>
+              <button type="button" id="immVideoRetry" class="btn-action" hidden>Reintentar</button>
+            </div>
+            <div class="imm-video-head" aria-hidden="true">
+              <div class="imm-video-title" id="immVideoTitle"></div>
+              <div class="imm-video-artist" id="immVideoArtist"></div>
+            </div>
+            <div class="imm-video-controls" id="immVideoControls" hidden>
+              <div class="imm-video-progress">
+                <span id="immVideoCurrent">0:00</span>
+                <input id="immVideoProgress" type="range" min="0" max="1000" value="0" aria-label="Posición de reproducción">
+                <span id="immVideoDuration">0:00</span>
+              </div>
+              <div class="imm-video-transport">
+                <button type="button" id="immVideoBack">−5 s</button>
+                <button type="button" id="immVideoPlay"><svg class="icon-play" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/> </svg><svg class="icon-pause" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/> </svg></button>
+                <button type="button" id="immVideoForward">+5 s</button>
+                <select id="immVideoQuality" aria-label="Calidad de vídeo">
+                  <option value="0" id="immVideoAuto">Automática</option>
+                  <option value="480">Hasta 480p</option>
+                  <option value="720">Hasta 720p</option>
+                  <option value="1080">Hasta 1080p</option>
+                  <option value="2160">Hasta 4K</option>
+                </select>
+                <span id="immVideoResolution" class="imm-video-resolution"></span>
+              </div>
+            </div>
+          </div>
+          <div class="imm-media-options">
+            <div class="imm-media-toggle" role="group" aria-label="Vista" id="immMediaToggle">
+              <button type="button" id="immCoverMode" aria-pressed="true">Portada</button>
+              <button type="button" id="immVideoMode" aria-pressed="false" disabled>Vídeo</button>
+            </div>
+          </div>
         </div>
         <div class="imm-info">
           <div class="imm-title" id="immTitle">—</div>
           <div class="imm-artist" id="immArtist">—</div>
-          <div class="imm-album" id="immAlbum"></div>
+          <button class="imm-codec" id="immCodec" type="button" aria-haspopup="dialog" aria-controls="audioDetails" hidden>
+            <svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"/>
+</svg>
+            <span class="imm-codec-name" id="immCodecName"></span>
+            <span class="imm-codec-spec" id="immCodecSpec" hidden></span>
+          <svg width="12" height="12" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/>
+</svg>
+          </button>
         </div>
         <div class="imm-prog-row">
           <span class="imm-time" id="immTimeCur">0:00</span>
@@ -682,16 +902,192 @@
         </div>
         </div><!-- /imm-action-row -->
       </div>
+      <dialog class="player-dialog audio-details" id="audioDetails" aria-labelledby="audioDetailsTitle">
+        <header class="audio-details-head">
+          <h2 id="audioDetailsTitle">Ruta del audio</h2>
+          <div class="audio-track">
+            <img id="audioTrackCover" alt="" draggable="false" hidden>
+            <div>
+              <p id="audioTrackName"></p>
+              <p id="audioTrackArtist"></p>
+            </div>
+          </div>
+        </header>
+        <ol class="audio-route" role="list">
+          <li class="audio-stage">
+            <span class="audio-stage-icon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/> </svg></span>
+            <section class="audio-stage-content" aria-labelledby="audioSourceLabel">
+              <h3 id="audioSourceLabel">Pista</h3>
+              <div class="audio-format">
+                <span id="audioFormat">—</span>
+                <span class="audio-tag" id="audioLossless" hidden>Sin pérdidas</span>
+              </div>
+              <dl class="audio-specs">
+                <div><dt id="audioRateLabel">Frecuencia de muestreo</dt><dd id="audioRate">—</dd></div>
+                <div id="audioDepthRow"><dt id="audioDepthLabel">Profundidad de bits</dt><dd id="audioDepth">—</dd></div>
+                <div id="audioBitrateRow"><dt id="audioBitrateLabel">Tasa de audio</dt><dd id="audioBitrate">—</dd></div>
+              </dl>
+            </section>
+          </li>
+          <li class="audio-stage">
+            <span class="audio-stage-icon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/> </svg></span>
+            <section class="audio-stage-content" aria-labelledby="audioPlaybackLabel">
+              <h3 id="audioPlaybackLabel">Reproducción</h3>
+              <dl class="audio-specs">
+                <div><dt>ReplayGain</dt><dd id="audioGain">—</dd></div>
+                <div><dt id="audioFadeLabel">Fundido entre pistas</dt><dd id="audioFade">—</dd></div>
+              </dl>
+            </section>
+          </li>
+          <li class="audio-stage">
+            <span class="audio-stage-icon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"/> </svg></span>
+            <section class="audio-stage-content" aria-labelledby="audioOutputLabel">
+              <h3 id="audioOutputLabel">Salida de audio</h3>
+              <div role="status">
+                <p id="audioOutputName">—</p>
+                <p class="audio-tag" id="audioBtCodec" hidden></p>
+                <p class="audio-output-note" id="audioOutputNote" hidden></p>
+              </div>
+            </section>
+          </li>
+        </ol>
+        <form class="audio-details-actions" method="dialog">
+          <button class="btn-action" id="audioDetailsClose" type="submit" autofocus>Listo</button>
+        </form>
+      </dialog>
+      <section class="queue-panel lyrics-panel" id="lyricsPanel" aria-labelledby="lyricsTitle" inert>
+        <div class="qp-head">
+          <h2 class="qp-title" id="lyricsTitle">Letras</h2>
+          <button class="lyrics-download" id="lyricsDownload" type="button" hidden>Descargar letra</button>
+          <button class="lyrics-download" id="lyricsFollow" type="button" hidden>Seguir letra</button>
+        </div>
+        <p class="lyrics-status" id="lyricsStatus" role="status"></p>
+        <div class="qp-list" id="lyricsList"></div>
+      </section>
     </div>
 
     <!-- ── Context menu ──────────────────────────────────────────────────── -->
-    <div class="ctx" id="ctx">
-      <div class="ctx-item" id="ctxPlay">Reproducir</div>
-      <div class="ctx-item" id="ctxPlayNext">Reproducir a continuación</div>
-      <div class="ctx-sep"></div>
-      <div class="ctx-label">Añadir a lista</div>
-      <div id="ctxPls"></div>
+    <div class="ctx" id="ctx" role="group" aria-labelledby="ctxTitle">
+      <div class="ctx-label" id="ctxTitle"></div>
+      <div id="ctxPlaylistActions" hidden>
+        <button class="ctx-item" type="button" id="ctxPinPlaylist">Fijar en el menú lateral</button>
+        <button class="ctx-item" type="button" id="ctxEditPlaylist">Personalizar lista</button>
+      </div>
+      <div id="ctxTrackActions">
+        <button class="ctx-item" type="button" id="ctxPlay">Reproducir ahora</button>
+        <button class="ctx-item" type="button" id="ctxPlayNext">Reproducir a continuación</button>
+        <button class="ctx-item" type="button" id="ctxQueueEnd">Añadir al final de la cola</button>
+        <div id="ctxQueueActions" hidden>
+          <button class="ctx-item" type="button" id="ctxMoveUp">Subir en la cola</button>
+          <button class="ctx-item" type="button" id="ctxMoveDown">Bajar en la cola</button>
+          <button class="ctx-item" type="button" id="ctxQueueRemove">Quitar de la cola</button>
+        </div>
+        <div class="ctx-sep"></div>
+        <button class="ctx-item" type="button" id="ctxAddTo" aria-controls="ctxPls" aria-expanded="false">Añadir a playlist</button>
+        <div class="ctx-playlists" id="ctxPls" hidden></div>
+        <button class="ctx-item" type="button" id="ctxPlaylistRemove" hidden>Quitar de esta playlist</button>
+      </div>
     </div>
+    <div class="ctx-feedback" id="ctxFeedback" role="status"></div>
+    <template id="tipoCancionIcon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/> </svg></template>
+    <template id="tipoVideoIcon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z"/> </svg></template>
+    <template id="qpMenuIcon"><svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/>
+</svg></template>
+
+    <dialog class="player-dialog playlist-editor" id="playlistEditor" aria-labelledby="playlistEditorTitle">
+      <form id="playlistEditorForm">
+        <h2 id="playlistEditorTitle">Personalizar lista</h2>
+        <div class="playlist-editor-grid">
+          <section class="playlist-preview" id="playlistPreview" aria-labelledby="playlistPreviewLabel">
+            <span class="mf-label" id="playlistPreviewLabel">Vista previa</span>
+            <div class="playlist-preview-art">
+              <img id="playlistPreviewImage" alt="" hidden>
+              <svg id="playlistPreviewPlaceholder" width="36" height="36" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/>
+</svg>
+            </div>
+            <p class="playlist-preview-name" id="playlistPreviewName"></p>
+            <p class="playlist-description" id="playlistPreviewDescription" hidden></p>
+          </section>
+          <div class="playlist-editor-fields">
+            <div class="mf-field">
+              <label class="mf-label" id="playlistNameLabel" for="playlistName">Nombre</label>
+              <input class="modal-input" id="playlistName" maxlength="60" required autofocus>
+            </div>
+            <div class="mf-field">
+              <label class="mf-label" id="playlistDescriptionLabel" for="playlistDescription">Descripción</label>
+              <textarea class="modal-input" id="playlistDescription" rows="2" maxlength="180"></textarea>
+            </div>
+            <div class="mf-field">
+              <span class="mf-label" id="playlistCoverLabel">Portada</span>
+              <div class="mf-row">
+                <button type="button" class="btn-action" id="mfPickCover">Elegir imagen</button>
+                <button type="button" class="btn-action" id="mfMosaic">Mosaico</button>
+                <button type="button" class="btn-action" id="mfClearCover">Quitar portada</button>
+              </div>
+              <p class="mf-label" id="playlistCoverStatus" role="status" hidden></p>
+            </div>
+            <div class="mf-field">
+              <span class="mf-label" id="playlistColorLabel">Color de la lista</span>
+              <div class="bk-seg" id="mfParadas" hidden>
+                <button type="button" data-parada="from"><i></i><span id="playlistColorMain">Color principal</span></button>
+                <button type="button" data-parada="to"><i></i><span id="playlistColorSecond">Segundo color</span></button>
+              </div>
+              <div id="mfPicker"></div>
+              <button type="button" class="btn-action playlist-cover-color" id="playlistCoverColor" hidden>Usar el color de la portada</button>
+              <div class="mf-line">
+                <label id="playlistGradientLabel" for="mfTwo">Degradado</label>
+                <button type="button" class="bk-toggle" id="mfTwo" role="switch" aria-labelledby="playlistGradientLabel" aria-checked="false"></button>
+              </div>
+              <div class="mf-line" id="mfAngleRow" hidden>
+                <label id="playlistAngleLabel" for="mfAngle">Ángulo</label>
+                <input type="range" class="s-range" id="mfAngle" min="0" max="360" step="5" value="135">
+                <output class="s-range-val" id="mfAngleVal" for="mfAngle"></output>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn-sec" id="playlistEditorCancel">Cancelar</button>
+          <button type="submit" class="btn-primary" id="playlistEditorSave">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="player-dialog playlist-link" id="playlistLink" aria-labelledby="playlistLinkTitle">
+      <form id="playlistLinkForm">
+        <h2 id="playlistLinkTitle">Vincular listas</h2>
+        <p id="playlistLinkHelp">Las canciones nuevas de YT Music se descargan y se añaden a la lista local.</p>
+        <div class="playlist-link-fields">
+          <fieldset>
+            <legend id="playlistLinkLocalLabel">Local</legend>
+            <div class="playlist-link-options" id="playlistLinkLocal"></div>
+          </fieldset>
+          <fieldset>
+            <legend id="playlistLinkRemoteLabel">YT Music</legend>
+            <div class="playlist-link-options" id="playlistLinkRemote"></div>
+          </fieldset>
+        </div>
+        <p id="playlistLinkStatus" role="status" hidden></p>
+        <div class="modal-btns">
+          <button type="button" class="btn-action" id="playlistUnlink" hidden>Desvincular</button>
+          <button type="button" class="btn-sec" id="playlistLinkCancel">Cancelar</button>
+          <button type="submit" class="btn-primary" id="playlistLinkSave">Vincular y sincronizar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="player-dialog storage-confirm" id="storageConfirm" aria-labelledby="storageConfirmTitle" aria-describedby="storageConfirmBody">
+      <form method="dialog">
+        <h2 id="storageConfirmTitle"></h2>
+        <p id="storageConfirmBody"></p>
+        <div class="modal-btns">
+          <button class="btn-sec" value="" id="storageConfirmCancel" autofocus>Cancelar</button>
+          <button class="btn-action danger" value="borrar" id="storageConfirmOk">Borrar</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- ── Modal ────────────────────────────────────────────────────────── -->
     <div class="modal-back" id="modalBack">
@@ -713,6 +1109,11 @@
   <audio id="audioEl" preload="auto"></audio>
   <audio id="audioEl2" preload="auto"></audio>
   <script src="main.js"></script>
+  <script src="youtube.js"></script>
+  <script src="artwork.js"></script>
+  <script src="gestos.js"></script>
+  <script src="lyrics.js"></script>
+  <script src="video-inmersivo.js"></script>
   <!-- Despues de main.js: usa sus globales (state, audio, playNext...). -->
   <script src="mpris-bridge.js"></script>
 </body>

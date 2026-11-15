@@ -49,6 +49,22 @@ pub struct Track {
     pub length: i64,
     #[serde(default)]
     pub favorite: bool,
+    /// Solo la de la pista actual; la rellena `mpris_publish`, no el front.
+    #[serde(skip)]
+    pub calidad: Option<Calidad>,
+}
+
+/// La calidad del fichero, para el centro de control de BookOS. Va en claves
+/// propias (`bookos:*`) porque MPRIS no tiene ninguna para esto; los demás
+/// clientes las ignoran.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Calidad {
+    pub codec: String,
+    /// Hz.
+    pub sample_rate: u32,
+    pub bit_depth: u8,
+    /// kbps.
+    pub bitrate: u32,
 }
 
 impl Track {
@@ -81,6 +97,20 @@ impl Track {
         );
         m.insert("xesam:album".into(), Value::from(self.album.clone()));
         m.insert("xesam:url".into(), Value::from(file_uri(&self.path)));
+        if let Some(c) = &self.calidad {
+            if !c.codec.is_empty() {
+                m.insert("bookos:codec".into(), Value::from(c.codec.clone()));
+            }
+            if c.sample_rate > 0 {
+                m.insert("bookos:samplerate".into(), Value::from(c.sample_rate));
+            }
+            if c.bit_depth > 0 {
+                m.insert("bookos:bitdepth".into(), Value::from(c.bit_depth as u32));
+            }
+            if c.bitrate > 0 {
+                m.insert("bookos:bitrate".into(), Value::from(c.bitrate));
+            }
+        }
         m
     }
 }
