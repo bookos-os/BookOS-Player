@@ -1,0 +1,4 @@
+# Esta copia solo tiene sentido en Windows: sin esto, `cargo tauri build` en
+# Linux compila para Linux y falla en audio_output.rs, que usa la API de Windows.
+[build]
+target = "x86_64-pc-windows-gnu"

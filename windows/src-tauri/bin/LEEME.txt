@@ -1,0 +1,2 @@
+Lo que haya aquí se instala en la carpeta bin junto a la app y se usa antes
+que el PATH. preparar-python.sh deja aquí ffmpeg.exe, ffprobe.exe y sus DLL.
