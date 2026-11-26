@@ -23,12 +23,20 @@
           </svg>
         </button>
       </div>
-      <button class="btn-action transfer-indicator" id="youtubeTransfersBtn" type="button" hidden>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
-        </svg>
-        <span id="youtubeTransfersLabel"></span>
-      </button>
+      <div class="tb-status" data-tauri-drag-region>
+        <button class="btn-action transfer-indicator update-indicator" id="updateIndicatorBtn" type="button" hidden>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5m0 0-5 5m5-5 5 5"/>
+          </svg>
+          <span id="updateIndicatorLabel"></span>
+        </button>
+        <button class="btn-action transfer-indicator" id="youtubeTransfersBtn" type="button" hidden>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+          </svg>
+          <span id="youtubeTransfersLabel"></span>
+        </button>
+      </div>
       <div class="tb-right">
         <!-- Glifos y medidas de bookos-shell/src/decoracion.rs (AI-DESIGN-SYSTEM §11.2) -->
         <button class="tb-btn win-btn" id="minBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8H12.5" /></svg></button>
@@ -82,6 +90,15 @@
             </section>
           </div>
 
+          <div class="sb-card">
+            <section class="sb-section">
+              <button class="sb-item" data-view="downloads" id="downloadsNav">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25a.75.75 0 0 1 .75.75v10.19l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75ZM3.75 15a.75.75 0 0 1 .75.75v3a.75.75 0 0 0 .75.75h13.5a.75.75 0 0 0 .75-.75v-3a.75.75 0 0 1 1.5 0v3A2.25 2.25 0 0 1 18.75 21H5.25A2.25 2.25 0 0 1 3 18.75v-3a.75.75 0 0 1 .75-.75Z"/></svg>
+                <span id="downloadsNavLabel">Descargas</span><span class="downloads-badge" id="downloadsBadge" hidden></span>
+              </button>
+            </section>
+          </div>
+
           <div class="sb-card" id="pinnedPlaylists" hidden>
             <section class="sb-section">
               <h2 class="sb-section-title" id="pinnedPlaylistsTitle">Listas fijadas</h2>
@@ -111,42 +128,41 @@
           </div>
           <div class="home-wrap" id="homeWrap">
 
-            <div class="resume-card" id="resumeCard">
-              <div class="resume-art" id="resumeArt">
-                <img id="resumeArtImg" src="" alt="" style="display:none">
-                <div class="resume-art-ph" id="resumeArtPh"><svg width="22" height="22" width="1.5" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>
+            <div class="home-shortcuts">
+              <div class="resume-card" id="resumeCard">
+                <div class="resume-art" id="resumeArt">
+                  <img id="resumeArtImg" src="" alt="" style="display:none">
+                  <div class="resume-art-ph" id="resumeArtPh"><svg width="22" height="22" width="1.5" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.952 1.651a.75.75 0 0 1 .298.599V16.303a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.403-4.909l2.311-.66a1.5 1.5 0 0 0 1.088-1.442V6.994l-9 2.572v9.737a3 3 0 0 1-2.176 2.884l-1.32.377a2.553 2.553 0 1 1-1.402-4.909l2.31-.66a1.5 1.5 0 0 0 1.088-1.442V5.25a.75.75 0 0 1 .544-.721l10.5-3a.75.75 0 0 1 .658.122Z" clip-rule="evenodd"/></svg></div>
+                </div>
+                <div class="resume-info">
+                  <span class="resume-label" id="resumeLabel">Continuar escuchando</span>
+                  <div class="resume-title" id="resumeTitle">—</div>
+                  <div class="resume-artist" id="resumeArtist">—</div>
+                </div>
+                <button class="resume-play" id="resumePlayBtn">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg>
+                </button>
               </div>
-              <div class="resume-info">
-                <span class="resume-label" id="resumeLabel">Continuar escuchando</span>
-                <div class="resume-title" id="resumeTitle">—</div>
-                <div class="resume-artist" id="resumeArtist">—</div>
-              </div>
-              <button class="resume-play" id="resumePlayBtn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg>
-              </button>
-            </div>
 
-            <div class="smart-actions">
-              <button class="btn-action" id="smartRecentBtn">Añadidas esta semana</button>
-              <button class="btn-action" id="smartUnplayedBtn">Sin escuchar</button>
+              <div class="smart-actions">
+                <button class="btn-action" id="smartRecentBtn">Añadidas esta semana</button>
+                <button class="btn-action" id="smartUnplayedBtn">Sin escuchar</button>
+              </div>
             </div>
-            <div class="home-section-head">
-              <span class="home-section-title" id="historyTitle">Reproducido recientemente</span>
-              <button class="btn-action accent" id="homeShuffleBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M16 3h5v5" />
-                  <path d="M4 20 21 3" />
-                  <path d="M21 16v5h-5" />
-                  <path d="M15 15l6 6" />
-                  <path d="M4 4l5 5" />
-                </svg>
-                <span id="homeShuffleLabel">Reproducir todo</span>
-              </button>
-            </div>
-            <div class="track-table" id="historyTrackTable" style="margin-top:0"></div>
-            <div class="empty-state" id="historyEmpty">
-              <p class="empty-sub" id="historyEmptySub">Todavía no has escuchado nada</p>
+            <div class="home-history">
+              <div class="home-section-head">
+                <span class="home-section-title" id="historyTitle">Reproducido recientemente</span>
+                <button class="btn-action" id="homeShuffleBtn">
+                  <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
+                      </svg>
+                  <span id="homeShuffleLabel">Reproducir todo</span>
+                </button>
+              </div>
+              <div class="track-table" id="historyTrackTable" style="margin-top:0"></div>
+              <div class="empty-state" id="historyEmpty">
+                <p class="empty-sub" id="historyEmptySub">Todavía no has escuchado nada</p>
+              </div>
             </div>
 
           </div>
@@ -174,15 +190,10 @@
                 </svg>
                 Añadir carpeta
               </button>
-              <button class="btn-action accent" id="shuffleAllBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M16 3h5v5" />
-                  <path d="M4 20 21 3" />
-                  <path d="M21 16v5h-5" />
-                  <path d="M15 15l6 6" />
-                  <path d="M4 4l5 5" />
-                </svg>
+              <button class="btn-primary" id="shuffleAllBtn">
+                <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
+                    </svg>
                 Reproducir todo
               </button>
             </div>
@@ -250,23 +261,17 @@
             </div>
             <div class="ad-info">
               <span class="ad-type" id="adType">Álbum</span>
-              <h1 class="ad-title" id="adTitle"></h1>
+              <h1 class="ad-title" id="adTitle" tabindex="-1"></h1>
               <div class="ad-meta" id="adMeta"></div>
               <div class="ad-actions">
-                <button class="btn-primary" id="adPlayBtn"><svg width="12" height="12" viewBox="0 0 24 24"
-                    fill="currentColor">
-                    <path fill-rule="evenodd"
-                      d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
-                      clip-rule="evenodd" />
-                  </svg> Reproducir</button>
-                <button class="btn-action" id="adShuffleBtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 3h5v5" />
-                    <path d="M4 20 21 3" />
-                    <path d="M21 16v5h-5" />
-                    <path d="M15 15l6 6" />
-                    <path d="M4 4l5 5" />
-                  </svg> Aleatorio</button>
+                <button class="btn-primary" id="adPlayBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
+                clip-rule="evenodd" />
+            </svg> Reproducir</button>
+                <button class="btn-action" id="adShuffleBtn"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
+                    </svg> Aleatorio</button>
               </div>
             </div>
           </div>
@@ -295,14 +300,13 @@
           <div class="artist-detail-header">
             <div class="art-avatar-lg" id="artAvatarLg"></div>
             <div class="art-detail-info">
-              <h1 class="ad-title" id="artDetailName"></h1>
+              <h1 class="ad-title" id="artDetailName" tabindex="-1"></h1>
               <div class="ad-meta" id="artDetailMeta"></div>
-              <button class="btn-primary" id="artPlayBtn"><svg width="12" height="12" viewBox="0 0 24 24"
-                  fill="currentColor">
-                  <path fill-rule="evenodd"
-                    d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
-                    clip-rule="evenodd" />
-                </svg> Reproducir</button>
+              <button class="btn-primary" id="artPlayBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
+                clip-rule="evenodd" />
+            </svg> Reproducir</button>
             </div>
           </div>
           <div class="track-table-head" id="artHead">
@@ -341,9 +345,11 @@
                 <p class="playlist-description" id="plDescription" hidden></p>
                 <div class="pl-play-actions">
                   <button class="btn-primary pl-play" id="plPlayBtn" type="button">
-                    <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M5 4a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 5 20z"/>
-                    </svg><span id="plPlayLabel">Reproducir</span>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
+                clip-rule="evenodd" />
+            </svg><span id="plPlayLabel">Reproducir</span>
                   </button>
                   <button class="btn-action pl-shuffle" id="plShuffleBtn" type="button">
                     <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -429,6 +435,30 @@
           </div>
         </div>
 
+        <div class="view" id="view-downloads">
+          <div class="view-header">
+            <div><h1 class="view-title" id="downloadsTitle">Descargas</h1><p class="downloads-subtitle" id="downloadsSubtitle">Tu música, lista para escuchar sin conexión.</p></div>
+            <button class="btn-action" type="button" id="downloadsClear" disabled>Limpiar historial</button>
+          </div>
+          <div class="downloads-content">
+            <div class="downloads-summary" id="downloadsSummary" role="status"></div>
+            <div class="downloads-empty" id="downloadsEmpty">
+              <span class="downloads-empty-icon" aria-hidden="true">↓</span>
+              <h2 id="downloadsEmptyTitle">Todo al día</h2>
+              <p id="downloadsEmptyDetail">Las canciones que descargues aparecerán aquí.</p>
+            </div>
+            <section class="downloads-section" id="downloadsActiveSection" hidden aria-labelledby="downloadsActiveTitle">
+              <h2 id="downloadsActiveTitle">En curso</h2><div class="downloads-grid" id="downloadsActive"></div>
+            </section>
+            <section class="downloads-section" id="downloadsQueuedSection" hidden aria-labelledby="downloadsQueuedTitle">
+              <h2 id="downloadsQueuedTitle">En cola</h2><div class="downloads-list" id="downloadsQueued"></div>
+            </section>
+            <section class="downloads-section" id="downloadsHistorySection" hidden aria-labelledby="downloadsHistoryTitle">
+              <h2 id="downloadsHistoryTitle">Recientes</h2><div class="downloads-list" id="downloadsHistory"></div>
+            </section>
+          </div>
+        </div>
+
         <!-- Favorites view -->
         <div class="view" id="view-favorites">
           <div class="view-header">
@@ -486,6 +516,10 @@
                 <span class="settings-category-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 17.25v-.228a4.5 4.5 0 0 0-.12-1.03l-2.268-9.64a3.375 3.375 0 0 0-3.285-2.602H7.923a3.375 3.375 0 0 0-3.285 2.602l-2.268 9.64a4.5 4.5 0 0 0-.12 1.03v.228m19.5 0a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3m19.5 0a3 3 0 0 0-3-3H5.25a3 3 0 0 0-3 3m16.5 0h.008v.008h-.008v-.008Zm-3 0h.008v.008h-.008v-.008Z"/> </svg></span>
                 <span class="settings-category-copy"><span id="storageLabel">Almacenamiento</span><small id="storageHelp">Espacio ocupado por las descargas y la caché</small></span>
               </button>
+              <button class="settings-category" type="button" data-settings-panel="updates" aria-controls="settingsUpdatesPanel">
+                <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg></span>
+                <span class="settings-category-copy"><span id="settingsUpdatesLabel">Actualizaciones</span><small id="settingsUpdatesHelp">Versión instalada y nuevas versiones</small></span>
+              </button>
             </nav>
             <section class="settings-card youtube-settings" id="settingsYoutubePanel" aria-labelledby="settingsTitle" hidden>
               <div class="settings-row youtube-account-row">
@@ -540,12 +574,12 @@
                   </form>
                 </details>
               </div>
-              <div class="settings-row youtube-transfer-row" id="youtubeTransfersRow" hidden>
+              <div class="settings-row" id="youtubeTransfersRow">
                 <div class="sr-label">
                   <span class="sr-title" id="youtubeTransferCount"></span>
                   <span class="sr-sub" id="youtubeTransferDetail"></span>
-                  <progress id="youtubeTransferProgress" max="100" aria-labelledby="youtubeTransferDetail"></progress>
                 </div>
+                <button class="btn-action" type="button" id="openDownloadsBtn">Ver descargas</button>
               </div>
               <h3 class="sc-title settings-group-title" id="youtubePreferencesTitle">Sincronización y descargas</h3>
               <div class="settings-row">
@@ -603,6 +637,13 @@
                 </label>
                 <input type="checkbox" class="replay-gain-toggle" id="artistPhotosToggle" role="switch" aria-labelledby="artistPhotosLabel" aria-describedby="artistPhotosHelp">
               </div>
+              <div class="settings-row">
+                <label class="sr-label" for="explicitToggle">
+                  <span class="sr-title" id="explicitLabel">Marcar contenido explícito</span>
+                  <span class="sr-sub" id="explicitHelp">Muestra una E junto a las canciones que YouTube Music marca como explícitas.</span>
+                </label>
+                <input type="checkbox" class="replay-gain-toggle" id="explicitToggle" role="switch" aria-labelledby="explicitLabel" aria-describedby="explicitHelp">
+              </div>
               <h3 class="sc-title settings-group-title" id="musicFoldersTitle">Carpetas de música</h3>
               <div id="foldersList"></div>
               <button class="sc-add" id="settingsAddFolderBtn">
@@ -631,6 +672,27 @@
                 <div class="settings-row"><dt id="storageCache">Caché de fotos de artistas</dt><dd data-storage="fotos_artistas"></dd><button class="btn-action danger storage-delete" type="button" data-storage-delete="fotos_artistas" aria-describedby="storageCache">Borrar</button></div>
               </dl>
             </section>
+            <section class="settings-card settings-general" id="settingsUpdatesPanel" aria-labelledby="settingsTitle" hidden>
+              <div class="settings-row">
+                <div class="sr-label">
+                  <span class="sr-title" id="updateVersionLabel">Versión instalada</span>
+                  <span class="sr-sub" id="updateVersionValue">—</span>
+                  <span class="sr-sub" id="updateSettingsStatus" role="status"></span>
+                </div>
+                <div class="youtube-account-actions">
+                  <button class="btn-primary" type="button" id="settingsInstallUpdateBtn" hidden>Actualizar</button>
+                  <button class="btn-action" type="button" id="checkUpdatesBtn">Buscar actualizaciones</button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <label class="sr-label" for="autoCheckUpdatesToggle">
+                  <span class="sr-title" id="autoCheckUpdatesLabel">Buscar actualizaciones al iniciar</span>
+                  <span class="sr-sub" id="autoCheckUpdatesHelp">Comprueba si hay una versión nueva al abrir la aplicación</span>
+                </label>
+                <input class="replay-gain-toggle" type="checkbox" id="autoCheckUpdatesToggle" role="switch"
+                  aria-labelledby="autoCheckUpdatesLabel" aria-describedby="autoCheckUpdatesHelp">
+              </div>
+            </section>
           </div>
         </div>
 
@@ -638,7 +700,7 @@
     </div><!-- /body-wrap -->
 
     <!-- ── Player bar — full-width, Spotify-style ──────────────────────────── -->
-    <footer class="player-bar" id="playerBar">
+    <footer class="player-bar" id="playerBar" tabindex="-1">
 
       <!-- Fila 1: carátula + título a la izquierda, transporte centrado -->
       <div class="pb-main">
@@ -662,28 +724,23 @@
           </div>
         </button>
         <div class="pb-info-row">
-          <div class="pb-title" id="pbTitle">Sin reproducción</div>
+          <div class="pb-title" id="pbTitle"><span class="tr-explicit" id="pbExplicit" role="img" hidden></span>Sin reproducción</div>
           <div class="pb-artist" id="pbArtist">—</div>
         </div>
       </div>
 
       <!-- Center: transport -->
       <div class="pb-controls">
-          <button class="pb-ctrl shuffle js-shuffle-btn" id="shuffleBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 3h5v5" />
-              <path d="M4 20 21 3" />
-              <path d="M21 16v5h-5" />
-              <path d="M15 15l6 6" />
-              <path d="M4 4l5 5" />
+          <button class="pb-ctrl shuffle js-shuffle-btn" id="shuffleBtn"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 4.875h.75c3.7 0 5.62 3.6 7.32 6.78 1.53 2.86 2.98 5.47 5.43 5.47H18v2.25h-1.5c-3.8 0-5.74-3.6-7.42-6.66-1.53-2.87-2.98-5.59-5.33-5.59H3a1.125 1.125 0 0 1 0-2.25Z"/>
+              <path d="M3 17.125h.75c1.44 0 2.58-1.08 3.65-2.75l1.25 2.28c-1.3 1.64-2.85 2.72-4.9 2.72H3a1.125 1.125 0 0 1 0-2.25ZM11.35 7.35c1.3-1.52 2.89-2.48 5.15-2.48H18v2.25h-1.5c-1.63 0-2.85 1.03-3.92 2.6l-1.23-2.37Z"/>
+              <path d="M17.25 2.72a.75.75 0 0 0-1.25.56v5.44a.75.75 0 0 0 1.25.56l3.13-2.72a.75.75 0 0 0 0-1.12l-3.13-2.72Zm0 12a.75.75 0 0 0-1.25.56v5.44a.75.75 0 0 0 1.25.56l3.13-2.72a.75.75 0 0 0 0-1.12l-3.13-2.72Z"/>
             </svg>
           </button>
           <button class="pb-ctrl" id="prevBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M9.195 18.44c1.25.714 2.805-.189 2.805-1.629v-2.34l6.945 3.968c1.25.715 2.805-.188 2.805-1.628V8.69c0-1.44-1.555-2.343-2.805-1.628L12 11.029v-2.34c0-1.44-1.555-2.343-2.805-1.628l-7.108 4.061c-1.26.72-1.26 2.536 0 3.256l7.108 4.061Z" />
-            </svg>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M21 16.811c0 .864-.933 1.406-1.683.977l-7.108-4.061a1.125 1.125 0 0 1 0-1.954l7.108-4.061A1.125 1.125 0 0 1 21 8.689v8.122ZM11.25 16.811c0 .864-.933 1.406-1.683.977l-7.108-4.061a1.125 1.125 0 0 1 0-1.954l7.108-4.061a1.125 1.125 0 0 1 1.683.977v8.122Z"/>
+</svg>
           </button>
           <button class="pb-ctrl play" id="playBtn">
             <svg class="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -698,10 +755,9 @@
             </svg>
           </button>
           <button class="pb-ctrl" id="nextBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M5.055 7.06C3.805 6.347 2.25 7.25 2.25 8.69v8.122c0 1.44 1.555 2.343 2.805 1.628L12 14.471v2.34c0 1.44 1.555 2.343 2.805 1.628l7.108-4.061c1.26-.72 1.26-2.536 0-3.256l-7.108-4.061C13.555 6.346 12 7.249 12 8.689v2.34L5.055 7.061Z" />
-            </svg>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.689c0-.864.933-1.406 1.683-.977l7.108 4.061a1.125 1.125 0 0 1 0 1.954l-7.108 4.061A1.125 1.125 0 0 1 3 16.811V8.69ZM12.75 8.689c0-.864.933-1.406 1.683-.977l7.108 4.061a1.125 1.125 0 0 1 0 1.954l-7.108 4.061a1.125 1.125 0 0 1-1.683-.977V8.69Z"/>
+</svg>
           </button>
           <button class="pb-ctrl repeat js-repeat-btn" id="repeatBtn">
             <svg width="15" height="15" width="2" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>
@@ -734,7 +790,7 @@
             <!-- icon-mute (when muted) -->
             <svg class="icon-mute" width="15" height="15" width="2" style="display:none" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z"/></svg>
           </button>
-          <div class="pb-vol-track js-vol-track vertical" id="pbVolTrack">
+          <div class="pb-vol-track js-vol-track" id="pbVolTrack">
             <div class="pb-vol-fill js-vol-fill" id="pbVolFill"></div>
           </div>
         </div>
@@ -756,7 +812,7 @@
     </div>
 
     <!-- ── Immersive overlay ─────────────────────────────────────────────── -->
-    <div class="immersive" id="immersive" role="dialog" aria-modal="true" aria-labelledby="immTitle" inert>
+    <div class="immersive" id="immersive" role="dialog" aria-modal="true" aria-labelledby="immTitle" tabindex="-1" inert>
       <!-- Dos capas: el cambio de carátula funde con opacity (background-image
            no es interpolable, antes era un corte seco). -->
       <div class="imm-bg show" id="immBg"></div>
@@ -808,21 +864,37 @@
             </div>
             <div class="imm-video-controls" id="immVideoControls" hidden>
               <div class="imm-video-progress">
-                <span id="immVideoCurrent">0:00</span>
-                <input id="immVideoProgress" type="range" min="0" max="1000" value="0" aria-label="Posición de reproducción">
-                <span id="immVideoDuration">0:00</span>
+                <span class="imm-time" id="immVideoCurrent">0:00</span>
+                <div class="imm-prog-wrap">
+                  <div class="imm-prog-bg"><div class="imm-prog-fill" id="immVideoProgressFill"></div></div>
+                  <input class="imm-prog-range" id="immVideoProgress" type="range" min="0" max="1000" value="0" aria-label="Posición de reproducción">
+                </div>
+                <span class="imm-time" id="immVideoDuration">0:00</span>
               </div>
               <div class="imm-video-transport">
                 <button type="button" id="immVideoBack">−5 s</button>
-                <button type="button" id="immVideoPlay"><svg class="icon-play" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/> </svg><svg class="icon-pause" width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/> </svg></button>
+                <button type="button" id="immVideoPlay"><svg class="icon-play" width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"
+                clip-rule="evenodd" />
+            </svg>
+            <svg class="icon-pause" width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M6.75 5.25a.75.75 0 0 1 .75-.75H9a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H7.5a.75.75 0 0 1-.75-.75V5.25Zm7.5 0A.75.75 0 0 1 15 4.5h1.5a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H15a.75.75 0 0 1-.75-.75V5.25Z"
+                clip-rule="evenodd" />
+            </svg></button>
                 <button type="button" id="immVideoForward">+5 s</button>
-                <select id="immVideoQuality" aria-label="Calidad de vídeo">
-                  <option value="0" id="immVideoAuto">Automática</option>
-                  <option value="480">Hasta 480p</option>
-                  <option value="720">Hasta 720p</option>
-                  <option value="1080">Hasta 1080p</option>
-                  <option value="2160">Hasta 4K</option>
-                </select>
+                <button type="button" id="immVideoQuality" value="0" aria-label="Calidad de vídeo" aria-haspopup="menu" aria-controls="immVideoQualityMenu" aria-expanded="false">
+                  <span id="immVideoQualityLabel">Automática</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div id="immVideoQualityMenu" class="imm-video-quality-menu" popover role="menu" aria-labelledby="immVideoQuality">
+                  <button type="button" data-quality="0" role="menuitemradio" aria-checked="true" id="immVideoAuto">Automática</button>
+                  <button type="button" data-quality="480" role="menuitemradio" aria-checked="false">Hasta 480p</button>
+                  <button type="button" data-quality="720" role="menuitemradio" aria-checked="false">Hasta 720p</button>
+                  <button type="button" data-quality="1080" role="menuitemradio" aria-checked="false">Hasta 1080p</button>
+                  <button type="button" data-quality="2160" role="menuitemradio" aria-checked="false">Hasta 4K</button>
+                </div>
                 <span id="immVideoResolution" class="imm-video-resolution"></span>
               </div>
             </div>
@@ -835,7 +907,7 @@
           </div>
         </div>
         <div class="imm-info">
-          <div class="imm-title" id="immTitle">—</div>
+          <div class="imm-title" id="immTitle"><span class="tr-explicit imm-explicit" id="immExplicit" role="img" hidden></span>—</div>
           <div class="imm-artist" id="immArtist">—</div>
           <button class="imm-codec" id="immCodec" type="button" aria-haspopup="dialog" aria-controls="audioDetails" hidden>
             <svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
@@ -893,14 +965,23 @@
         <!-- El slider sólo se despliega al pasar el cursor por el altavoz -->
         <div class="imm-vol-row">
           <button class="imm-mute-btn js-mute-btn" id="immMuteBtn">
-            <svg class="icon-vol" width="15" height="15" width="2" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM18.584 5.106a.75.75 0 0 1 1.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06Z"/> <path d="M15.932 7.757a.75.75 0 0 1 1.061 0 6 6 0 0 1 0 8.486.75.75 0 0 1-1.06-1.061 4.5 4.5 0 0 0 0-6.364.75.75 0 0 1 0-1.06Z"/></svg>
-            <svg class="icon-mute" width="15" height="15" width="2" style="display:none" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z"/></svg>
+            <svg class="icon-vol" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM18.584 5.106a.75.75 0 0 1 1.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06Z"/> <path d="M15.932 7.757a.75.75 0 0 1 1.061 0 6 6 0 0 1 0 8.486.75.75 0 0 1-1.06-1.061 4.5 4.5 0 0 0 0-6.364.75.75 0 0 1 0-1.06Z"/></svg>
+            <svg class="icon-mute" width="15" height="15" style="display:none" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z"/></svg>
           </button>
           <div class="imm-vol-track js-vol-track" id="immVolTrack">
             <div class="imm-vol-fill js-vol-fill" id="immVolFill"></div>
           </div>
         </div>
         </div><!-- /imm-action-row -->
+        <section class="lyrics-panel" id="lyricsPanel" aria-labelledby="lyricsTitle" inert>
+          <div class="qp-head">
+            <h2 class="qp-title" id="lyricsTitle">Letras</h2>
+            <button class="lyrics-download" id="lyricsDownload" type="button" hidden>Descargar letra</button>
+            <button class="lyrics-download" id="lyricsFollow" type="button" hidden>Seguir letra</button>
+          </div>
+          <p class="lyrics-status" id="lyricsStatus" role="status"></p>
+          <div class="qp-list" id="lyricsList"></div>
+        </section>
       </div>
       <dialog class="player-dialog audio-details" id="audioDetails" aria-labelledby="audioDetailsTitle">
         <header class="audio-details-head">
@@ -955,20 +1036,12 @@
           <button class="btn-action" id="audioDetailsClose" type="submit" autofocus>Listo</button>
         </form>
       </dialog>
-      <section class="queue-panel lyrics-panel" id="lyricsPanel" aria-labelledby="lyricsTitle" inert>
-        <div class="qp-head">
-          <h2 class="qp-title" id="lyricsTitle">Letras</h2>
-          <button class="lyrics-download" id="lyricsDownload" type="button" hidden>Descargar letra</button>
-          <button class="lyrics-download" id="lyricsFollow" type="button" hidden>Seguir letra</button>
-        </div>
-        <p class="lyrics-status" id="lyricsStatus" role="status"></p>
-        <div class="qp-list" id="lyricsList"></div>
-      </section>
     </div>
 
     <!-- ── Context menu ──────────────────────────────────────────────────── -->
     <div class="ctx" id="ctx" role="group" aria-labelledby="ctxTitle">
       <div class="ctx-label" id="ctxTitle"></div>
+      <div class="ctx-label" id="ctxTrackMeta" hidden></div>
       <div id="ctxPlaylistActions" hidden>
         <button class="ctx-item" type="button" id="ctxPinPlaylist">Fijar en el menú lateral</button>
         <button class="ctx-item" type="button" id="ctxEditPlaylist">Personalizar lista</button>
@@ -980,15 +1053,18 @@
         <div id="ctxQueueActions" hidden>
           <button class="ctx-item" type="button" id="ctxMoveUp">Subir en la cola</button>
           <button class="ctx-item" type="button" id="ctxMoveDown">Bajar en la cola</button>
-          <button class="ctx-item" type="button" id="ctxQueueRemove">Quitar de la cola</button>
         </div>
         <div class="ctx-sep"></div>
-        <button class="ctx-item" type="button" id="ctxAddTo" aria-controls="ctxPls" aria-expanded="false">Añadir a playlist</button>
+        <button class="ctx-item" type="button" id="ctxFavorite">Me gusta</button>
+        <button class="ctx-item" type="button" id="ctxAddTo" aria-controls="ctxPls" aria-expanded="false">Añadir a lista</button>
         <div class="ctx-playlists" id="ctxPls" hidden></div>
-        <button class="ctx-item" type="button" id="ctxPlaylistRemove" hidden>Quitar de esta playlist</button>
+        <div class="ctx-sep" id="ctxRemoveSeparator" hidden></div>
+        <button class="ctx-item" type="button" id="ctxPlaylistRemove" hidden>Quitar de esta lista</button>
+        <button class="ctx-item" type="button" id="ctxQueueRemove" hidden>Quitar de la cola</button>
       </div>
     </div>
     <div class="ctx-feedback" id="ctxFeedback" role="status"></div>
+    <template id="explicitoIcon"><svg viewBox="0 0 16 16" width="100%" height="100%" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 0h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3zM5 3.5v9h6.2v-1.9H7.1V8.9h3.5V7.1H7.1V5.4h4.1V3.5z"/></svg></template>
     <template id="tipoCancionIcon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/> </svg></template>
     <template id="tipoVideoIcon"><svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"> <path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z"/> </svg></template>
     <template id="qpMenuIcon"><svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
@@ -1089,6 +1165,35 @@
       </form>
     </dialog>
 
+    <dialog class="player-dialog update-dialog" id="updateDialog" aria-labelledby="updateDialogTitle">
+      <div class="update-dialog-head">
+        <div class="update-hero-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5m0 0-5 5m5-5 5 5"/>
+          </svg>
+        </div>
+        <div class="update-hero-copy">
+          <h2 id="updateDialogTitle">Nueva actualización disponible</h2>
+          <span class="audio-tag update-version-badge" id="updateVersionBadge"></span>
+        </div>
+      </div>
+      <p class="update-dialog-sub" id="updateDialogSub"></p>
+      <div class="update-notes" id="updateNotes" hidden></div>
+      <p class="update-warn" id="updateDownloadsWarn" hidden></p>
+      <div class="update-progress-wrap" id="updateProgressWrap" hidden>
+        <div class="download-progress update-progress-bar" id="updateProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <div class="update-progress-meta">
+          <p class="update-progress-text" id="updateProgressText" role="status"></p>
+          <span class="update-progress-pct" id="updateProgressPct"></span>
+        </div>
+      </div>
+      <p class="update-error" id="updateError" role="alert" hidden></p>
+      <div class="modal-btns">
+        <button class="btn-sec" type="button" id="updateLaterBtn">Más tarde</button>
+        <button class="btn-primary" type="button" id="updateInstallBtn">Descargar e instalar</button>
+      </div>
+    </dialog>
+
     <!-- ── Modal ────────────────────────────────────────────────────────── -->
     <div class="modal-back" id="modalBack">
       <div class="modal" id="modalBox">
@@ -1111,6 +1216,8 @@
   <script src="main.js"></script>
   <script src="youtube.js"></script>
   <script src="artwork.js"></script>
+  <script src="descargas.js"></script>
+  <script src="actualizador.js"></script>
   <script src="gestos.js"></script>
   <script src="lyrics.js"></script>
   <script src="video-inmersivo.js"></script>

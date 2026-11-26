@@ -8,6 +8,8 @@ const marcoVideo = videoInmersivo.closest('.imm-art-wrap');
 const vistaVideo = $('immersive');
 const ampliarVideo = $('immVideoExpand');
 const calidadVideo = $('immVideoQuality');
+const menuCalidadVideo = $('immVideoQualityMenu');
+const opcionesCalidadVideo = [...menuCalidadVideo.querySelectorAll('[data-quality]')];
 const reproducirVideo = $('immVideoPlay');
 const progresoVideo = $('immVideoProgress');
 let calidadCargada = '0';
@@ -21,6 +23,8 @@ let restaurarMaximizada = null;
 let geometriaPrevia = null;
 let temporizadorReposo;
 let seguirAmpliado = false;
+// [segundo de la canción, desfase]: dónde cae cada trozo del audio dentro del videoclip oficial.
+let tramosVideo = [];
 
 // A pantalla completa los controles se apartan tras 2,5 s quietos para dejar
 // el vídeo solo; cualquier movimiento o tecla los devuelve. En pausa, o con el
@@ -117,6 +121,8 @@ function pintarVideoInmersivo(estado) {
   $('immVideoControls').hidden = portada || !videoAmpliado();
   calidadVideo.disabled = cargando || !/[/\\]bookos-player[/\\]youtube[/\\][\w-]{11}\.(?:m4a|opus)$/.test(pistaVideoInmersivo)
     || !navigator.onLine;
+  actualizarCalidadVideo();
+  if (calidadVideo.disabled) cerrarCalidadVideo();
   estadoVideo.textContent = cargando ? T.videoLoading
     : estado === 'vacio' ? T.videoUnavailable : estado === 'error' ? T.videoError : '';
   ajustarBotonVideo();
@@ -134,13 +140,14 @@ function videoAmpliado() {
 
 function volverDelVideo(devolverFoco = true) {
   if (!videoAmpliado()) return;
+  cerrarCalidadVideo();
   vistaVideo.classList.remove('video-ampliado', 'reposo');
   clearTimeout(temporizadorReposo);
   solicitarFullscreenVideo();
   $('immVideoControls').hidden = true;
   ajustarBotonVideo();
   sincronizarVideoInmersivo();
-  if (devolverFoco) ampliarVideo.focus({ preventScroll: true });
+  if (devolverFoco) vistaVideo.focus({ preventScroll: true });
 }
 
 function soltarVideoInmersivo() {
@@ -155,6 +162,7 @@ function vaciarVideo() {
   videoInmersivo.pause();
   videoInmersivo.removeAttribute('src');
   videoInmersivo.load();
+  tramosVideo = [];
   limpiarEncuadreVideo();
   $('immVideoResolution').textContent = '';
   calidadCargada = '0';
@@ -189,7 +197,8 @@ function actualizarVideoInmersivo(pista) {
 
 function sincronizarVideoInmersivo(forzarPosicion = false) {
   if (videoInmersivo.hidden || videoInmersivo.readyState < HTMLMediaElement.HAVE_METADATA) return;
-  const tiempo = Math.min(audio.currentTime, videoInmersivo.duration);
+  const desfase = tramosVideo.findLast(([desde]) => desde <= audio.currentTime)?.[1] ?? 0;
+  const tiempo = Math.min(audio.currentTime + desfase, videoInmersivo.duration);
   if (Number.isFinite(tiempo) && (forzarPosicion || Math.abs(videoInmersivo.currentTime - tiempo) > .35)) {
     videoInmersivo.currentTime = tiempo;
   }
@@ -242,14 +251,15 @@ async function cargarVideoInmersivo() {
       videosPendientes.set(clave, invoke('preparar_video_inmersivo', { path, descargar: navigator.onLine, contraparte, calidad })
         .finally(() => videosPendientes.delete(clave)));
     }
-    const ruta = await videosPendientes.get(clave);
+    const video = await videosPendientes.get(clave);
     if (turno !== turnoVideoInmersivo) return;
-    if (!ruta) {
+    if (!video) {
       falloVideoInmersivo('vacio');
       return;
     }
-    const src = await getAudioSrc(ruta);
+    const src = await getAudioSrc(video.ruta);
     if (turno !== turnoVideoInmersivo) return;
+    tramosVideo = video.tramos;
     videoInmersivo.muted = true;
     videoInmersivo.preload = 'auto';
     limpiarEncuadreVideo();
@@ -276,6 +286,54 @@ function falloVideoInmersivo(estado) {
 modoVideo.addEventListener('click', cargarVideoInmersivo);
 $('immVideoRetry').addEventListener('click', cargarVideoInmersivo);
 calidadVideo.addEventListener('change', cargarVideoInmersivo);
+
+function actualizarCalidadVideo() {
+  for (const opcion of opcionesCalidadVideo) {
+    const seleccionada = opcion.dataset.quality === calidadVideo.value;
+    opcion.setAttribute('aria-checked', String(seleccionada));
+    if (seleccionada) $('immVideoQualityLabel').textContent = opcion.textContent;
+  }
+}
+
+function cerrarCalidadVideo(devolverFoco = false) {
+  if (!menuCalidadVideo.matches(':popover-open')) return;
+  menuCalidadVideo.hidePopover();
+  if (devolverFoco) calidadVideo.focus({ preventScroll: true });
+}
+
+calidadVideo.addEventListener('click', () => {
+  if (menuCalidadVideo.matches(':popover-open')) { cerrarCalidadVideo(); return; }
+  menuCalidadVideo.showPopover();
+  const caja = calidadVideo.getBoundingClientRect();
+  menuCalidadVideo.style.left = Math.max(16, Math.min(caja.right - menuCalidadVideo.offsetWidth, innerWidth - menuCalidadVideo.offsetWidth - 16)) + 'px';
+  menuCalidadVideo.style.top = Math.max(16, caja.top - menuCalidadVideo.offsetHeight - 8) + 'px';
+  opcionesCalidadVideo.find(opcion => opcion.dataset.quality === calidadVideo.value).focus({ preventScroll: true });
+});
+menuCalidadVideo.addEventListener('toggle', () => {
+  calidadVideo.setAttribute('aria-expanded', String(menuCalidadVideo.matches(':popover-open')));
+});
+for (const opcion of opcionesCalidadVideo) {
+  opcion.addEventListener('click', () => {
+    cerrarCalidadVideo(true);
+    if (calidadVideo.value === opcion.dataset.quality) return;
+    calidadVideo.value = opcion.dataset.quality;
+    actualizarCalidadVideo();
+    calidadVideo.dispatchEvent(new Event('change'));
+  });
+}
+menuCalidadVideo.addEventListener('keydown', evento => {
+  if (evento.key === 'Escape') {
+    evento.preventDefault();
+    cerrarCalidadVideo(true);
+  } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(evento.key)) {
+    evento.preventDefault();
+    const indice = opcionesCalidadVideo.indexOf(document.activeElement);
+    const siguiente = evento.key === 'Home' ? 0 : evento.key === 'End' ? opcionesCalidadVideo.length - 1
+      : (indice + (evento.key === 'ArrowDown' ? 1 : -1) + opcionesCalidadVideo.length) % opcionesCalidadVideo.length;
+    opcionesCalidadVideo[siguiente].focus();
+  }
+});
+window.addEventListener('resize', () => cerrarCalidadVideo());
 
 videoInmersivo.addEventListener('loadeddata', () => {
   if (!videoInmersivo.hasAttribute('src')) return;
@@ -375,14 +433,20 @@ for (const elemento of [audioA, audioB]) {
 
 function actualizarProgresoVideo() {
   if (!videoAmpliado() || arrastreProgreso) return;
-  const duracion = Number.isFinite(audio.duration) ? audio.duration : 0;
-  progresoVideo.disabled = !duracion;
-  progresoVideo.value = duracion ? 1000 * audio.currentTime / duracion : 0;
-  progresoVideo.setAttribute('aria-valuetext', fmt(audio.currentTime));
-  $('immVideoCurrent').textContent = fmt(audio.currentTime);
-  $('immVideoDuration').textContent = fmt(duracion);
+  pintarProgresoVideo(audio.currentTime);
   reproducirVideo.classList.toggle('is-playing', !audio.paused);
   reproducirVideo.setAttribute('aria-label', audio.paused ? T.ctxPlay : T.pause);
+}
+
+function pintarProgresoVideo(tiempo) {
+  const duracion = Number.isFinite(audio.duration) ? audio.duration : 0;
+  progresoVideo.disabled = !duracion;
+  const avance = duracion ? tiempo / duracion : 0;
+  progresoVideo.value = 1000 * avance;
+  $('immVideoProgressFill').style.width = `${100 * avance}%`;
+  progresoVideo.setAttribute('aria-valuetext', fmt(tiempo));
+  $('immVideoCurrent').textContent = fmt(tiempo);
+  $('immVideoDuration').textContent = duracion ? '-' + fmt(Math.max(0, duracion - tiempo)) : fmt(0);
 }
 
 function saltarVideo(segundos) {
@@ -396,7 +460,7 @@ $('immVideoForward').addEventListener('click', () => saltarVideo(5));
 reproducirVideo.addEventListener('click', alternarReproduccion);
 progresoVideo.addEventListener('input', () => {
   arrastreProgreso = progresoVideo;
-  $('immVideoCurrent').textContent = fmt(audio.duration * progresoVideo.value / 1000);
+  pintarProgresoVideo(audio.duration * progresoVideo.value / 1000);
 });
 progresoVideo.addEventListener('change', () => {
   arrastreProgreso = null;

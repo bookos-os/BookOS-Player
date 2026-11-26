@@ -94,20 +94,24 @@ function actualizarLetra(segundo, centrar = false) {
   if (verso?.pausa) fila.style.setProperty('--pausa', avanceVerso(verso, segundo).toFixed(3));
   else if (verso?.texto) fila.style.setProperty('--avance', (avanceVerso(verso, segundo) * 100).toFixed(1) + '%');
   if (indice === versoActivo && !centrar) return;
-  filas[versoActivo]?.removeAttribute('aria-current');
-  filas[versoActivo]?.style.removeProperty('--avance');
-  filas[versoActivo]?.style.removeProperty('--pausa');
+  if (indice !== versoActivo) {
+    filas[versoActivo]?.removeAttribute('aria-current');
+    filas[versoActivo]?.style.removeProperty('--avance');
+    filas[versoActivo]?.style.removeProperty('--pausa');
+  }
   versoActivo = indice;
   if (verso?.texto || verso?.pausa) fila.setAttribute('aria-current', 'true');
-  // La distancia al verso activo gradúa atenuado y desenfoque desde CSS; un
-  // instrumental sin verso activo cuenta desde la última línea cantada.
-  for (const [i, f] of [...filas].entries()) f.style.setProperty('--distancia', Math.min(4, Math.abs(i - Math.max(0, indice))));
+  // Las filas lejanas conservan su espacio para que el seguimiento no salte,
+  // pero salen del foco y del árbol accesible mientras están ocultas.
+  for (const [i, f] of [...filas].entries()) {
+    const distancia = Math.abs(i - Math.max(0, indice));
+    f.style.setProperty('--distancia', distancia);
+    f.inert = seguirLetra && distancia > 2;
+  }
   if (!seguirLetra) return;
   const lista = $('lyricsList');
-  // El verso activo va a un tercio, no al centro: centrado, al empezar la
-  // canción dejaba media tarjeta vacía encima y poca letra por delante.
   const top = fila ? lista.scrollTop + fila.getBoundingClientRect().top - lista.getBoundingClientRect().top
-    - lista.clientHeight * .3 : 0;
+    - (lista.clientHeight - fila.getBoundingClientRect().height) / 2 : 0;
   lista.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
 }
 
@@ -122,6 +126,7 @@ function explorarLetra() {
   if (!versos.length || !seguirLetra) return;
   seguirLetra = false;
   $('lyricsList').classList.add('explorando');
+  for (const fila of $('lyricsList').children) fila.inert = false;
   $('lyricsList').scrollTo({ top: $('lyricsList').scrollTop, behavior: 'instant' });
   $('lyricsFollow').hidden = false;
 }

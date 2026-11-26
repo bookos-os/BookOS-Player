@@ -4,6 +4,7 @@ mod bookos_activity;
 mod youtube;
 mod audio_output;
 mod programa;
+mod updater;
 
 use std::fs;
 use std::path::PathBuf;
@@ -676,11 +677,11 @@ fn mpris_favorite(path: String, value: bool) {
 /// GTK deja de pasarle eventos (gtkeventcontroller.c, 3.24). Va en
 /// `on_page_load` para cubrir también las ventanas que se abran después.
 fn desactivar_zoom_por_pellizco<R: tauri::Runtime>(
-    webview: &tauri::Webview<R>,
+    _webview: &tauri::Webview<R>,
     _: &tauri::webview::PageLoadPayload<'_>,
 ) {
     #[cfg(target_os = "linux")]
-    let _ = webview.with_webview(|webview| {
+    let _ = _webview.with_webview(|webview| {
         use gtk::glib::translate::from_glib_none;
         use gtk::prelude::*;
 
@@ -697,6 +698,7 @@ fn desactivar_zoom_por_pellizco<R: tauri::Runtime>(
 
 /// Qué quiere elegir el frontend. Cada campo es una bandera `--pick-*` de
 /// `bookos-explorer`.
+#[allow(dead_code)]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Eleccion {
@@ -725,76 +727,85 @@ enum ModoEleccion {
 /// el frontend cae al diálogo de Tauri.
 #[tauri::command]
 async fn elegir_ruta(eleccion: Eleccion) -> Result<Option<Vec<String>>, String> {
-    let salida = std::env::temp_dir().join(format!(
-        "{}-pick-{}-{}.txt",
-        env!("CARGO_PKG_NAME"),
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_nanos()
-    ));
-    let mut orden = std::process::Command::new("bookos-explorer");
-    orden.arg("--bookos-portal").arg(&salida).arg("--pick-mode").arg(match eleccion.modo {
-        ModoEleccion::Open => "open",
-        ModoEleccion::Save => "save",
-        ModoEleccion::Folder => "folder",
-    });
-    if eleccion.multiple {
-        orden.arg("--pick-multiple");
+    #[cfg(windows)]
+    {
+        let _ = eleccion;
+        return Err("sin-explorador".into());
     }
-    for patron in &eleccion.patrones {
-        orden.arg("--pick-pattern").arg(patron);
-    }
-    for (bandera, valor) in [
-        ("--pick-filter-name", &eleccion.nombre_filtro),
-        ("--pick-title", &eleccion.titulo),
-        ("--pick-name", &eleccion.nombre),
-        ("--pick-start", &eleccion.inicio),
-    ] {
-        if let Some(valor) = valor {
-            orden.arg(bandera).arg(valor);
+    #[cfg(not(windows))]
+    {
+        let salida = std::env::temp_dir().join(format!(
+            "{}-pick-{}-{}.txt",
+            env!("CARGO_PKG_NAME"),
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|e| e.to_string())?
+                .as_nanos()
+        ));
+        let mut orden = std::process::Command::new("bookos-explorer");
+        orden.arg("--bookos-portal").arg(&salida).arg("--pick-mode").arg(match eleccion.modo {
+            ModoEleccion::Open => "open",
+            ModoEleccion::Save => "save",
+            ModoEleccion::Folder => "folder",
+        });
+        if eleccion.multiple {
+            orden.arg("--pick-multiple");
         }
+        for patron in &eleccion.patrones {
+            orden.arg("--pick-pattern").arg(patron);
+        }
+        for (bandera, valor) in [
+            ("--pick-filter-name", &eleccion.nombre_filtro),
+            ("--pick-title", &eleccion.titulo),
+            ("--pick-name", &eleccion.nombre),
+            ("--pick-start", &eleccion.inicio),
+        ] {
+            if let Some(valor) = valor {
+                orden.arg(bandera).arg(valor);
+            }
+        }
+        let mut hijo = match orden.spawn() {
+            Ok(hijo) => hijo,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("sin-explorador".into()),
+            Err(e) => return Err(e.to_string()),
+        };
+        // Se espera a que el explorador salga y solo entonces se lee: escribe el
+        // fichero justo antes de `exit`, y leerlo en cuanto aparece (lo que hace
+        // el Viewer) puede pillarlo vacío y tomarlo por una cancelación. Es lo
+        // mismo que hace el portal del compositor.
+        tauri::async_runtime::spawn_blocking(move || {
+            let fin = hijo.wait();
+            let texto = std::fs::read_to_string(&salida);
+            // Sin fichero es que se canceló: no hay nada que borrar.
+            let _ = std::fs::remove_file(&salida);
+            fin.map_err(|e| e.to_string())?;
+            let rutas: Vec<String> = texto.unwrap_or_default().lines().map(str::to_owned).collect();
+            Ok((!rutas.is_empty()).then_some(rutas))
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
-    let mut hijo = match orden.spawn() {
-        Ok(hijo) => hijo,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("sin-explorador".into()),
-        Err(e) => return Err(e.to_string()),
-    };
-    // Se espera a que el explorador salga y solo entonces se lee: escribe el
-    // fichero justo antes de `exit`, y leerlo en cuanto aparece (lo que hace
-    // el Viewer) puede pillarlo vacío y tomarlo por una cancelación. Es lo
-    // mismo que hace el portal del compositor.
-    tauri::async_runtime::spawn_blocking(move || {
-        let fin = hijo.wait();
-        let texto = std::fs::read_to_string(&salida);
-        // Sin fichero es que se canceló: no hay nada que borrar.
-        let _ = std::fs::remove_file(&salida);
-        fin.map_err(|e| e.to_string())?;
-        let rutas: Vec<String> = texto.unwrap_or_default().lines().map(str::to_owned).collect();
-        Ok((!rutas.is_empty()).then_some(rutas))
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn bookos_language() -> String {
-    let locale = std::env::var("LANG").unwrap_or_else(|_| "en".into());
-    let Some(home) = std::env::var_os("HOME") else {
-        return if locale.to_lowercase().starts_with("es") { "es" } else { "en" }.into();
-    };
-    let path = std::path::PathBuf::from(home).join(".config/bookos/settings.json");
-    let language = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
-        .and_then(|settings| settings.get("AppLanguage").and_then(|value| value.as_str()).map(str::to_owned));
-    match language.as_deref() {
-        Some("es") => "es".into(),
-        Some("en") => "en".into(),
-        _ if locale.to_lowercase().starts_with("es") => "es".into(),
-        _ => "en".into(),
+fn bookos_language() -> Option<String> {
+    let locale = std::env::var("LANG").ok();
+    if let Some(home) = std::env::var_os("HOME") {
+        let path = std::path::PathBuf::from(home).join(".config/bookos/settings.json");
+        if let Some(language) = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+            .and_then(|settings| settings.get("AppLanguage").and_then(|value| value.as_str()).map(str::to_owned))
+        {
+            match language.as_str() {
+                "es" => return Some("es".into()),
+                "en" => return Some("en".into()),
+                _ => {}
+            }
+        }
     }
+    locale.map(|l| if l.to_lowercase().starts_with("es") { "es" } else { "en" }.into())
 }
 
 fn main() {
@@ -816,10 +827,14 @@ fn main() {
         }
     }
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
+        .manage(updater::EstadoActualizacion::default())
         .on_page_load(desactivar_zoom_por_pellizco)
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_fs::init());
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .invoke_handler(tauri::generate_handler![
             elegir_ruta,
             bookos_palette_css,
@@ -854,6 +869,9 @@ fn main() {
             mpris_favorite,
             bookos_activity::bookos_activity_publish,
             bookos_activity::bookos_activity_close,
+            updater::version_app,
+            updater::buscar_actualizacion,
+            updater::instalar_actualizacion,
         ])
         .setup(|app| {
             bookos_activity::listen(app.handle().clone(), "com.bookos.player");

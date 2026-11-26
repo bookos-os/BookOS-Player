@@ -1,4 +1,5 @@
 import json
+import re
 from http.cookies import CookieError, SimpleCookie
 import sys
 import unicodedata
@@ -95,6 +96,48 @@ def videoclip(yt, cancion):
     return None
 
 
+def alternativas(yt, pedido):
+    # Cuando YouTube retira la subida enlazada en la lista (o le pone límite de
+    # edad), la misma canción suele seguir en otra: un álbum, un recopilatorio
+    # o el canal del artista. Se acepta si lleva el título y el artista, y si
+    # dura lo mismo que la original: así se caen los slowed, loops y covers.
+    def palabras(texto):
+        texto = unicodedata.normalize("NFKC", texto or "").casefold()
+        return " ".join(re.sub(r"[^\w]+", " ", texto).split())
+
+    # «(con evok3r)», «(From "…")»: cada subida pone el apellido a su manera.
+    titulo = palabras(re.sub(r"\s*[(\[][^)\]]*[)\]]", "", pedido.get("titulo") or ""))
+    # La lista puede traer varios artistas; basta con que coincida el primero.
+    artista = palabras((pedido.get("artista") or "").split(",")[0])
+    if not titulo:
+        return []
+    # Con filter="songs"/"videos" la búsqueda anónima volvía vacía (ytmusicapi
+    # del venv, noviembre 2026); sin filtro llegan ~30 resultados mezclados.
+    resultados = [r for r in yt.search(f"{artista} {titulo}") if r.get("resultType") in ("song", "video")]
+    resultados.sort(key=lambda r: r["resultType"] != "song")
+    duracion = next((r.get("duration_seconds") for r in resultados if r.get("videoId") == pedido.get("id")), None)
+    # Si la original ya no sale en la búsqueda no hay duración con la que
+    # comparar; entonces se descartan por nombre las versiones derivadas.
+    derivadas = {"slowed", "reverb", "sped", "nightcore", "8d", "lofi", "lo fi", "remix", "cover",
+                 "loop", "hour", "1h", "mashup", "instrumental", "karaoke", "acapella"}
+    original = f" {palabras(pedido.get('titulo'))} "
+    encontrados = []
+    for resultado in resultados:
+        identificador = resultado.get("videoId")
+        nombre = f" {palabras(resultado.get('title'))} "
+        artistas = " ".join(palabras(a.get("name")) for a in resultado.get("artists") or [])
+        segundos = resultado.get("duration_seconds")
+        if (
+            identificador and identificador != pedido.get("id") and identificador not in encontrados
+            and f" {titulo} " in nombre
+            and (not artista or artista in artistas or f" {artista} " in nombre)
+            and (duracion is None or (segundos is not None and abs(segundos - duracion) <= 8))
+            and not any(f" {d} " in nombre and f" {d} " not in original for d in derivadas)
+        ):
+            encontrados.append(identificador)
+    return encontrados[:3]
+
+
 def pistas(entradas):
     return [
         {
@@ -106,6 +149,7 @@ def pistas(entradas):
             "album": (pista.get("album") or {}).get("name"),
             "artwork": portada(pista),
             "tipo_youtube": TIPOS_YOUTUBE.get(pista.get("videoType")),
+            "explicit": bool(pista.get("isExplicit")),
         }
         for pista in entradas if pista.get("videoId")
     ]
@@ -157,6 +201,8 @@ def principal():
     accion = sys.argv[1]
     if accion == "artista":
         return foto_artista(YTMusic(language=sys.argv[2]), texto)
+    if accion == "alternativas":
+        return alternativas(YTMusic(language=sys.argv[2]), json.loads(texto))
     if accion == "video":
         return videoclip(YTMusic(language=sys.argv[2]), texto.strip())
     try:

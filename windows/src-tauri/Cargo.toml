@@ -1,6 +1,6 @@
 [package]
 name = "bookos-player"
-version = "0.7.0"
+version = "0.7.2"
 description = "BookOS Music Player"
 authors = ["BookOS"]
 edition = "2021"
@@ -37,6 +37,7 @@ windows = { version = "0.61", features = [
     "Win32_System_Variant",
     "Win32_UI_Shell_PropertiesSystem",
 ] }
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip", "system-proxy"] }
 
 [features]
 default = ["custom-protocol"]

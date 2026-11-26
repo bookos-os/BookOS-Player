@@ -8,6 +8,18 @@ function portadaLista(lista) {
   return lista.cover || lista.youtube?.artwork || lista.youtube?.entries?.find(pista => pista.artwork)?.artwork || '';
 }
 
+function marcarExplicita(fila, pista) {
+  if (!pista.explicit) return;
+  const marca = document.createElement('span');
+  marca.className = 'tr-explicit';
+  marca.title = T.explicit;
+  marca.setAttribute('role', 'img');
+  marca.setAttribute('aria-label', T.explicit);
+  marca.appendChild($('explicitoIcon').content.cloneNode(true));
+  // Dentro del texto del título (ver ponerTitulo en main.js).
+  (fila.querySelector('.tr-track-name') ?? fila.querySelector('.tr-title')).prepend(marca);
+}
+
 function marcarTipoYoutube(fila, pista) {
   if (!pista.tipo_youtube) return;
   const video = pista.tipo_youtube === 'video';

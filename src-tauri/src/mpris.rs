@@ -564,7 +564,15 @@ impl Mpris {
             app,
         };
 
+        // zbus pide el nombre por defecto con AllowReplacement|ReplaceExisting
+        // (fdo/dbus.rs): una segunda instancia se lo quitaba a la primera y,
+        // al cerrarse, nadie lo recuperaba. La primera se quedaba sonando y el
+        // escritorio solo veía el MPRIS genérico de WebKit (título de la
+        // ventana, sin artista ni carátula). Sin reemplazo, la segunda falla al
+        // pedirlo y sigue sin MPRIS, que es lo correcto.
         let connection = connection::Builder::session()?
+            .allow_name_replacements(false)
+            .replace_existing_names(false)
             .name(BUS_NAME)?
             .serve_at(OBJECT_PATH, RootIface(shared.clone()))?
             .serve_at(OBJECT_PATH, PlayerIface(shared.clone()))?

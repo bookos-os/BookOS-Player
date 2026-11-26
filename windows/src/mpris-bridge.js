@@ -65,7 +65,7 @@
     const idx = state.current_index;
     const queue = (state.queue || []).map((t, i) => ({
       path: t.path || '',
-      title: t.title || (t.path || '').split('/').pop(),
+      title: t.title || (t.path || '').split(/[/\\]/).pop(),
       artist: t.artist || '',
       album: t.album || '',
       // Las remotas solo para la actual y las cuatro que enseña la isla: cada una es una descarga.
@@ -90,6 +90,73 @@
     };
   }
 
+  let mediaSessionBound = false;
+  let lastMetaKey = '';
+  function bindMediaSession() {
+    if (mediaSessionBound || !('mediaSession' in navigator)) return;
+    mediaSessionBound = true;
+    const handlers = {
+      play: () => { reproducirCola(); publish(); },
+      pause: () => { if (!audio.paused) audio.pause(); publish(); },
+      stop: () => { audio.pause(); audio.currentTime = 0; publish(); },
+      previoustrack: () => { playPrev(); publish(); },
+      nexttrack: () => { playNext(); publish(); },
+      seekto: details => {
+        if (Number.isFinite(details?.seekTime) && Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, Math.min(audio.duration, details.seekTime));
+          publish();
+        }
+      },
+      seekbackward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
+          publish();
+        }
+      },
+      seekforward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
+          publish();
+        }
+      },
+    };
+    for (const [accion, fn] of Object.entries(handlers)) {
+      try { navigator.mediaSession.setActionHandler(accion, fn); } catch { }
+    }
+  }
+
+  function syncMediaSession(mpris) {
+    if (!('mediaSession' in navigator)) return;
+    bindMediaSession();
+    const ms = navigator.mediaSession;
+    ms.playbackState = mpris.status === 'Playing' ? 'playing' : mpris.status === 'Paused' ? 'paused' : 'none';
+    const current = mpris.queue[mpris.index];
+    if (!current) {
+      if (lastMetaKey !== '') {
+        lastMetaKey = '';
+        ms.metadata = null;
+      }
+      try { ms.setPositionState(); } catch { }
+      return;
+    }
+    const metaKey = `${current.path}|${current.title}|${current.artist}|${current.album}|${current.art_url ? current.art_url.length : 0}`;
+    if (metaKey !== lastMetaKey) {
+      lastMetaKey = metaKey;
+      ms.metadata = new MediaMetadata({
+        title: current.title || '',
+        artist: current.artist || '',
+        album: current.album || '',
+        artwork: current.art_url ? [{ src: current.art_url }] : [],
+      });
+    }
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      const position = Math.max(0, Math.min(audio.duration, audio.currentTime || 0));
+      try {
+        ms.setPositionState({ duration: audio.duration, playbackRate: audio.playbackRate || 1, position });
+      } catch { }
+    }
+  }
+
   let pending = null;
   let activityCover = '';
   let activityCoverAt = 0;
@@ -105,6 +172,7 @@
     pending = setTimeout(() => {
       pending = null;
       const mpris = snapshot();
+      syncMediaSession(mpris);
       invoke('mpris_publish', { state: mpris }).catch(() => { });
       const current = mpris.queue[mpris.index];
       if (!current) {

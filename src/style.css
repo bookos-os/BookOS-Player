@@ -75,12 +75,24 @@ body {
 
   /* Duraciones. Nada de UI por encima de 300ms. */
   --d-press: 120ms;
-  --d-hover: 150ms;
+  --d-hover: 120ms;
   --d-pop: 200ms;
   --d-panel: 280ms;
   --d-view: 180ms;
 
   --sb-w: 236px;
+
+  /* Las medidas se comparten por función: el mismo botón no cambia de
+     geometría al pasar de la biblioteca a Ajustes o a un diálogo. */
+  --control-h: 40px;
+  --control-icon: 32px;
+  --control-radius: 12px;
+  --small-radius: 10px;
+  --detail-radius: 25px;
+  --popover-radius: 18px;
+  --popover-row-radius: 13px;
+  --section-title: 1.375rem;
+  --track-detail-columns: 2.5rem minmax(0, 3fr) minmax(0, 1fr) 3.5rem var(--control-icon);
 
   /* Geometría del dock. La holgura la consumen .main-content, .sidebar y
      .queue-panel: antes eran tres 84px sueltos que había que cuadrar a mano
@@ -121,7 +133,7 @@ body {
 
 .light-mode {
   --text: var(--tx, #000000);
-  --text-2: var(--tx2, #8e8e93);
+  --text-2: var(--tx2, #6c6c70);
   --divider: var(--div, rgba(0, 0, 0, .08));
   --border: var(--brd, rgba(0, 0, 0, .10));
   --hover: var(--hov, rgba(0, 0, 0, .04));
@@ -131,7 +143,9 @@ body {
   --danger: #ff3b30;
   --success: #34c759;
 
-  --sh-rest: 0 1px 3px rgba(0, 0, 0, .05);
+  /* Dos capas: el filo corto despega la tarjeta del fondo crema, la difusa le
+     da peso. Con una sola sombra de 3 px tarjeta y fondo se confundían. */
+  --sh-rest: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(0, 0, 0, .05);
   --sh-pop: 0 6px 22px rgba(0, 0, 0, .18);
   --sh-modal: 0 20px 56px rgba(0, 0, 0, .30);
 }
@@ -161,7 +175,10 @@ body {
   border-color: transparent;
 }
 
-#app:has(.immersive.video-ampliado) { border-width: 0; }
+/* Ancho 0 y no solo color transparente: el fondo de #app se pinta también bajo
+   el borde, y en tema claro dejaba un filo blanco alrededor del inmersivo. */
+#app.maximized,
+#app:has(.immersive.active) { border-width: 0; }
 
 /* ── Titlebar — native-minimal ─────────────────────────────────── */
 .titlebar {
@@ -515,58 +532,36 @@ body {
 }
 
 /* ── Buttons ───────────────────────────────────────────────────── */
-.btn-primary {
+.btn-primary, .btn-action, .btn-sec {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 18px;
-  border-radius: 12px;
-  background: var(--accent);
-  border: none;
-  cursor: pointer;
-  color: var(--on-accent, #fff);
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  transition: filter .12s var(--ease), transform .08s var(--ease);
-}
-
-.btn-primary:hover {
-  filter: brightness(1.1)
-}
-
-.btn-primary:active {
-  transform: scale(.97)
-}
-
-.btn-action {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 15px;
-  border-radius: 12px;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--control-radius);
   background: var(--hover);
-  border: none;
-  cursor: pointer;
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
   font-family: inherit;
-  transition: background var(--d-hover) var(--ease), color var(--d-hover) var(--ease), transform var(--d-press) var(--ease-out);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color var(--d-hover) var(--ease), transform var(--d-press) var(--ease-out);
 }
 
-.btn-action:hover {
-  background: var(--active)
+.btn-primary {
+  padding-inline: 18px;
+  background: var(--player-button-fill);
+  color: var(--player-button-ink);
 }
-
-.btn-action:active {
-  transform: scale(.97)
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--player-button-fill) 92%, var(--player-button-ink));
 }
-
-.btn-action svg {
-  color: var(--text-2)
-}
+.btn-action:hover:not(:disabled), .btn-sec:hover:not(:disabled) { background: var(--active); }
+:is(.btn-primary, .btn-action, .btn-sec) svg { flex: none; width: 16px; height: 16px; }
+:is(.btn-primary, .btn-action, .btn-sec):disabled { cursor: default; opacity: .62; }
 
 .btn-action.accent {
   background: var(--sel);
@@ -591,27 +586,6 @@ body {
 
 .btn-action.danger:hover {
   background: color-mix(in srgb, var(--danger) 14%, transparent)
-}
-
-.btn-sec {
-  padding: 8px 18px;
-  border-radius: 12px;
-  background: var(--hover);
-  border: none;
-  cursor: pointer;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  transition: background var(--d-hover) var(--ease), transform var(--d-press) var(--ease-out);
-}
-
-.btn-sec:hover {
-  background: var(--active)
-}
-
-.btn-sec:active {
-  transform: scale(.97)
 }
 
 /* ── Track table ───────────────────────────────────────────────── */
@@ -680,12 +654,9 @@ body {
   justify-content: flex-end
 }
 
-#view-album-detail .track-table-head {
-  grid-template-columns: 46px 1fr 52px 28px
-}
-
+#view-album-detail .track-table-head,
 #view-artist-detail .track-table-head {
-  grid-template-columns: 46px 1fr 180px 52px 28px
+  grid-template-columns: var(--track-detail-columns)
 }
 
 #view-playlist .track-table-head {
@@ -773,7 +744,7 @@ body {
 }
 
 .tr.tr-3col {
-  grid-template-columns: 46px 1fr 180px 52px 28px
+  grid-template-columns: var(--track-detail-columns)
 }
 
 .tr-num {
@@ -836,36 +807,30 @@ body {
 }
 
 .tr-title-wrap {
+  --tr-cover-size: 38px;
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0
 }
 
-.tr-cover {
-  width: 38px;
-  height: 38px;
+.tr-cover, .tr-cover-ph {
+  width: var(--tr-cover-size);
+  height: var(--tr-cover-size);
   border-radius: 8px;
-  object-fit: cover;
   flex-shrink: 0;
   background: var(--surface)
 }
 
+.tr-cover { object-fit: cover; }
+
 .tr-cover-ph {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  background: var(--surface);
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-2)
 }
 
-.tr[data-tipo-youtube="video"] :is(.tr-cover, .tr-cover-ph) {
-  width: 62px;
-}
 .tr-media-type {
   display: inline-flex;
   flex: none;
@@ -874,6 +839,22 @@ body {
 }
 .tr-media-type svg { width: 14px; height: 14px; }
 .tr-media-type { margin-inline-start: -5px; }
+
+/* Como en Apple Music: cuadradito delante del título, en el color atenuado
+   para no competir con él. La E va calada en el SVG, así que sirve igual
+   sobre la lista, la barra o la portada difuminada del inmersivo. */
+.tr-explicit {
+  display: inline-block;
+  vertical-align: baseline;
+  /* Un poco más alto que las mayúsculas, como en Apple Music. */
+  width: .95em;
+  height: .95em;
+  margin-inline-end: .4em;
+  color: var(--library-muted);
+}
+.tr-explicit svg { display: block; }
+.tr-explicit[hidden] { display: none; }
+.sin-marca-explicita .tr-explicit { display: none; }
 
 .tr-title {
   font-size: 14px;
@@ -987,15 +968,6 @@ body {
   transform: scale(.8)
 }
 
-/* Reordenar por drag & drop (solo en la vista de una lista) */
-#view-playlist .tr {
-  cursor: grab
-}
-
-#view-playlist .tr:active {
-  cursor: grabbing
-}
-
 .tr.dragging {
   opacity: .4
 }
@@ -1069,7 +1041,7 @@ body {
   align-items: center;
   gap: 20px;
   padding: 18px;
-  border-radius: 25px;
+  border-radius: var(--detail-radius);
   background: var(--card);
   box-shadow: var(--sh-rest);
   position: relative;
@@ -1210,6 +1182,20 @@ body {
   transition: transform var(--d-hover) var(--ease-out);
 }
 
+button.album-card, button.artist-card {
+  min-width: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+button.album-card {
+  align-self: start;
+  padding: 0;
+  background: transparent;
+  text-align: start;
+}
+
 /* El hover con transform solo tiene sentido con puntero fino: en táctil el
    toque dispara :hover y deja la tarjeta levantada. */
 @media (hover: hover) and (pointer: fine) {
@@ -1228,7 +1214,7 @@ body {
   aspect-ratio: 1;
   object-fit: cover;
   display: block;
-  border-radius: 18px
+  border-radius: 14px
 }
 
 .album-card-ph {
@@ -1240,24 +1226,25 @@ body {
 }
 
 .album-card-info {
+  display: block;
   padding: 10px 2px 4px
 }
 
-.album-card-name {
-  font-size: 14px;
+.album-card-name, .artist-card-name {
+  display: block;
+  font-size: .875rem;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.album-card-artist {
-  font-size: 13px;
-  color: var(--text-2);
+.album-card-artist, .artist-card-count {
+  display: block;
+  font-size: .8125rem;
+  color: var(--library-muted);
   margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .library-playlists-header {
@@ -1293,6 +1280,19 @@ body {
   background: var(--pl-grad);
   color: #fff;
 }
+
+/* Filo de luz por dentro de la portada, como en la captura del móvil: separa
+   del fondo las portadas oscuras sin añadir sombra. outline y no box-shadow
+   inset, que en un <img> queda debajo de la imagen. */
+.library-playlist-open :is(img, .album-card-ph) {
+  border-radius: 20px;
+  outline: 1px solid rgb(255 255 255 / .14);
+  outline-offset: -1px;
+}
+.light-mode .library-playlist-open :is(img, .album-card-ph) { outline-color: rgb(0 0 0 / .1); }
+.library-playlist-open .album-card-info { padding-block-start: 12px; }
+.library-playlist-open .album-card-name { font-size: 1.0625rem; font-weight: 700; line-height: 1.25; }
+.library-playlist-open .album-card-artist { font-size: .9375rem; margin-top: 3px; }
 
 .library-playlist-open .album-card-info,
 .library-playlist-open .album-card-name,
@@ -1334,7 +1334,7 @@ body {
   flex-shrink: 0;
   margin-bottom: 12px;
   background: var(--card);
-  border-radius: 25px;
+  border-radius: var(--detail-radius);
   box-shadow: var(--sh-rest);
 }
 
@@ -1376,11 +1376,15 @@ body {
 }
 
 .ad-title {
-  font-size: 22px;
+  font-size: var(--section-title);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -.3px;
-  margin: 4px 0 6px
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
 }
+
+.ad-title:focus { outline: none; }
 
 .ad-meta {
   font-size: 13px;
@@ -1614,6 +1618,11 @@ body {
   transition: transform var(--d-hover) var(--ease-out);
 }
 
+button.artist-card {
+  display: flex;
+  flex-direction: column;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .artist-card:hover {
     transform: translateY(-3px)
@@ -1638,20 +1647,6 @@ body {
   margin: 0 auto 12px;
 }
 
-.artist-card-name {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis
-}
-
-.artist-card-count {
-  font-size: 13px;
-  color: var(--text-2);
-  margin-top: 2px
-}
-
 /* ── Artist detail ─────────────────────────────────────────────── */
 .artist-detail-header {
   display: flex;
@@ -1661,7 +1656,7 @@ body {
   flex-shrink: 0;
   margin-bottom: 12px;
   background: var(--card);
-  border-radius: 25px;
+  border-radius: var(--detail-radius);
   box-shadow: var(--sh-rest);
 }
 
@@ -1696,7 +1691,7 @@ body {
 
 .settings-card {
   background: var(--card);
-  border-radius: 25px;
+  border-radius: var(--detail-radius);
   flex: none;
   overflow: hidden;
   box-shadow: var(--sh-rest);
@@ -2182,9 +2177,9 @@ body {
 }
 
 .pb-time {
-  font-size: 11px;
+  font-size: .75rem;
   color: var(--text-2);
-  width: 32px;
+  width: 6ch;
   text-align: center;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
@@ -2193,14 +2188,18 @@ body {
 .pb-prog-wrap {
   flex: 1;
   position: relative;
-  height: 14px;
+  /* Zona de pulsación más alta que la pista: con 14 px costaba acertar. */
+  height: 24px;
   display: flex;
   align-items: center;
   cursor: pointer;
 }
 
+/* Centrada y no anclada abajo: al pulsar engorda hacia arriba y hacia abajo. */
 .pb-prog-bg {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   width: 100%;
   height: 7px;
   background: var(--accent-track);
@@ -2213,8 +2212,6 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
-  /* la píldora no se aplasta a 0%: mantiene al menos su propio alto */
-  min-width: 7px;
   background: var(--accent);
   border-radius: var(--track-r);
   pointer-events: none;
@@ -2222,12 +2219,13 @@ body {
 }
 
 .pb-prog-range {
+  touch-action: none;
   position: absolute;
   left: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 100%;
-  height: 14px;
+  height: 100%;
   opacity: 0;
   cursor: pointer;
   margin: 0;
@@ -2235,8 +2233,10 @@ body {
   appearance: none;
 }
 
-.pb-prog-wrap:hover .pb-prog-bg {
-  height: 9px
+/* .pulsada la pone JS con pointerdown: :active sobre un range invisible se
+   perdía a mitad de arrastre en WebKitGTK y la barra volvía a adelgazar. */
+.pb-prog-wrap.pulsada .pb-prog-bg {
+  height: 12px
 }
 
 /* Right: queue button + volumen vertical (ocupa las dos filas) */
@@ -2505,7 +2505,6 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  min-height: 9px;
   background: var(--accent);
   border-radius: var(--track-r);
   pointer-events: none;
@@ -2562,6 +2561,14 @@ body {
   visibility: hidden;
   transition: transform .32s var(--ease-spring), opacity .22s var(--ease), visibility 0s linear .32s;
 }
+
+/* Al abrir desde la barra la carátula hace el viaje (openImmersive): si la
+   vista además subiera desde abajo, habría dos movimientos compitiendo. */
+.immersive.active.desde-barra {
+  transform: none;
+  transition: opacity .22s var(--ease), visibility 0s linear 0s;
+}
+.immersive.desde-barra .imm-body { transition: none; }
 
 .immersive.active {
   transform: translateY(0);
@@ -2710,10 +2717,10 @@ body {
 .imm-top-btn {
   width: 34px;
   height: 34px;
-  background: rgba(255, 255, 255, .12);
+  background: color-mix(in srgb, var(--player-on-art) 12%, transparent);
   border: none;
   cursor: pointer;
-  color: rgba(255, 255, 255, .8);
+  color: color-mix(in srgb, var(--player-on-art) 80%, transparent);
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -2722,8 +2729,8 @@ body {
 }
 
 .imm-top-btn:hover {
-  background: rgba(255, 255, 255, .22);
-  color: #fff
+  background: color-mix(in srgb, var(--player-on-art) 22%, transparent);
+  color: var(--player-on-art)
 }
 
 .imm-top-btn:active {
@@ -2773,7 +2780,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, .25)
+  color: color-mix(in srgb, var(--player-on-art) 25%, transparent)
 }
 
 .imm-info {
@@ -2843,7 +2850,7 @@ body {
   background: none;
   border: none;
   cursor: pointer;
-  color: rgba(255, 255, 255, .75);
+  color: color-mix(in srgb, var(--player-on-art) 75%, transparent);
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -2869,8 +2876,8 @@ body {
 }
 
 .imm-ctrl:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, .1)
+  color: var(--player-on-art);
+  background: color-mix(in srgb, var(--player-on-art) 10%, transparent)
 }
 
 .imm-ctrl:active {
@@ -2885,15 +2892,15 @@ body {
   height: clamp(64px, 5vw, 88px);
   padding: 0;
   background: none;
-  color: #fff;
+  color: var(--player-on-art);
   /* sin !important: nada compite aquí, y el !important impedía que
      prefers-reduced-motion pudiera desactivar la transición */
   transition: color var(--d-press) var(--ease), background var(--d-press) var(--ease), transform var(--d-press) var(--ease-out);
 }
 
 .imm-play:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, .12)
+  color: var(--player-on-art);
+  background: color-mix(in srgb, var(--player-on-art) 12%, transparent)
 }
 
 .imm-prog-row {
@@ -2908,7 +2915,7 @@ body {
   font-size: clamp(12px, .85vw, 15px);
   color: rgba(255, 255, 255, .5);
   /* el "-03:14" es un carácter más ancho que el "0:00" del principio */
-  width: clamp(40px, 3.4vw, 56px);
+  min-width: 6ch;
   text-align: center;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0
@@ -2917,16 +2924,18 @@ body {
 .imm-prog-wrap {
   flex: 1;
   position: relative;
-  height: 16px;
+  height: 28px;
   display: flex;
   align-items: center
 }
 
 .imm-prog-bg {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   width: 100%;
   height: 8px;
-  background: rgba(255, 255, 255, .2);
+  background: color-mix(in srgb, var(--player-on-art) 20%, transparent);
   border-radius: var(--track-r);
   transition: height var(--d-hover) var(--ease);
 }
@@ -2936,19 +2945,19 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
-  min-width: 8px;
-  background: rgba(255, 255, 255, .9);
+  background: color-mix(in srgb, var(--player-on-art) 90%, transparent);
   border-radius: var(--track-r);
   pointer-events: none
 }
 
 .imm-prog-range {
+  touch-action: none;
   position: absolute;
   left: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 100%;
-  height: 16px;
+  height: 100%;
   opacity: 0;
   cursor: pointer;
   margin: 0;
@@ -2956,8 +2965,8 @@ body {
   appearance: none
 }
 
-.imm-prog-wrap:hover .imm-prog-bg {
-  height: 10px
+.imm-prog-wrap.pulsada .imm-prog-bg {
+  height: 16px
 }
 
 /* smaller shuffle/repeat variant flanking the transport row */
@@ -2986,7 +2995,7 @@ body {
   background: none;
   border: none;
   cursor: pointer;
-  color: rgba(255, 255, 255, .6);
+  color: color-mix(in srgb, var(--player-on-art) 60%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2994,7 +3003,7 @@ body {
 }
 
 .imm-mute-btn:hover {
-  color: #fff
+  color: var(--player-on-art)
 }
 
 .imm-mute-btn.muted {
@@ -3007,7 +3016,7 @@ body {
   width: 0;
   opacity: 0;
   height: 8px;
-  background: rgba(255, 255, 255, .2);
+  background: color-mix(in srgb, var(--player-on-art) 20%, transparent);
   border-radius: var(--track-r);
   position: relative;
   overflow: hidden;
@@ -3037,8 +3046,7 @@ body {
   bottom: 0;
   left: 0;
   width: 100%;
-  min-width: 8px;
-  background: rgba(255, 255, 255, .9);
+  background: color-mix(in srgb, var(--player-on-art) 90%, transparent);
   border-radius: var(--track-r);
   pointer-events: none;
 }
@@ -3261,36 +3269,39 @@ body {
   /* Sin portada: acento y --accent-2 de la paleta. applyDyn los pisa en línea. */
   --imm-c1: var(--accent);
   --imm-c2: var(--accent-2);
-  --imm-queue-w: clamp(300px, 28vw, 420px);
-  --imm-gap: clamp(24px, 3vw, 48px);
 }
 
 .immersive .queue-panel {
-  --text: #fff;
-  --text-2: rgba(255, 255, 255, .55);
-  --hover: rgba(255, 255, 255, .08);
-  --surface: rgba(255, 255, 255, .1);
-  --divider: rgba(255, 255, 255, .14);
-  top: 60px;
-  bottom: var(--imm-gap);
-  right: var(--imm-gap);
-  width: var(--imm-queue-w);
+  --text: var(--player-on-art);
+  --text-2: var(--player-art-muted);
+  --hover: color-mix(in srgb, var(--player-on-art) 8%, transparent);
+  --surface: color-mix(in srgb, var(--player-on-art) 10%, transparent);
+  --divider: color-mix(in srgb, var(--player-on-art) 14%, transparent);
+  position: static;
+  display: none;
+  width: 100%;
+  max-width: none;
   color: var(--text);
-  background: rgba(0, 0, 0, .28);
-  border-color: rgba(255, 255, 255, .08);
+  background: none;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
   cursor: auto;
 }
-
-/* La carátula y el transporte se centran en lo que deja la columna, no en la
-   ventana entera: si no, quedarían montados bajo la cola. */
-.immersive:has(.queue-panel.active) .imm-body {
-  margin-right: calc(var(--imm-queue-w) + var(--imm-gap));
+.immersive .queue-panel.active { display: flex; }
+.immersive #qpList {
+  container-type: size;
+  min-height: 0;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
 }
-
-.immersive .imm-body {
-  transition: margin-right var(--d-panel) var(--ease-out);
-}
+.immersive .qp-item-cover { width: 40px; height: 40px; }
+.immersive .qp-item-title { font-size: .9375rem; }
+.immersive .qp-item-artist { font-size: .8125rem; }
 
 /* ── Context menu — popover ────────────────────────────────────── */
 .ctx {
@@ -3298,7 +3309,7 @@ body {
   z-index: 200;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--popover-radius);
   box-shadow: var(--sh-pop);
   padding: 6px;
   width: min(17rem, calc(100vw - 16px));
@@ -3329,11 +3340,12 @@ body {
 .ctx-item {
   display: block;
   width: 100%;
-  padding: 9px 12px;
+  min-height: var(--control-h);
+  padding: 8px 12px;
   border: 0;
   background: none;
   color: var(--text);
-  border-radius: 13px;
+  border-radius: var(--popover-row-radius);
   cursor: pointer;
   font-family: inherit;
   font-size: .875rem;
@@ -3366,7 +3378,8 @@ body {
   font-weight: 500;
   letter-spacing: .02em
 }
-#ctxTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ctxTitle, #ctxTrackMeta { line-height: 1.4; overflow-wrap: anywhere; }
+#ctxTrackMeta { padding-block-start: 0; }
 .ctx-playlists {
   max-height: min(11rem, 30vh);
   overflow-y: auto;
@@ -3502,9 +3515,9 @@ body {
 .modal-btns .btn-action.danger {
   justify-content: center;
   flex: 1;
-  height: 48px;
+  min-height: 48px;
   border-radius: 14px;
-  font-size: 15px;
+  font-size: .9375rem;
 }
 
 /* ── Modal de formulario (editar lista) ─────────────────────────── */
@@ -3818,22 +3831,24 @@ body {
 }
 
 .track-table[data-view="grid"] .tr-title-wrap {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 6px;
 }
 
-.track-table[data-view="grid"] .tr-cover,
-.track-table[data-view="grid"] .tr-cover-ph {
+.track-table[data-view="grid"] :is(.tr-cover, .tr-cover-ph) {
+  grid-column: 1 / -1;
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: 14px;
 }
-.track-table[data-view="grid"] .tr[data-tipo-youtube="video"] :is(.tr-cover, .tr-cover-ph) {
-  width: 100%;
-  aspect-ratio: 16 / 9;
+.track-table[data-view="grid"] .tr-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.track-table[data-view="grid"] .tr-media-type { margin-inline-start: 0; padding-top: 2px; }
 
 .track-table[data-view="grid"] .tr-like,
 .track-table[data-view="grid"] .tr-remove {
@@ -3847,7 +3862,7 @@ body {
 }
 
 .track-table[data-view="grid"] .tr-like {
-  right: 12px
+  inset-inline-start: 12px;
 }
 
 .track-table[data-view="grid"] .tr-remove {
@@ -3861,22 +3876,19 @@ body {
 }
 
 /* Densidad compacta: menos alto de fila y portada más pequeña */
-.track-table[data-density="compact"] .tr {
+.track-table[data-density="compact"]:not([data-view="grid"]) .tr {
   height: 38px;
   border-radius: 11px;
 }
 
-.track-table[data-density="compact"] .tr-cover,
-.track-table[data-density="compact"] .tr-cover-ph {
-  width: 28px;
-  height: 28px;
+.track-table[data-density="compact"]:not([data-view="grid"]) .tr-title-wrap {
+  --tr-cover-size: 28px;
+}
+.track-table[data-density="compact"]:not([data-view="grid"]) :is(.tr-cover, .tr-cover-ph) {
   border-radius: 6px;
 }
-.track-table[data-density="compact"]:not([data-view="grid"]) .tr[data-tipo-youtube="video"] :is(.tr-cover, .tr-cover-ph) {
-  width: 48px;
-}
 
-.track-table[data-density="compact"] .tr-title {
+.track-table[data-density="compact"]:not([data-view="grid"]) .tr-title {
   font-size: 13px
 }
 
@@ -3914,7 +3926,7 @@ body {
 }
 
 /* ── Stagger de entrada ─────────────────────────────────────────── */
-/* Solo en cuadrículas y detalles, nunca en la vista Canciones: allí se
+/* Solo en listas y detalles, nunca en la vista Canciones: allí se
    renderiza en bloques de 250 filas por frame y el retardo la haría lenta. */
 .stagger-in {
   opacity: 0;
@@ -3936,13 +3948,11 @@ body {
 
 /* El gradiente pertenece al lienzo de la app. Las superficies sobre él
    conservan su opacidad para que el texto no dependa de la portada. */
-#app {
-  background: radial-gradient(ellipse at 74% 0%,
-    color-mix(in srgb, var(--player-cover-a, var(--accent)) 17%, transparent), transparent 62%), var(--bg);
-}
-#app .player-bar {
-  background: color-mix(in srgb, var(--player-cover-a, var(--accent)) 9%, var(--card));
-}
+/* Lienzo liso y tarjetas blancas, como BookOS Ajustes. El tinte de la
+   portada se queda solo en el inmersivo: en la biblioteca teñía de rosa o
+   verde el fondo y la barra con cada canción y nada parecía del sistema. */
+#app { background: var(--bg); }
+#app .player-bar { background: var(--card); }
 #app:has(#view-settings.active) .player-bar { background: var(--card); }
 
 /* ── Movimiento reducido ────────────────────────────────────────── */
@@ -3986,10 +3996,12 @@ body {
 
 /* ── Misc ──────────────────────────────────────────────────────── */
 *:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
-  border-radius: 8px
 }
+
+/* Al cerrar una vista el foco vuelve a su contenedor, sin marcar un botón. */
+.player-bar:focus, .immersive:focus { outline: none; }
 
 * {
   scrollbar-width: thin;
@@ -4004,16 +4016,40 @@ body {
   --player-art-shade: rgb(0 0 0 / .62);
 }
 
+/* En claro la claridad la pone el propio fondo difuminado (brillo y
+   saturación arriba) y el velo es fino: con un velo del 74 % el texto se leía
+   pero la portada desaparecía y la vista quedaba gris. */
+.light-mode {
+  --player-on-art: var(--text);
+  --player-art-muted: color-mix(in srgb, var(--text) 72%, transparent);
+  --player-art-base: var(--bg);
+  --player-art-shade: color-mix(in srgb, var(--bg) 42%, transparent);
+}
+.light-mode .imm-bg::before,
+.light-mode .imm-bg::after {
+  filter: blur(var(--imm-blur, 12px)) saturate(2.2) brightness(1.45);
+}
+
+/* El vídeo ampliado va sobre negro en los dos temas. */
+.video-ampliado {
+  --player-on-art: rgb(255 255 255);
+  --player-art-muted: rgb(255 255 255 / .88);
+  --player-art-base: rgb(0 0 0);
+  --player-art-shade: rgb(0 0 0 / .62);
+}
+
 [hidden] { display: none !important; }
 
 #app {
   --library-muted: color-mix(in srgb, var(--text) 76%, var(--card));
   color: var(--text);
 }
+/* Sobre blanco el 76 % se quedaba en gris lavado para artistas y duraciones. */
+#app.light-mode { --library-muted: color-mix(in srgb, var(--text) 84%, var(--card)); }
+.light-mode .sb-card { box-shadow: var(--sh-rest), 0 0 0 1px var(--border); }
 
 #app {
-  --library-columns: 2.25rem minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1.05fr) 3.2rem 1.75rem;
-  --library-playlist-columns: var(--library-columns) 1.75rem;
+  --library-columns: 2.25rem minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1.05fr) 3.2rem var(--control-icon);
   --sb-w: clamp(194px, 18vw, 252px);
   overflow: clip;
 }
@@ -4027,25 +4063,44 @@ body {
   top: 0;
   width: var(--sb-w);
   background: var(--card);
-  border-inline-end: 1px solid var(--divider);
-  bottom: var(--pb-h);
+  border-inline-end: 1px solid var(--border);
+  border-radius: 0 var(--popover-radius) var(--popover-radius) 0;
+  bottom: var(--pb-clear);
 }
 
-.sidebar-scroll { padding: 12px; }
-.sb-card { background: transparent; box-shadow: none; padding: 0; overflow: visible; }
-.sb-card + .sb-card { border-top: 1px solid var(--divider); border-radius: 0; padding-top: 9px; }
-.sb-search, .sb-section-title, .sb-item svg, .sb-pl-item svg { color: var(--library-muted); }
-.sb-item, .sb-pl-item { font-size: .875rem; min-height: 40px; position: relative; }
-.sb-item.active, .sb-pl-item.active {
-  color: var(--text);
-  font-weight: 700;
-  background: color-mix(in srgb, var(--blue, var(--text)) 10%, transparent);
+/* La biblioteca aporta el color con sus portadas. La navegación ocupa una
+   sola superficie y reserva el acento para el destino seleccionado. */
+.sidebar-scroll { padding: 12px; gap: 16px; }
+.sb-search-wrap { height: 38px; border-radius: 12px; }
+.sidebar .sb-card { background: transparent; box-shadow: none; padding: 0; overflow: hidden; flex-shrink: 0; }
+.sb-search, .sb-section-title { color: var(--library-muted); }
+.sb-section-title { padding: 10px 10px 6px; }
+.sb-item, .sb-pl-item {
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: .875rem;
+  position: relative;
 }
-.sb-item.active::before, .sb-pl-item.active::before {
+.sb-item:active, .sb-pl-item:active { transform: none; background: var(--active); }
+.sb-item:focus-visible, .sb-pl-item:focus-visible { outline-offset: -2px; }
+.sb-item svg, .sb-pl-item svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  color: var(--library-muted);
+}
+.sb-pl-item img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; }
+.sb-item.active, .sb-pl-item.active { color: var(--text); font-weight: 600; background: var(--sel-soft); }
+:is(.sb-item, .sb-pl-item).active::before {
   content: '';
   position: absolute;
-  inset: 10px auto 10px 2px;
-  width: 3px;
+  inset-block: 28%;
+  inset-inline-start: 0;
+  width: 2px;
   border-radius: 999px;
   background: currentColor;
 }
@@ -4055,11 +4110,11 @@ body {
 .view.active { animation: player-view-in 140ms ease-out; }
 @keyframes player-view-in { from { opacity: .55; } to { opacity: 1; } }
 .view-header { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; }
-.view-title { font-size: 1.75rem; letter-spacing: -.4px; }
+.view-title { font-size: var(--section-title); line-height: 1.2; letter-spacing: -.3px; }
+#homeTitle { font-size: 1.75rem; letter-spacing: -.4px; }
 .view-actions, .smart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .smart-actions { margin-block: 0 6px; }
-.btn-action, .pl-play { min-height: 36px; font-size: .8125rem; line-height: 1.3; }
-.btn-action:disabled, .pl-play:disabled { cursor: default; opacity: .65; }
+
 
 #view-playlist .pl-header {
   align-items: center;
@@ -4190,7 +4245,6 @@ body {
 .pl-cover:hover { box-shadow: none; }
 .pl-count, .pl-header-label { color: var(--library-muted); }
 .pl-play-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pl-play, .pl-shuffle { gap: 7px; min-height: 40px; }
 #app {
   --player-button-fill: var(--text);
   --player-button-ink: var(--card);
@@ -4201,14 +4255,14 @@ body {
     --player-button-ink: contrast-color(var(--player-button-fill));
   }
 }
-.pl-play, .youtube-settings .btn-primary, .player-bar .pb-ctrl.play {
+.player-bar .pb-ctrl.play {
   background: var(--player-button-fill);
   color: var(--player-button-ink);
   box-shadow: none;
 }
 .player-bar .pb-ctrl.play:hover, .player-bar .pb-ctrl.play.is-playing {
   filter: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--player-button-fill) 25%, transparent);
+  box-shadow: none;
 }
 .pl-search-wrap { min-width: 0; flex: 0 1 200px; }
 .playlist-sync-status {
@@ -4221,18 +4275,47 @@ body {
 .artist-card-avatar img, .art-avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
 .transfer-indicator { margin-inline-start: auto; margin-inline-end: 8px; min-height: 30px; }
 .transfer-indicator svg { flex: none; }
-.youtube-transfer-row .sr-label { flex: 1; }
-.youtube-transfer-row::after { display: none; }
-.youtube-transfer-row progress {
-  width: 100%;
-  height: 6px;
-  margin-top: 6px;
-  accent-color: var(--blue, var(--accent));
+.downloads-badge { margin-inline-start: auto; padding: 2px 7px; border-radius: 999px; background: var(--sel); color: var(--accent); font-size: .75rem; font-variant-numeric: tabular-nums; }
+#view-downloads > .view-header { flex-shrink: 0; gap: 16px; }
+.downloads-subtitle { margin-top: 8px; color: var(--library-muted); font-size: .875rem; line-height: 1.5; }
+.downloads-content { overflow-y: auto; min-height: 0; padding: 0 4px 24px; }
+.downloads-summary { padding: 16px 20px; border-radius: 18px; background: var(--sel); color: var(--text); font-size: .875rem; margin-bottom: 28px; }
+.downloads-section { margin-bottom: 28px; }
+.downloads-section > h2 { font-size: 1rem; font-weight: 650; margin: 0 4px 14px; }
+.downloads-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.downloads-list { display: grid; gap: 10px; }
+.download-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px 16px; padding: 20px; border-radius: 22px; background: var(--card); border: 1px solid var(--border); align-items: center; }
+.download-art { width: 56px; height: 56px; border-radius: 14px; overflow: hidden; background: var(--surface); grid-row: 1 / 3; }
+.download-art > * { width: 100%; height: 100%; object-fit: cover; }
+.download-art .tr-cover-ph { display: grid; place-items: center; }
+.download-copy { min-width: 0; }
+.download-copy h3 { font-size: .9375rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.download-artist { color: var(--library-muted); font-size: .8125rem; margin-top: 4px; overflow-wrap: anywhere; }
+.download-state { font-size: .75rem; color: var(--library-muted); grid-column: 2 / -1; grid-row: 2; }
+.download-progress { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--accent-track); overflow: hidden; }
+.download-progress > span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
+.download-progress[data-indeterminate] > span { width: 28%; animation: progreso-descarga 1.4s ease-in-out infinite alternate; }
+.download-detail { grid-column: 1 / 3; color: var(--library-muted); font-size: .75rem; line-height: 1.5; }
+.download-detail:empty { display: none; }
+.download-retry { grid-column: 3; grid-row: 1; }
+.download-card[data-state="error"] .download-state { color: var(--danger); }
+.download-card[data-state="completada"] .download-state { color: var(--success); }
+.download-card[data-state="completada"] .download-state::before { content: '✓'; margin-inline-end: 6px; }
+.downloads-empty { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 24px; }
+.downloads-empty-icon { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 24px; background: var(--sel); color: var(--accent); font-size: 2.5rem; }
+.downloads-empty h2 { font-size: 1.25rem; }
+.downloads-empty p { color: var(--library-muted); font-size: .875rem; line-height: 1.5; }
+@keyframes progreso-descarga { to { transform: translateX(257%); } }
+@media (prefers-reduced-motion: reduce) { .download-progress[data-indeterminate] > span { animation: none; width: 100%; opacity: .35; } }
+@media (max-width: 640px) {
+  #view-downloads > .view-header { flex-wrap: wrap; }
+  .download-card { padding: 16px; gap: 10px 12px; }
+  .download-retry { grid-column: 2 / -1; grid-row: auto; justify-self: start; }
 }
 .tr-pending { cursor: default; }
 .tr-pending:hover .tr-num { display: block; }
 .tr-pending-state {
-  grid-column: -5 / -1;
+  grid-column: 4 / -2;
   color: var(--library-muted);
   font-size: .75rem;
   overflow-wrap: anywhere;
@@ -4249,64 +4332,102 @@ body {
   height: auto;
   min-height: 48px;
   padding: 5px 8px;
-  border-radius: 10px;
+  /* Sin separadores, como la cola del inmersivo: el ritmo lo dan la altura
+     fija y las carátulas; las rayas cada 48 px hacían la lista de hoja de cálculo. */
+  border-radius: 12px;
 }
-.track-table .tr:not(:last-child):not(:hover):not(.playing)::after {
-  content: '';
-  position: absolute;
-  inset: auto 9px 0 46px;
-  border-bottom: 1px solid var(--divider);
-  pointer-events: none;
-}
-.track-table[data-view="grid"] .tr::after { display: none; }
 .tr-title, .tr-artist, .tr-album, .tr-dur { min-width: 0; }
 .tr-title { font-size: .875rem; }
 .tr-artist, .tr-album, .tr-dur { font-size: .8125rem; color: var(--library-muted); }
 .tr-artist, .tr-album { padding-inline-end: 12px; }
 .tr.playing .tr-title { color: var(--text); font-weight: 700; }
-#view-playlist .track-table-head, #view-playlist .tr { grid-template-columns: var(--library-playlist-columns); }
+:is(#view-songs, #view-favorites, #view-playlist) { container: biblioteca / inline-size; }
+:is(#view-songs, #view-favorites, #view-playlist) :is(.track-table-head, .tr) {
+  grid-template-columns: var(--library-columns);
+}
 #view-playlist .track-table[data-view="grid"] .tr { grid-template-columns: minmax(0, 1fr); }
-#view-songs .track-table-head, #view-songs .tr,
-#view-favorites .track-table-head, #view-favorites .tr { grid-template-columns: var(--library-columns); }
 
+/* La cola y la navegación también estrechan la tabla en monitores grandes. */
+@container biblioteca (max-width: 56rem) {
+  :is(.track-table-head, .track-table) {
+    --library-columns: 2rem minmax(0, 3fr) minmax(0, 1fr) 3.2rem var(--control-icon);
+  }
+  :is(#view-songs, #view-favorites, #view-playlist) :is(.th-album, .tr-album) { display: none; }
+  .track-table:not([data-view="grid"]) .tr.tr-pending {
+    height: auto;
+    row-gap: 6px;
+  }
+  .track-table:not([data-view="grid"]) .tr-pending-state {
+    grid-column: 2 / -2;
+    grid-row: 2;
+  }
+  .track-table:not([data-view="grid"]) .tr-pending .tr-menu {
+    grid-column: -2;
+    grid-row: 1;
+  }
+}
+
+/* Flotante, con el radio de las tarjetas del sidebar: así la barra es una
+   tarjeta más, como la cola en el inmersivo, y no un pie de página. Cabe en
+   los 12 px que ya reserva --pb-clear. */
 .player-bar, .light-mode .player-bar {
-  left: 0;
-  width: 100%;
+  left: 10px;
+  bottom: 10px;
+  width: calc(100% - 20px);
   transform: none;
-  border-radius: 0;
-  border-inline: 0;
-  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--sh-pop);
 }
 .player-bar::before { display: none; }
-.pb-art { border: 0; box-shadow: none; }
+.pb-art { border: 0; box-shadow: none; border-radius: 12px; }
+.pb-ctrl.play { width: 44px; height: 44px; border-radius: 50%; }
+/* Activo redondo, como en el inmersivo: el cuadrado tintado era el único
+   ángulo recto de toda la barra. */
+.pb-ctrl:is(.shuffle, .repeat) { border-radius: 50%; }
+
+/* Volumen en horizontal junto al altavoz, como en Ajustes > Sonido: la
+   pastilla vertical no se reconocía como volumen. main.js decide la
+   orientación por la clase .vertical, que ya no lleva. */
+.pb-vol-row { flex-direction: row; gap: 8px; }
+.pb-vol-track:not(.vertical) {
+  width: clamp(72px, 7vw, 110px);
+  height: 6px;
+  background: var(--accent-track);
+  border-radius: var(--track-r);
+  position: relative;
+  cursor: pointer;
+  touch-action: none;
+  transition: height var(--d-hover) var(--ease);
+}
+.pb-vol-row:hover .pb-vol-track:not(.vertical),
+.pb-vol-track:not(.vertical).dragging { height: 8px; }
+.pb-vol-track:not(.vertical) .pb-vol-fill { top: 0; right: auto; height: 100%; }
+.pb-right { gap: 16px; }
+/* El transporte se centra en la barra entera, no en la columna izquierda: con
+   el volumen horizontal esa columna se acorta y el play quedaba 45 px a la
+   izquierda del centro. .pb-main deja de ser el bloque contenedor y la
+   altura se fija a mano: 8 px de relleno de la barra + media fila. */
+.player-bar .pb-main { position: static; }
+.player-bar .pb-controls { top: calc(8px + clamp(44px, 5vh, 58px) / 2); z-index: 2; }
+.player-bar .pb-left { max-width: calc(50vw - 150px); }
 .pb-art-video { width: clamp(54px, 6.2vw, 76px); }
 .pb-info-row { padding-inline-end: 4px; }
 .pb-art:focus-visible .pb-art-expand { opacity: 1; }
 .pb-title { font-size: .875rem; font-weight: 700; }
 .pb-artist { font-size: .75rem; color: var(--library-muted); }
 
-#app:has(#view-settings.active) {
-  background: var(--bg);
-  --sb-w: 64px;
-}
-#app:has(#view-settings.active) .sidebar { width: var(--sb-w); }
-#app:has(#view-settings.active) .sidebar-scroll { padding-inline: 8px; }
-#app:has(#view-settings.active) .sidebar :is(.sb-search-wrap, #pinnedPlaylists) { display: none; }
-#app:has(#view-settings.active) .sidebar .sb-item {
-  display: grid;
-  place-items: center;
-  padding-inline: 0;
-  font-size: 0;
-  gap: 0;
-}
-#app:has(#view-settings.active) .main-content { margin-inline: calc(var(--sb-w) + 16px) 16px; }
+/* Ajustes ya tiene su propia navegación y un botón de volver. La segunda
+   columna de iconos duplicaba destinos y dejaba el contenido descentrado. */
+#app:has(#view-settings.active) .sidebar { display: none; }
+#app:has(#view-settings.active) #sidebarToggle { visibility: hidden; }
+#app:has(#view-settings.active) .main-content,
 #app:has(#view-settings.active):has(.sidebar.collapsed) .main-content { margin-inline: 16px; }
 #view-settings {
-  --settings-nav: 17rem;
-  --settings-gap: clamp(16px, 2.5vw, 32px);
+  --settings-nav: 14rem;
+  --settings-gap: clamp(24px, 3vw, 40px);
 }
 #view-settings .view-title {
-  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
   overflow-wrap: anywhere;
 }
 /* El título recibe el foco al navegar por niveles para que el lector lo
@@ -4314,16 +4435,17 @@ body {
 #settingsTitle:focus { outline: none; }
 .settings-header, #view-settings .settings-wrap {
   align-self: center;
-  width: min(100%, 72rem);
+  width: min(100%, 64rem);
 }
-.settings-header { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; padding-block: 18px 14px; }
+.settings-header { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; padding-block: 24px 20px; }
 .settings-back {
+  border-radius: 8px;
   justify-content: center;
   width: 36px;
   padding: 0;
   flex: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--library-muted);
 }
 .settings-back:hover { color: var(--text); background: var(--hover); }
 .settings-parent {
@@ -4355,7 +4477,12 @@ body {
     position: sticky;
     top: 0;
     width: auto;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
   }
+  #view-settings .settings-category-copy small { display: none; }
   #view-settings .settings-category::after { display: none; }
 }
 .settings-category {
@@ -4375,8 +4502,9 @@ body {
   cursor: pointer;
 }
 .settings-category:hover { background: var(--hover); }
-.settings-category[aria-current="page"] { background: var(--active); }
-.settings-category-copy { display: grid; gap: 2px; }
+.settings-category[aria-current="page"] { background: var(--sel-soft); color: var(--text); box-shadow: inset 2px 0 currentColor; }
+.settings-category-copy { display: grid; gap: 2px; min-width: 0; }
+#view-settings .settings-navigation .settings-category { min-height: 48px; border-radius: 12px; font-size: .875rem; }
 .settings-category-copy small { color: var(--library-muted); font-size: .75rem; font-weight: 400; }
 .settings-category::after {
   content: '';
@@ -4391,19 +4519,10 @@ body {
 .settings-category-icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex: none;
-  border-radius: 50%;
-  color: white;
-  background: var(--category-color);
-}
-.settings-category[data-settings-panel="youtube"] { --category-color: #c62f4b; }
-.settings-category[data-settings-panel="playback"] { --category-color: #6d54cc; }
-.settings-category[data-settings-panel="library"] { --category-color: #226ab3; }
-.settings-category[data-settings-panel="storage"] .settings-category-icon {
-  background: var(--accent-container, var(--surface));
-  color: var(--on-accent-container, var(--text));
+  color: currentColor;
 }
 .storage-total { font-size: 1.625rem; font-variant-numeric: tabular-nums; }
 .storage-breakdown { margin: 0; }
@@ -4427,7 +4546,7 @@ body {
   letter-spacing: normal;
 }
 .settings-card .settings-row > :is(button, input, .settings-select-wrap) { flex-shrink: 0; }
-.settings-card .settings-row button { min-height: 40px; }
+
 .settings-card button:disabled, .settings-card input:disabled, .settings-card select:disabled {
   opacity: .62;
   cursor: default;
@@ -4437,10 +4556,10 @@ body {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--divider);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   font: inherit;
   font-size: .8125rem;
-  min-height: 40px;
+  min-height: var(--control-h);
   min-width: 0;
   max-width: 100%;
   padding: 8px 12px;
@@ -4483,7 +4602,9 @@ body {
   color: color-mix(in srgb, var(--danger) 65%, var(--text));
 }
 #youtubeAccountDate { font-variant-numeric: tabular-nums; }
-.youtube-account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.youtube-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#youtubeDisconnectBtn { background: transparent; color: var(--library-muted); }
+#youtubeDisconnectBtn:hover { background: var(--hover); color: var(--text); }
 .youtube-browser-select { inline-size: min(9rem, 100%); }
 .settings-visual-select { inline-size: min(8rem, 100%); }
 .youtube-connection-methods { margin-bottom: 8px; }
@@ -4540,7 +4661,6 @@ body {
 
 .immersive {
   background: var(--player-art-base);
-  --imm-queue-w: clamp(280px, 27vw, 420px);
 }
 .immersive .imm-scrim { background: var(--player-art-shade); }
 .imm-title { color: var(--player-on-art); line-height: 1.16; overflow-wrap: anywhere; }
@@ -4551,16 +4671,16 @@ body {
   --imm-video-width: calc(var(--imm-media-size) * 1.6);
   max-height: 100%;
   overflow: auto;
+  /* Sobre el velo claro la barra se veía como una raya vertical en mitad de la vista. */
+  scrollbar-width: none;
   padding-top: 56px;
-}
-.immersive:has(.queue-panel.active) .imm-body {
-  --imm-cover-width: calc(var(--imm-media-size) * .75);
-  --imm-video-width: calc(var(--imm-media-size) * 1.15);
 }
 .imm-media {
   width: 100%;
+  min-width: 0;
   flex: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--imm-media-size) auto;
   justify-items: center;
   gap: 22px;
@@ -4568,7 +4688,8 @@ body {
 .imm-art-wrap {
   position: relative;
   align-self: end;
-  width: var(--imm-cover-width);
+  width: min(100%, var(--imm-cover-width));
+  min-width: 0;
   aspect-ratio: 1;
   max-width: 100%;
   border-radius: 25px;
@@ -4577,7 +4698,7 @@ body {
 .imm-art { object-fit: cover; }
 .imm-art { transform: scale(var(--franjas, 1)); }
 .imm-art-wrap[data-modo]:not([data-modo="portada"]) {
-  width: min(var(--imm-video-width), calc(var(--imm-media-size) * var(--video-ratio, 1.777778)));
+  width: min(100%, var(--imm-video-width), calc(var(--imm-media-size) * var(--video-ratio, 1.777778)));
   aspect-ratio: var(--video-ratio, 16 / 9);
   background: var(--player-art-base);
 }
@@ -4612,8 +4733,8 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
-  padding: 7px;
-  inline-size: min(18rem, calc(100vw - 48px));
+  padding: 3px;
+  inline-size: min(15rem, calc(100vw - 48px));
   border-radius: 999px;
   background: color-mix(in srgb, var(--player-on-art) 14%, var(--player-art-base));
   position: relative;
@@ -4624,8 +4745,8 @@ body {
 .imm-media-toggle::before {
   content: '';
   position: absolute;
-  inset: 7px auto 7px 7px;
-  inline-size: calc((100% - 18px) / 2);
+  inset: 3px auto 3px 3px;
+  inline-size: calc((100% - 10px) / 2);
   border-radius: 999px;
   background: var(--player-on-art);
   z-index: -1;
@@ -4635,14 +4756,14 @@ body {
   transform: translateX(calc(100% + 4px));
 }
 .imm-media-toggle button {
-  min-height: 42px;
+  min-height: 36px;
   padding: 6px 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--player-art-muted);
   font: inherit;
-  font-size: .875rem;
+  font-size: .8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--d-press) var(--ease), color var(--d-press) var(--ease);
@@ -4674,16 +4795,16 @@ body {
   block-size: 36px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--text);
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
   font: inherit;
   font-size: .8125rem;
   font-weight: 600;
   cursor: pointer;
 }
-.imm-video-expand svg { flex: none; }
-.imm-video-expand:hover { background: color-mix(in srgb, var(--card) 92%, var(--text)); }
+.imm-video-expand svg { flex: none; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .65)); }
+.imm-video-expand:hover { background: rgb(255 255 255 / .12); }
 .imm-video-icon-restore, .video-ampliado .imm-video-icon-expand { display: none; }
 .video-ampliado .imm-video-icon-restore { display: block; }
 .imm-video-message {
@@ -4776,10 +4897,8 @@ body {
   inline-size: 40px;
   block-size: 40px;
   border-radius: 999px;
-  background: rgb(255 255 255 / .14);
   color: #fff;
 }
-.video-ampliado .imm-video-expand:hover { background: rgb(255 255 255 / .24); }
 /* En cualquier modo, no solo "listo": al cambiar la calidad el vídeo pasa a
    "cargando" y los controles caían a la barra opaca de la vista en ventana. */
 .video-ampliado .imm-art-wrap[data-modo] .imm-video-controls {
@@ -4789,14 +4908,12 @@ body {
   color: #fff;
 }
 .video-ampliado .imm-video-progress { color: rgb(255 255 255 / .8); }
-.video-ampliado .imm-video-progress input { accent-color: #fff; }
 .video-ampliado .imm-video-transport { gap: 10px; }
-.video-ampliado .imm-video-transport :is(button, select) {
+.video-ampliado .imm-video-transport button {
   border-radius: 999px;
   background: rgb(255 255 255 / .14);
   color: #fff;
 }
-.video-ampliado .imm-video-transport select option { color: var(--text); background: var(--card); }
 .video-ampliado .imm-video-transport button:hover { background: rgb(255 255 255 / .24); }
 .video-ampliado #immVideoPlay {
   inline-size: 48px;
@@ -4822,10 +4939,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .imm-video-progress { font-size: .8125rem; }
-.imm-video-progress input { flex: 1; min-width: 0; accent-color: var(--blue, var(--text)); }
+.imm-video-progress .imm-prog-wrap { min-width: 0; }
+.imm-video-progress .imm-time { color: inherit; font-size: inherit; }
+.imm-video-progress .imm-prog-wrap:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: var(--track-r);
+}
 .imm-video-transport { justify-content: center; flex-wrap: wrap; }
 .imm-video-resolution { color: var(--library-muted); font-size: .8125rem; }
-.imm-video-transport button, .imm-video-transport select {
+.imm-video-transport button {
   min-height: 36px;
   min-width: 36px;
   padding: 4px 10px;
@@ -4837,13 +4960,56 @@ body {
   cursor: pointer;
 }
 .imm-video-transport button:hover { background: var(--hover); }
+#immVideoQuality {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgb(255 255 255 / .25);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .14);
+  color: #fff;
+  font-size: .875rem;
+  font-weight: 600;
+}
+#immVideoQuality:hover, #immVideoQuality[aria-expanded="true"] { background: rgb(255 255 255 / .24); }
+#immVideoQuality:disabled { opacity: .5; cursor: default; }
+.imm-video-quality-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(13rem, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / .16);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--imm-c1) 12%, #1c1c1e);
+  color: #fff;
+  box-shadow: 0 12px 36px rgb(0 0 0 / .4);
+}
+.imm-video-transport .imm-video-quality-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font-size: .875rem;
+  text-align: start;
+}
+.imm-video-transport .imm-video-quality-menu button[aria-checked="true"] { background: rgb(255 255 255 / .12); }
+.imm-video-quality-menu button[aria-checked="true"]::after { content: '✓'; }
+.imm-video-transport .imm-video-quality-menu button:hover { background: rgb(255 255 255 / .2); }
 #immVideoPlay { display: grid; place-items: center; }
 #immVideoPlay .icon-pause, #immVideoPlay.is-playing .icon-play { display: none; }
 #immVideoPlay.is-playing .icon-pause { display: block; }
 @media (pointer: coarse) {
   .imm-media-toggle button { min-height: 44px; }
   .imm-video-expand { inline-size: 44px; block-size: 44px; }
-  .imm-video-transport :is(button, select) { min-height: 44px; }
+  .imm-video-transport button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .imm-video-spinner { display: none; }
@@ -4853,6 +5019,17 @@ body {
   .imm-bg { display: none; }
 }
 .imm-info { width: min(42rem, 100%); }
+/* El título va centrado: el mismo ancho que ocupa la E a la izquierda se
+   reserva a la derecha, para que lo centrado sea el texto y no texto + E.
+   Un margen negativo en la E la dejaba fuera del recorte en títulos largos. */
+.imm-explicit {
+  width: .75em;
+  height: .75em;
+  margin-inline-end: .3em;
+  color: var(--player-art-muted);
+}
+.imm-title:has(> .imm-explicit:not([hidden])) { padding-inline-end: 1.05em; }
+.sin-marca-explicita .imm-title { padding-inline-end: 0; }
 .imm-info :is(.imm-title, .imm-artist) {
   overflow: hidden;
   white-space: nowrap;
@@ -4870,7 +5047,7 @@ body {
   margin-top: 10px;
   padding: 4px 9px;
   border-radius: 6px;
-  background: rgb(0 0 0 / .28);
+  background: color-mix(in srgb, var(--player-art-base) 28%, transparent);
   color: var(--player-on-art);
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
@@ -4880,17 +5057,39 @@ body {
 .imm-codec-spec {
   color: var(--player-art-muted);
   padding-inline-start: 7px;
-  border-inline-start: 1px solid rgb(255 255 255 / .30);
+  border-inline-start: 1px solid color-mix(in srgb, var(--player-on-art) 30%, transparent);
 }
 .imm-top-btn { width: 40px; height: 40px; color: var(--player-on-art); }
 .imm-top-btn.active { color: var(--player-art-base); background: var(--player-on-art); }
-.immersive .queue-panel {
-  --text: var(--player-on-art);
-  --text-2: var(--player-art-muted);
-  background: color-mix(in srgb, var(--player-art-base) 70%, transparent);
-  top: 62px;
-}
 .immersive :focus-visible { outline-color: var(--player-on-art); }
+.lyrics-panel { display: none; }
+.lyrics-panel.active {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  color: var(--player-on-art);
+}
+.imm-body:has(> :is(.lyrics-panel, .queue-panel).active) {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
+  max-width: 76rem;
+  column-gap: clamp(32px, 5vw, 80px);
+}
+.imm-body:has(> :is(.lyrics-panel, .queue-panel).active) > :is(.imm-media, .imm-info, .imm-prog-row, .imm-action-row) {
+  grid-column: 1;
+}
+.imm-body > :is(.lyrics-panel, .queue-panel).active {
+  grid-column: 2;
+  grid-row: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.imm-body:has(> :is(.lyrics-panel, .queue-panel).active) .imm-action-row { --vol-lane: clamp(108px, 9vw, 148px); --vol-pad: 0px; }
+.imm-body > :is(.lyrics-panel, .queue-panel) .qp-head { padding: 0 12px 12px; gap: 12px; }
+.video-ampliado .lyrics-panel { visibility: hidden; }
 .lyrics-download {
   padding: 7px 10px;
   border: 1px solid var(--divider);
@@ -4901,25 +5100,26 @@ body {
 }
 .lyrics-download:disabled { opacity: .6; cursor: default; }
 #lyricsList {
-  padding: 8px 16px;
+  padding: 0 12px;
   overflow-anchor: none;
   container-type: size;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
 }
+#lyricsList::-webkit-scrollbar { display: none; }
 #lyricsList:has(.lyric-line)::before,
 #lyricsList:has(.lyric-line)::after {
   content: '';
   display: block;
-  height: 22cqh;
+  height: 50cqh;
 }
-/* Abajo hace falta sitio para que el último verso suba hasta su tercio. */
-#lyricsList:has(.lyric-line)::after { height: 70cqh; }
 .lyrics-status { padding: 8px 16px; color: var(--player-art-muted); }
 .lyrics-status:empty { display: none; }
 .lyric-line {
   --distancia: 0;
   display: block;
   width: 100%;
-  padding: 5px 12px;
+  padding: 12px 8px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -4931,14 +5131,13 @@ body {
   line-height: 1.2;
   text-align: start;
   overflow-wrap: anywhere;
-  /* Suelo de opacidad .65: calculado para el peor caso (negro al 70 % del
-     panel sobre carátula blanca), blanco a .65 da 4,6:1; a .45 bajaba a 4,3:1. */
-  opacity: calc(1 - .35 * min(1, var(--distancia) / 2));
-  filter: blur(calc(min(var(--distancia), 3) * 1.3px));
+  opacity: max(0, calc(1 - .45 * var(--distancia)));
+  filter: blur(calc(min(var(--distancia), 3) * 3.5px));
   transform-origin: left center;
   transition: background-color 150ms, opacity 280ms, filter 280ms, transform 280ms;
 }
 .lyric-line > span { color: inherit; }
+.lyric-line[inert] { visibility: hidden; }
 button.lyric-line { cursor: pointer; }
 button.lyric-line:hover { background: var(--hover); }
 /* Al explorar con la rueda se quita el desenfoque para poder leer y elegir. */
@@ -4975,22 +5174,43 @@ button.lyric-line:hover { background: var(--hover); }
 @media (forced-colors: active) {
   .lyric-line[aria-current] > span { color: CanvasText; background: none; }
 }
-@media (max-width: 900px) {
-  #app { --library-columns: 2rem minmax(0, 2fr) minmax(0, 1fr) 3.2rem 1.75rem; }
-  :is(#view-playlist, #view-songs, #view-favorites) :is(.th-album, .tr-album) { display: none; }
-  .immersive:has(.queue-panel.active) .imm-body { margin-right: 0; }
-  .immersive .queue-panel { right: 12px; width: min(330px, calc(100% - 24px)); }
+@media (max-width: 960px) {
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) {
+    --imm-media-size: clamp(100px, 18vh, 180px);
+    display: flex;
+  }
+  .imm-body > :is(.lyrics-panel, .queue-panel).active { height: clamp(200px, 36vh, 320px); flex: none; order: 1; }
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) > .imm-media { order: 0; }
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) > .imm-info { order: 2; }
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) > .imm-prog-row { order: 3; }
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) > .imm-action-row { order: 4; }
 }
 @media (max-width: 720px) {
   .sidebar {
     width: min(250px, calc(100% - 24px));
     z-index: 41;
+    /* Aquí flota sobre la biblioteca: sin fondo se leería a través de los huecos. */
+    background: var(--card);
     border-radius: 0 14px 14px 0;
   }
   .main-content, #app:has(.sidebar.collapsed) .main-content { margin-inline: 16px; }
   .pb-left { max-width: calc(50% - 80px); }
   .pb-controls { gap: 2px; }
-  .imm-action-row { --vol-lane: 60px; --vol-pad: 0px; }
+  .imm-action-row,
+  .imm-body:has(> :is(.lyrics-panel, .queue-panel).active) .imm-action-row { --vol-lane: 44px; --vol-pad: 0px; }
+  .imm-vol-row { position: relative; padding-top: 12px; margin-top: -12px; }
+  .imm-vol-track {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% - 8px);
+    margin-left: 0;
+  }
+  .imm-vol-row:hover .imm-vol-track,
+  .imm-vol-row:focus-within .imm-vol-track,
+  .imm-vol-track.dragging {
+    width: 104px;
+    margin-left: 0;
+  }
 }
 @media (max-height: 530px) {
   .imm-body { gap: 8px; padding-top: 42px; }
@@ -5009,6 +5229,7 @@ button.lyric-line:hover { background: var(--hover); }
   cursor: pointer;
   text-align: start;
 }
+.tr-track-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .tr-play-track:focus-visible { outline-offset: -2px; white-space: normal; overflow-wrap: anywhere; }
 .immersive { overflow: clip; }
 @media (max-height: 530px) {
@@ -5056,7 +5277,6 @@ button.lyric-line:hover { background: var(--hover); }
 }
 
 .player-dialog h2 { font-size: 1.0625rem; line-height: 1.3; }
-.player-dialog .btn-primary { background: var(--player-button-fill); color: var(--player-button-ink); }
 .player-dialog :focus-visible, .immersive .player-dialog :focus-visible { outline-color: var(--text); }
 
 .playlist-editor { inline-size: 690px; }
@@ -5314,30 +5534,338 @@ button.lyric-line:hover { background: var(--hover); }
   .playlist-preview > :not(.playlist-preview-art) { grid-column: 2; }
 }
 
-/* Gesto atrás (HIG §14): tarjeta con el nombre del destino, sin flecha ni burbuja. */
 .main-content { position: relative; overflow-x: clip; }
 .back-card {
   position: absolute;
-  inset: 0;
+  left: 12px;
+  top: 50%;
   z-index: 5;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(240px, 70%);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   background: var(--card);
   color: var(--text);
-  font-size: 1.375rem;
-  font-weight: 700;
-  transform: translateX(-100%);
+  box-shadow: var(--sh-pop);
+  font-size: .875rem;
+  font-weight: 600;
+  transform: translate(-70px, -50%);
+  opacity: 0;
   pointer-events: none;
-  will-change: transform;
 }
+.back-card svg { flex: none; }
+.back-card span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back-card[data-ready="true"] { background: var(--player-button-fill, var(--text)); color: var(--player-button-ink, var(--card)); }
 
 /* HIG §9/§11: zonas activas de 44×44 con táctil, pulsado con escala .98 y
    thumb del slider con borde de tinta que contraste sobre la pista. */
-.btn-primary:active, .btn-action:active { transform: scale(.98); }
+:is(.btn-primary, .btn-action, .btn-sec, .pb-ctrl, .imm-ctrl, .imm-top-btn, .pb-queue-btn, .js-mute-btn, .tr-menu, .qp-item-menu):active:not(:disabled) { transform: scale(.98); }
 .s-range::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent), 0 1px 4px rgba(0, 0, 0, .25); }
 @media (pointer: coarse) {
-  .btn-primary, .btn-action, .settings-input, .settings-select { min-height: 44px; }
+  :root { --control-h: 44px; --control-icon: 44px; }
   .replay-gain-toggle { position: relative; }
   .replay-gain-toggle::before { content: ''; position: absolute; inset: -8px -4px; }
   .s-range { height: 44px; background-clip: content-box; padding-block: 20px; }
+}
+
+/* Igual que bookos-comp/fundido.rs: la foto anterior se desvanece sobre
+   la nueva. D_TEMA = 450 ms; C_TEMA = (.45, 0, .55, 1). Sin mezcla aditiva,
+   que aclararía la pantalla en el punto medio. */
+::view-transition-group(root) { animation-duration: 450ms; }
+::view-transition-old(root) {
+  animation: tema-saliente 450ms cubic-bezier(.45, 0, .55, 1) both;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes tema-saliente { to { opacity: 0; } }
+
+/* Respaldo para WebKit sin captura de vistas. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-transition #app,
+  .theme-transition #app *,
+  .theme-transition #app *::before,
+  .theme-transition #app *::after {
+    transition: color 450ms cubic-bezier(.45, 0, .55, 1), background-color 450ms cubic-bezier(.45, 0, .55, 1),
+      border-color 450ms cubic-bezier(.45, 0, .55, 1), box-shadow 450ms cubic-bezier(.45, 0, .55, 1),
+      outline-color 450ms cubic-bezier(.45, 0, .55, 1), fill 450ms cubic-bezier(.45, 0, .55, 1),
+      stroke 450ms cubic-bezier(.45, 0, .55, 1), filter 450ms cubic-bezier(.45, 0, .55, 1) !important;
+  }
+}
+
+
+/* El acceso alternativo al clic derecho aparece con ratón o foco; en táctil
+   permanece visible porque no hay hover. */
+.tr-menu, .view-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-icon);
+  height: var(--control-icon);
+  padding: 0;
+  border: 0;
+  border-radius: var(--small-radius);
+  background: transparent;
+  color: var(--library-muted);
+  cursor: pointer;
+  flex: none;
+}
+.tr-menu svg, .view-more svg, .qp-item-menu svg, .library-playlist-menu svg { width: 18px; height: 18px; }
+.view-more { width: var(--control-h); height: var(--control-h); }
+.tr-menu, .qp-item-menu { opacity: 0; }
+.tr:hover .tr-menu, .tr:focus-within .tr-menu,
+.qp-item:hover .qp-item-menu, .qp-item:focus-within .qp-item-menu { opacity: 1; }
+.tr-menu:hover, .view-more:hover { color: var(--text); background: var(--hover); }
+.tr-title-wrap .tr-like { flex: none; }
+.tr-title-wrap .tr-like:not(.active) { display: none; }
+.track-table[data-view="grid"] .tr-menu { position: absolute; top: 12px; inset-inline-end: 12px; background: var(--card); }
+.toolbar-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(256px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--popover-radius);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--sh-pop);
+  font: inherit;
+}
+.toolbar-menu:popover-open { display: flex; flex-direction: column; gap: 2px; }
+.toolbar-menu::backdrop { background: transparent; }
+.toolbar-menu :is(.btn-action, .pl-view-btn) {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control-h);
+  height: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--popover-row-radius);
+  background: transparent;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 500;
+  white-space: normal;
+  text-align: start;
+}
+.toolbar-menu :is(.btn-action, .pl-view-btn):hover { background: var(--hover); }
+.toolbar-menu .pl-view-toggle { display: flex; flex-direction: column; background: transparent; padding: 0 0 6px; border-bottom: 1px solid var(--divider); border-radius: 0; }
+.toolbar-menu .pl-view-btn::after { content: attr(title); }
+.toolbar-menu .pl-view-btn.active { background: var(--sel); color: var(--accent); }
+.toolbar-menu #deletePlBtn, #ctxPlaylistRemove, #ctxQueueRemove { color: var(--danger); }
+.toolbar-menu #deletePlBtn { margin-top: 4px; border-top: 1px solid var(--divider); border-radius: 0 0 8px 8px; }
+@media (hover: none), (pointer: coarse) {
+  .tr-menu, .qp-item-menu { opacity: 1; min-width: 36px; min-height: 36px; }
+}
+
+.tr:not([data-tipo-youtube="video"]) .tr-media-type { display: none; }
+.library-playlist-menu { opacity: 0; transition: opacity var(--d-hover) var(--ease); }
+.library-playlist:hover .library-playlist-menu,
+.library-playlist:focus-within .library-playlist-menu { opacity: 1; }
+@media (hover: none), (pointer: coarse) { .library-playlist-menu { opacity: 1; } }
+
+.track-table:not([data-view="grid"]) .tr-title-wrap { padding-inline-end: 10px; }
+:is(#view-songs, #view-favorites, #view-playlist) .track-table:not([data-view="grid"]) .tr-title-wrap {
+  position: relative;
+}
+:is(#view-songs, #view-favorites, #view-playlist) .track-table:not([data-view="grid"]) .tr-media-type {
+  position: absolute;
+  inset-inline-start: calc(var(--tr-cover-size) - 16px);
+  top: calc(50% + var(--tr-cover-size) / 2 - 16px);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--text);
+}
+#view-playlist:has(#plTrackTable[data-view="grid"]) #plHead { display: none; }
+
+/* El transporte mantiene los mismos glifos y la misma silueta al cambiar de
+   vista. Los 44/64 px del inmersivo acompañan a la escala de la portada. */
+.pb-ctrl:not(.play), .pb-queue-btn, .pb-mute-btn, .qp-item-menu, .qp-close {
+  width: var(--control-icon);
+  height: var(--control-icon);
+  border-radius: var(--small-radius);
+}
+.pb-ctrl:is(.shuffle, .repeat) { border-radius: 50%; }
+.pb-ctrl:not(.play) svg, .pb-queue-btn svg, .pb-mute-btn svg, .qp-close svg { width: 16px; height: 16px; }
+.imm-ctrl:not(.imm-play), .imm-top-btn, .imm-mute-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.imm-ctrl:not(.imm-play) svg, .imm-top-btn svg, .imm-mute-btn svg { width: 22px; height: 22px; }
+.imm-action-row { --vol-btn: 44px; }
+.imm-ctrl.active, .imm-top-btn.imm-fav.active {
+  color: var(--player-on-art);
+  background: color-mix(in srgb, var(--player-on-art) 12%, transparent);
+}
+.imm-top-btn.imm-fav.active {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.imm-ctrl.js-shuffle-btn { background: none; color: #a1a1a6; }
+.imm-ctrl.js-shuffle-btn.active { color: #fff; }
+.library-playlist-menu { display: grid; place-items: center; }
+@media (pointer: coarse) {
+  .tr-menu, .tr-like, .qp-item-menu, .library-playlist-menu, .settings-back {
+    min-width: var(--control-icon);
+    min-height: var(--control-icon);
+  }
+  .sb-item, .sb-pl-item { min-height: var(--control-h); }
+  .imm-media-toggle button { min-height: var(--control-h); }
+}
+/* La cola y el volumen bajan al carril del progreso cuando el ancho ya
+   no permite separarlos del transporte centrado. */
+@media (max-width: 640px), (pointer: coarse) and (max-width: 780px) {
+  #app { --pb-h: calc(clamp(44px, 5vh, 58px) + var(--control-icon) + 22px); }
+  .player-bar .pb-right { grid-row: 2; gap: 4px; }
+  .pb-vol-row { gap: 4px; }
+  .pb-vol-track:not(.vertical) { width: 48px; }
+  .player-bar .pb-left { max-width: calc(50vw - 115px); }
+}
+@media (pointer: coarse) and (max-width: 780px) {
+  .player-bar .pb-left { max-width: calc(50vw - 132px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn-primary, .btn-action, .btn-sec, .pb-ctrl, .imm-ctrl, .imm-top-btn, .pb-queue-btn, .js-mute-btn, .tr-menu, .qp-item-menu):active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Inicio cambia de composición según el espacio que dejan el lateral y
+   la cola. Los mismos controles conservan su orden al navegar con Tab. */
+.home-shortcuts, .home-history { display: contents; }
+
+@media (min-width: 75rem) {
+  #app {
+    --sb-w: clamp(224px, 15vw, 272px);
+    --desktop-gutter: clamp(24px, 2.25vw, 48px);
+    --pb-h: 68px;
+    --pb-clear: calc(var(--pb-h) + 32px);
+    --library-columns: 2.5rem minmax(0, 3fr) minmax(0, 1.2fr) minmax(0, 1.15fr) 3.5rem var(--control-icon);
+  }
+  .sidebar-scroll {
+    padding-inline: var(--desktop-gutter) 12px;
+  }
+  .main-content {
+    margin-inline: calc(var(--sb-w) + var(--desktop-gutter)) var(--desktop-gutter);
+  }
+  #app:has(.sidebar.collapsed) .main-content,
+  #app:has(#view-settings.active):has(.sidebar.collapsed) .main-content {
+    margin-inline-start: var(--desktop-gutter);
+  }
+  #app .main-content { padding-block-start: 8px; }
+
+  .album-grid, .artist-grid,
+  .track-table[data-view="grid"] {
+    /* Ocho columnas en una anchura de escritorio habitual, sin inflar las
+       portadas en un monitor ultrapanorámico. */
+    --gap-fichas: clamp(20px, 1.45vw, 32px);
+    --min-ficha: clamp(12.5rem, calc((100% - 7 * var(--gap-fichas)) / 8), 17rem);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min-ficha)), 1fr));
+    gap: var(--gap-fichas);
+  }
+
+  .track-table[data-view="grid"] .tr { background: transparent; }
+  .track-table[data-view="grid"] .tr:is(:hover, :focus-within, .playing) { background: var(--hover); }
+  .artist-card { background: transparent; box-shadow: none; }
+  .artist-card:is(:hover, :focus-visible) { background: var(--hover); }
+  .artist-card-avatar { flex: none; background: var(--surface); color: var(--text); }
+  .track-table:not([data-view="grid"]) .tr-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .track-table:not([data-view="grid"]) :is(.tr-title:not(.tr-play-track), .tr-play-track:not(:focus-visible) .tr-track-name) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  #view-home { container: inicio / inline-size; }
+
+  /* El lateral baja hasta el borde de la ventana como una columna propia; la
+     barra ocupa solo la columna del contenido, con su mismo margen. */
+  .sidebar {
+    bottom: 0;
+    border-radius: 0;
+  }
+  .player-bar, .light-mode .player-bar {
+    left: calc(var(--sb-w) + var(--desktop-gutter));
+    right: var(--desktop-gutter);
+    bottom: 16px;
+    width: auto;
+    transform: none;
+    transition: left .28s var(--ease), right .28s var(--ease-spring),
+      background .3s var(--ease), border-color .3s var(--ease);
+    grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1.4fr) auto;
+    grid-template-rows: 1fr;
+    column-gap: 16px;
+    padding-inline: 20px;
+  }
+  .player-bar .pb-main { display: contents; }
+  .player-bar .pb-left {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: none;
+  }
+  .player-bar .pb-controls {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    transform: none;
+    gap: 6px;
+  }
+  .pb-prog-strip { grid-column: 3; grid-row: 1; }
+  .pb-right { grid-column: 4; grid-row: 1; }
+  #app:has(.sidebar.collapsed) .player-bar { left: var(--desktop-gutter); }
+}
+
+@container inicio (min-width: 62rem) {
+  .home-wrap {
+    display: grid;
+    grid-template-columns: minmax(19rem, 2fr) minmax(0, 3fr);
+    gap: clamp(24px, 3cqi, 48px);
+    align-items: start;
+  }
+  .home-shortcuts, .home-history { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .home-section-head { flex-wrap: wrap; gap: 8px 16px; }
+  .home-history .track-table { flex: none; overflow: visible; }
+  .home-shortcuts .resume-art { width: clamp(64px, 8cqi, 104px); height: auto; aspect-ratio: 1; }
+}
+
+/* La cola pasa de flotante a panel de escritorio cuando todavía cabe una
+   tabla con todas sus columnas. La del inmersivo vive dentro del diálogo. */
+@media (min-width: 90rem) {
+  #app { --desktop-queue: clamp(300px, 21vw, 380px); }
+  /* Abierta, la cola baja hasta el borde inferior junto a la barra, en vez
+     de quedarse encima de ella. */
+  #app > .queue-panel {
+    top: 52px;
+    bottom: 16px;
+    right: var(--desktop-gutter);
+    width: var(--desktop-queue);
+    box-shadow: none;
+  }
+  #app:has(> .queue-panel.active):not(:has(.immersive.active)) .main-content {
+    margin-inline-end: calc(var(--desktop-queue) + 2 * var(--desktop-gutter));
+  }
+  /* Con la cola la barra pierde ~400 px: el volumen se estrecha y las
+     columnas aceptan encoger más. */
+  #app:has(> .queue-panel.active) .player-bar {
+    right: calc(var(--desktop-queue) + 2 * var(--desktop-gutter));
+    grid-template-columns: minmax(9rem, 1fr) auto minmax(8rem, 1.4fr) auto;
+    column-gap: 12px;
+  }
+  #app:has(> .queue-panel.active) .player-bar .pb-vol-track:not(.vertical) { width: 72px; }
 }

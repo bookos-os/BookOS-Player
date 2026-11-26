@@ -1,5 +1,6 @@
 const intervaloYoutube = 15 * 60_000;
 const descargasYoutube = new Map();
+const historialDescargasYoutube = new Map();
 const estadosYoutube = new Map();
 const colaDescargasYoutube = [];
 let descargasActivasYoutube = 0;
@@ -124,14 +125,36 @@ function pintarEnlaceLocal(lista) {
   $('youtubeStatus').textContent = [origen && T.linkDone(origen.name), mensaje].filter(Boolean).join(' · ');
 }
 
+// La misma canción puede estar dos veces con rutas distintas: el FLAC que ya
+// tenías en la lista y la descarga .opus de YouTube. Comparar solo por ruta
+// metía las dos (una lista de 15 pasó a 43 con 28 remotas).
+function claveCancion(pista) {
+  if (!pista?.title) return null;
+  const limpio = texto => plegar(texto || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  // YouTube Music traduce «(feat. X)» a «(con X)» según el idioma; el
+  // archivo descargado conserva el original.
+  const titulo = pista.title.replace(/\s*[([](feat\.?|ft\.?|con|with)\s[^)\]]*[)\]]/gi, '');
+  return `${limpio(titulo)}|${limpio((pista.artist || '').split(',')[0])}`;
+}
+
 function incorporarDescargas(origen) {
   const vinculadas = state.playlists.filter(local => !local.youtube && local.youtube_vinculada === origen.youtube.id);
+  if (!vinculadas.length) return false;
+  const porRuta = new Map(library.map(pista => [pista.path, pista]));
+  const remotas = new Set(origen.youtube.entries.map(pista => pista.path).filter(Boolean));
   let cambio = false;
   for (const local of vinculadas) {
+    // Las pistas que eligió la usuaria mandan: una descarga que repite una de
+    // ellas sobra, también si ya entró en una sincronización anterior.
+    const propias = new Set(local.tracks.filter(ruta => !remotas.has(ruta))
+      .map(ruta => claveCancion(porRuta.get(ruta))).filter(Boolean));
+    const antes = local.tracks.length;
+    local.tracks = local.tracks.filter(ruta => !remotas.has(ruta) || !propias.has(claveCancion(porRuta.get(ruta))));
+    if (local.tracks.length !== antes) cambio = true;
     // Una actualización en línea añade pistas. Las rutas locales ya elegidas se conservan.
     const rutas = new Set(local.tracks);
     for (const pista of origen.youtube.entries) {
-      if (!pista.path || rutas.has(pista.path)) continue;
+      if (!pista.path || rutas.has(pista.path) || propias.has(claveCancion(porRuta.get(pista.path) ?? pista))) continue;
       rutas.add(pista.path);
       local.tracks.push(pista.path);
       cambio = true;
@@ -252,6 +275,7 @@ function aplicarListaYoutube(lista, remota, rutas) {
     pista.tipo_youtube ??= anteriores.get(pista.id) ?? local?.tipo_youtube;
     if (local && pista.artwork) local.artwork = pista.artwork;
     if (local && pista.tipo_youtube) local.tipo_youtube = pista.tipo_youtube;
+    if (local) local.explicit = !!pista.explicit;
     return { ...pista, path: local ? pista.path : null };
   });
   actualizarRutasYoutube(lista);
@@ -281,19 +305,17 @@ function pintarTransferenciasYoutube(id) {
   const trabajos = [...descargasYoutube.values()];
   const activo = trabajos.find(trabajo => trabajo.avance.fase !== 'cola') || trabajos[0];
   $('youtubeTransfersBtn').hidden = !activo;
-  $('youtubeTransfersRow').hidden = !activo;
+  $('downloadsBadge').hidden = !trabajos.length;
+  $('downloadsBadge').textContent = trabajos.length;
+  $('youtubeTransferCount').textContent = T.downloads;
+  $('youtubeTransferDetail').textContent = activo ? T.youtubeTransfers(descargasActivasYoutube, trabajos.length - descargasActivasYoutube) : T.downloadsIdle;
   if (activo) {
     const detalle = textoDescarga(activo.avance);
     const cantidad = T.youtubeTransfers(descargasActivasYoutube, trabajos.length - descargasActivasYoutube);
     const resumen = trabajos.length > 1 ? cantidad : detalle;
     $('youtubeTransfersLabel').textContent = resumen;
-    $('youtubeTransferDetail').textContent = `${activo.entrada.title} · ${detalle}`;
-    $('youtubeTransferCount').textContent = cantidad;
-    const barra = $('youtubeTransferProgress');
-    const porcentaje = porcentajeDescarga(activo.avance);
-    if (porcentaje === null) barra.removeAttribute('value');
-    else barra.value = porcentaje;
   }
+  pintarPaginaDescargas();
   if (!id) return;
   for (const fila of document.querySelectorAll(`[data-youtube-id="${CSS.escape(id)}"]`)) {
     pintarDescargaPista(fila, descargasYoutube.get(id)?.avance);
@@ -311,7 +333,8 @@ function ejecutarDescargasYoutube() {
 function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
   const anterior = descargasYoutube.get(entrada.id);
   if (anterior) return anterior.promesa;
-  const trabajo = { entrada, avance: { fase: 'cola' } };
+  historialDescargasYoutube.delete(entrada.id);
+  const trabajo = { entrada, cuenta, avance: { fase: 'cola' } };
   trabajo.promesa = new Promise((resolver, rechazar) => {
     const ejecutar = async () => {
       const actualizar = avance => {
@@ -323,13 +346,15 @@ function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
         const progreso = new window.__TAURI__.core.Channel(actualizar);
         const pista = await invoke('descargar_pista_youtube', {
           id: entrada.id, portada: entrada.artwork ?? null, calidad: trabajo.calidad,
-          usarSesion: !!cuenta && sesionYoutube === 'guardada', progreso,
+          usarSesion: !!cuenta && sesionYoutube === 'guardada',
+          titulo: entrada.title, artista: entrada.artist ?? null, progreso,
         });
         if (!pista.title || pista.title === entrada.id) pista.title = entrada.title;
         pista.artist ||= entrada.artist;
         pista.album ||= entrada.album;
         pista.artwork = entrada.artwork;
         pista.tipo_youtube = entrada.tipo_youtube;
+        pista.explicit = !!entrada.explicit;
         const [[, portada] = []] = await invoke('read_covers', { paths: [pista.path] }).catch(() => []);
         if (portada) pista.cover = await makeThumb(portada);
         registrarPistaImportada(pista);
@@ -340,10 +365,14 @@ function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
           actualizarRutasYoutube(lista);
         }
         saveState();
+        historialDescargasYoutube.set(entrada.id, { entrada, cuenta, estado: 'completada' });
         resolver(pista);
       } catch (error) {
+        historialDescargasYoutube.set(entrada.id, { entrada, cuenta, estado: 'error', error });
         rechazar(error);
       } finally {
+        // El historial es de esta sesión; limitarlo evita retener toda una biblioteca.
+        if (historialDescargasYoutube.size > 50) historialDescargasYoutube.delete(historialDescargasYoutube.keys().next().value);
         descargasYoutube.delete(entrada.id);
         descargasActivasYoutube--;
         pintarTransferenciasYoutube(entrada.id);
