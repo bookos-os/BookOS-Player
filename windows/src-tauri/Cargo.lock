@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "bookos-player"
-version = "0.7.2"
+version = "0.7.4"
 dependencies = [
  "base64 0.22.1",
  "dirs 5.0.1",

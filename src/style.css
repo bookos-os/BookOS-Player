@@ -2328,18 +2328,23 @@ button.artist-card {
   background: var(--accent-soft)
 }
 
-/* "Repetir una" vs "repetir todo": el icono es el mismo, el punto los separa */
+/* "Repetir una" vs "repetir todo": mismo icono, pero la una lleva un 1 en el
+   hueco central (un punto de 3 px no se distinguía de un vistazo). */
 .pb-ctrl.repeat.repeat-one::after,
 .imm-ctrl.repeat-one::after {
-  content: '';
+  content: '1';
   position: absolute;
-  bottom: 5px;
+  top: 50%;
   left: 50%;
-  width: 3px;
-  height: 3px;
-  border-radius: 999px;
-  background: currentColor;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.imm-ctrl.repeat-one::after {
+  font-size: clamp(8px, .65vw, 11px);
 }
 
 .pb-ctrl.play {
@@ -2847,6 +2852,7 @@ button.artist-card {
 }
 
 .imm-ctrl {
+  position: relative;
   background: none;
   border: none;
   cursor: pointer;
@@ -4206,7 +4212,7 @@ button.artist-card {
   margin: 0;
 }
 
-.pl-banner.compacta :is(.pl-play, .pl-shuffle) {
+.pl-banner.compacta :is(.pl-play, .pl-shuffle, .pl-repeat) {
   width: 40px;
   min-height: 40px;
   padding: 0;
@@ -4245,6 +4251,21 @@ button.artist-card {
 .pl-cover:hover { box-shadow: none; }
 .pl-count, .pl-header-label { color: var(--library-muted); }
 .pl-play-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Solo icono: el estado (nada / lista / una) lo cuentan el tinte y el 1,
+   igual que en el dock. */
+.pl-repeat { position: relative; width: 40px; padding: 0; justify-content: center; }
+.pl-repeat.active { color: var(--accent); background: var(--accent-soft); }
+.pl-repeat.repeat-one::after {
+  content: '1';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
 #app {
   --player-button-fill: var(--text);
   --player-button-ink: var(--card);
@@ -5869,3 +5890,207 @@ button.lyric-line:hover { background: var(--hover); }
   }
   #app:has(> .queue-panel.active) .player-bar .pb-vol-track:not(.vertical) { width: 72px; }
 }
+
+/* ── Estadísticas ──────────────────────────────────────────────── */
+.stats-periodo {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.stats-periodo button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--small-radius);
+  background: none;
+  color: var(--text-2);
+  font: 600 .8125rem/1 inherit;
+  cursor: pointer;
+  transition: background-color var(--d-hover) var(--ease), color var(--d-hover) var(--ease);
+}
+.stats-periodo button[aria-checked="true"] { background: var(--card); color: var(--text); box-shadow: var(--sh-rest); }
+.stats-periodo button:hover:not([aria-checked="true"]) { color: var(--text); }
+
+.stats-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 4px 2px 20px;
+  overflow-y: auto;
+}
+.stats-contenido {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.stats-contenido[hidden] { display: none; }
+.stats-hero, .stats-card-ancha { grid-column: 1 / -1; }
+
+/* El total es lo principal de la vista: mismo material que «Continuar
+   escuchando» en Inicio, para que se lea como la tarjeta destacada. */
+.stats-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 20px 24px;
+  padding: 22px 24px;
+  overflow: hidden;
+  border-radius: var(--detail-radius);
+  background: var(--card);
+  box-shadow: var(--sh-rest);
+}
+.stats-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 28%, transparent), transparent 80%);
+  pointer-events: none;
+}
+.stats-hero > * { position: relative; }
+.stats-hero-total { display: flex; flex-direction: column; min-width: 0; }
+.stats-total {
+  margin-top: 6px;
+  color: var(--text);
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.stats-sub { margin-top: 4px; color: var(--text-2); font-size: 14px; }
+.stats-cifras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 24px;
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.stats-cifras dt { color: var(--text-2); font-size: 12px; }
+.stats-cifras dd { color: var(--text); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: var(--detail-radius);
+  background: var(--card);
+  box-shadow: var(--sh-rest);
+}
+
+.stats-barras {
+  display: flex;
+  gap: 3px;
+  height: 150px;
+}
+.stats-horas { height: 96px; }
+.stats-barra {
+  display: grid;
+  grid-template-rows: 1fr 16px;
+  flex: 1;
+  min-width: 0;
+}
+/* Las barras vacías se dejan ver a 3 px: un hueco sin nada parecía un fallo
+   de pintado y no un día sin música. */
+.stats-barra-relleno {
+  align-self: end;
+  height: calc(var(--alto) * 100%);
+  min-height: 3px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+}
+.stats-barra.actual .stats-barra-relleno,
+.stats-barra:hover .stats-barra-relleno { background: var(--accent); }
+.stats-barra-etiqueta {
+  align-self: end;
+  overflow: visible;
+  color: var(--text-2);
+  font-size: 10px;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.stats-nota { color: var(--text-2); font-size: 13px; }
+
+.stats-lista { display: flex; flex-direction: column; margin: 0 -8px; list-style: none; counter-reset: rango; }
+.stats-lista li { counter-increment: rango; }
+.stats-item {
+  display: grid;
+  grid-template-columns: 1.25rem 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--popover-row-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--d-hover) var(--ease);
+}
+.stats-item:hover:not(:disabled) { background: var(--hover); }
+.stats-item:disabled { cursor: default; }
+.stats-item-rango::before {
+  content: counter(rango);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stats-item-arte {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 600;
+}
+.stats-item-arte.redonda { border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); }
+.stats-item-arte img { width: 100%; height: 100%; object-fit: cover; }
+.stats-item-texto { display: flex; flex-direction: column; min-width: 0; }
+.stats-item-titulo, .stats-item-detalle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-item-titulo { color: var(--text); font-size: 14px; font-weight: 600; }
+.stats-item-detalle { color: var(--text-2); font-size: 12px; }
+.stats-item-veces { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .stats-hero { grid-template-columns: minmax(0, 1fr); }
+  .stats-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Temporizador ──────────────────────────────────────────────── */
+/* Junto al cierre de la cola, con su misma geometría; activo muestra lo que
+   queda para que no haga falta abrir el menú para saberlo. */
+.qp-sleep {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  min-width: 26px;
+  margin-inline: auto 4px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font: 600 12px/1 inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background .12s var(--ease), color .12s var(--ease);
+}
+.qp-sleep:hover { background: var(--hover); color: var(--text); }
+.qp-sleep.active { background: var(--accent-soft); color: var(--accent); }
+.qp-sleep span:empty { display: none; }

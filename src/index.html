@@ -79,6 +79,10 @@
                 <svg width="18" height="18" width="2" viewBox="0 0 24 24" fill="currentColor"><path d="m11.645 20.91-.007-.003-.022-.012a15.247 15.247 0 0 1-.383-.218 25.18 25.18 0 0 1-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0 1 12 5.052 5.5 5.5 0 0 1 16.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 0 1-4.244 3.17 15.247 15.247 0 0 1-.383.219l-.022.012-.007.004-.003.001a.752.752 0 0 1-.704 0l-.003-.001Z"/></svg>
                 Favoritos
               </button>
+              <button class="sb-item" data-view="stats">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.375 2.625a1.875 1.875 0 0 0-1.875 1.875v15c0 1.036.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875v-15c0-1.036-.84-1.875-1.875-1.875h-.75ZM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v10.875c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 0 1-1.875-1.875V8.625ZM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.375c0 1.036-.84 1.875-1.875 1.875h-.75A1.875 1.875 0 0 1 3 19.5v-6.375Z"/></svg>
+                Estadísticas
+              </button>
             </section>
           </div>
 
@@ -182,6 +186,10 @@
                 </svg>
                 Añadir carpeta
               </button>
+              <button class="btn-action" id="rescanBtn" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                <span id="rescanLabel">Actualizar biblioteca</span>
+              </button>
               <button class="btn-primary" id="shuffleAllBtn">
                 <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
@@ -222,6 +230,7 @@
             <h1 class="view-title" id="libraryTitle">Biblioteca</h1>
             <div class="view-actions">
               <button class="btn-action" id="libraryLinkBtn" type="button">Vincular listas</button>
+              <button class="btn-action" id="libraryImportM3uBtn" type="button">Importar lista M3U</button>
               <button class="btn-action" id="newPlaylistBtn" type="button">Nueva lista</button>
             </div>
           </div>
@@ -348,6 +357,9 @@
                       <path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1.5 0 2.8-2 4-4m4-4c.9-2 1.9-4 3-4h4m-4-4 4 4-4 4"/>
                     </svg><span id="plShuffleLabel">Aleatorio</span>
                   </button>
+                  <button class="btn-action pl-repeat js-repeat-btn" id="plRepeatBtn" type="button">
+                    <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>
+                  </button>
                 </div>
               </div>
             </div>
@@ -399,6 +411,10 @@
                 </svg>
                 <span id="plImportLabel">Importar canciones</span>
               </button>
+              <button class="btn-action" id="plExportBtn" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                <span id="plExportLabel">Exportar como M3U</span>
+              </button>
               <button class="btn-action" id="youtubeSyncBtn" hidden>
                 <svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon">
   <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
@@ -448,6 +464,69 @@
             <section class="downloads-section" id="downloadsHistorySection" hidden aria-labelledby="downloadsHistoryTitle">
               <h2 id="downloadsHistoryTitle">Recientes</h2><div class="downloads-list" id="downloadsHistory"></div>
             </section>
+          </div>
+        </div>
+
+        <!-- Statistics view -->
+        <div class="view" id="view-stats">
+          <div class="view-header">
+            <h1 class="view-title" id="statsTitle">Estadísticas</h1>
+            <div class="view-actions">
+              <div class="stats-periodo" role="radiogroup" aria-labelledby="statsTitle">
+                <button type="button" role="radio" data-periodo="mes" id="statsPeriodMes" aria-checked="true">Este mes</button>
+                <button type="button" role="radio" data-periodo="anio" id="statsPeriodAnio" aria-checked="false">Este año</button>
+                <button type="button" role="radio" data-periodo="siempre" id="statsPeriodSiempre" aria-checked="false">Siempre</button>
+              </div>
+            </div>
+          </div>
+          <div class="stats-wrap">
+            <div class="stats-contenido" id="statsContenido" hidden>
+              <section class="stats-hero" aria-labelledby="statsListenedLabel">
+                <div class="stats-hero-total">
+                  <span class="resume-label" id="statsListenedLabel">Tiempo escuchado</span>
+                  <strong class="stats-total" id="statsTotal">—</strong>
+                  <span class="stats-sub" id="statsSub"></span>
+                </div>
+                <button class="btn-primary stats-play" id="statsPlayBtn" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg>
+                  <span id="statsPlayLabel">Reproducir las más escuchadas</span>
+                </button>
+                <dl class="stats-cifras">
+                  <div><dt id="statsPlaysLabel">Reproducciones</dt><dd id="statsPlays">0</dd></div>
+                  <div><dt id="statsSongsLabel">Canciones</dt><dd id="statsSongs">0</dd></div>
+                  <div><dt id="statsArtistsLabel">Artistas</dt><dd id="statsArtists">0</dd></div>
+                  <div><dt id="statsStreakLabel">Días seguidos</dt><dd id="statsStreak">0</dd></div>
+                </dl>
+              </section>
+              <section class="stats-card stats-card-ancha" aria-labelledby="statsActivityTitle">
+                <h2 class="home-section-title" id="statsActivityTitle">Actividad</h2>
+                <div class="stats-barras" id="statsActividad"></div>
+              </section>
+              <section class="stats-card" aria-labelledby="statsTopTitle">
+                <h2 class="home-section-title" id="statsTopTitle">Canciones más escuchadas</h2>
+                <ol class="stats-lista" id="statsTop"></ol>
+              </section>
+              <section class="stats-card" aria-labelledby="statsArtistsTitle">
+                <h2 class="home-section-title" id="statsArtistsTitle">Artistas</h2>
+                <ol class="stats-lista" id="statsArtistas"></ol>
+              </section>
+              <section class="stats-card" aria-labelledby="statsAlbumsTitle">
+                <h2 class="home-section-title" id="statsAlbumsTitle">Álbumes</h2>
+                <ol class="stats-lista" id="statsAlbumes"></ol>
+              </section>
+              <section class="stats-card" aria-labelledby="statsHoursTitle">
+                <h2 class="home-section-title" id="statsHoursTitle">Cuándo escuchas</h2>
+                <div class="stats-barras stats-horas" id="statsHoras"></div>
+                <p class="stats-nota" id="statsHorasResumen"></p>
+              </section>
+            </div>
+            <div class="empty-state" id="statsEmpty">
+              <div class="empty-art">
+                <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>
+              </div>
+              <p class="empty-title" id="statsEmptyTitle"></p>
+              <p class="empty-sub" id="statsEmptySub"></p>
+            </div>
           </div>
         </div>
 
@@ -768,6 +847,10 @@
     <div class="queue-panel" id="queuePanel" inert>
       <div class="qp-head">
         <span class="qp-title" id="qpTitle">Cola</span>
+        <button class="qp-sleep" id="sleepBtn" type="button" aria-haspopup="true" aria-controls="sleepMenu" aria-expanded="false" title="Temporizador">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 0 1 .162.819A8.97 8.97 0 0 0 9 6a9 9 0 0 0 9 9 8.97 8.97 0 0 0 3.463-.69.75.75 0 0 1 .981.98 10.503 10.503 0 0 1-9.694 6.46c-5.799 0-10.5-4.7-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 0 1 .818.162Z" clip-rule="evenodd"/></svg>
+          <span id="sleepLabel"></span>
+        </button>
         <button class="qp-close" id="qpClose"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 18 18 6M6 6l12 12" />
@@ -1155,6 +1238,8 @@
   <script src="youtube.js"></script>
   <script src="artwork.js"></script>
   <script src="descargas.js"></script>
+  <script src="estadisticas.js"></script>
+  <script src="temporizador.js"></script>
   <script src="gestos.js"></script>
   <script src="lyrics.js"></script>
   <script src="video-inmersivo.js"></script>

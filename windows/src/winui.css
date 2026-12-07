@@ -1,0 +1,1505 @@
+/* ── WinUI 3 / Fluent ─────────────────────────────────────────────
+   Capa solo de la copia de Windows: va después de style.css y traduce sus
+   tokens a los de WinUI (Microsoft.UI.Xaml, tema Dark/Light). Los valores
+   salen de los recursos de tema de WinUI —TextFillColor*, ControlFillColor*,
+   CardBackgroundFillColor*, ControlStrokeColor*, LayerFillColor*— y no se
+   han redondeado: un gris "parecido" se nota al lado de Explorador o Ajustes.
+
+   Estructura de NavigationView en modo Left: panel transparente sobre el
+   fondo de la ventana, contenido en una capa con la esquina superior
+   izquierda redondeada y la barra de reproducción como pie a todo lo ancho. */
+
+#app {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0;
+
+  /* El color que pinta Windows 11 cuando Mica no está (SolidBackgroundFillColorBase).
+     Mica de verdad se quitó: en esta ventana sin decoraciones y transparente
+     DWM no la pinta bien y la app abría medio transparente. */
+  --bg: #202020;
+  --win-layer: rgba(58, 58, 58, .3);
+  --win-layer-alt: rgba(255, 255, 255, .035);
+  --card: #2b2b2b;
+  --win-card: rgba(255, 255, 255, .051);
+  --win-card-stroke: rgba(0, 0, 0, .1);
+  --win-flyout: #2c2c2c;
+  --win-flyout-stroke: rgba(0, 0, 0, .2);
+  --win-solid-base: #202020;
+
+  --text: #ffffff;
+  --text-2: rgba(255, 255, 255, .786);
+  --win-text-3: rgba(255, 255, 255, .544);
+  --library-muted: rgba(255, 255, 255, .786);
+  --divider: rgba(255, 255, 255, .084);
+  --border: rgba(255, 255, 255, .07);
+  --win-stroke-bottom: rgba(255, 255, 255, .035);
+  --win-strong-stroke: rgba(255, 255, 255, .544);
+  --hover: rgba(255, 255, 255, .061);
+  --active: rgba(255, 255, 255, .042);
+  --surface: rgba(255, 255, 255, .061);
+  --win-fill-2: rgba(255, 255, 255, .084);
+  --win-fill-3: rgba(255, 255, 255, .033);
+  --win-fill-input: rgba(30, 30, 30, .7);
+  --win-thumb: #454545;
+  --toggle-off: rgba(0, 0, 0, .1);
+  --danger: #ff99a4;
+  --success: #6ccb5f;
+
+  /* Acento: el del sistema, que bookos_palette_css publica como --blue ya en
+     la variante de cada tema (AccentLight2 en oscuro, AccentDark1 en claro).
+     El de respaldo es el azul de fábrica de Windows en esas mismas variantes. */
+  --dyn: var(--blue, #60cdff);
+  --on-accent: #000000;
+  --sel: var(--win-fill-2);
+  --sel-soft: var(--hover);
+  --accent-soft: var(--hover);
+  --accent-track: var(--win-strong-stroke);
+  --player-button-fill: var(--accent);
+  --player-button-ink: var(--on-accent);
+
+  --sh-rest: none;
+  --sh-pop: 0 8px 16px rgba(0, 0, 0, .26);
+  --sh-modal: 0 32px 64px rgba(0, 0, 0, .37), 0 2px 21px rgba(0, 0, 0, .37);
+
+  /* ControlCornerRadius y OverlayCornerRadius. */
+  --control-h: 32px;
+  --control-radius: 4px;
+  --small-radius: 4px;
+  --detail-radius: 8px;
+  --popover-radius: 8px;
+  --popover-row-radius: 4px;
+  --track-r: 2px;
+
+  /* Curvas y tiempos de WinUI: ControlFastAnimationDuration (167 ms),
+     ControlNormalAnimationDuration (250 ms), ControlFastOutSlowInKeySpline. */
+  --ease-out: cubic-bezier(0, 0, 0, 1);
+  --ease-spring: cubic-bezier(0, 0, 0, 1);
+  --ease-drawer: cubic-bezier(0, 0, 0, 1);
+  --d-press: 83ms;
+  --d-hover: 83ms;
+  --d-pop: 167ms;
+  --d-panel: 250ms;
+  --d-view: 167ms;
+
+  --tb-h: 48px;
+  --pb-h: 80px;
+  --pb-clear: var(--pb-h);
+  --sb-w: clamp(220px, 20vw, 290px);
+
+  border-radius: 8px;
+  border-color: rgba(255, 255, 255, .08);
+}
+
+#app.light-mode {
+  --bg: #f3f3f3;
+  --win-layer: rgba(255, 255, 255, .5);
+  --win-layer-alt: rgba(255, 255, 255, .7);
+  --card: #fdfdfd;
+  --win-card: rgba(255, 255, 255, .7);
+  --win-card-stroke: rgba(0, 0, 0, .058);
+  --win-flyout: #f9f9f9;
+  --win-flyout-stroke: rgba(0, 0, 0, .058);
+  --win-solid-base: #f3f3f3;
+
+  --text: rgba(0, 0, 0, .896);
+  --text-2: rgba(0, 0, 0, .606);
+  --win-text-3: rgba(0, 0, 0, .446);
+  --library-muted: rgba(0, 0, 0, .606);
+  --divider: rgba(0, 0, 0, .08);
+  --border: rgba(0, 0, 0, .058);
+  --win-stroke-bottom: rgba(0, 0, 0, .162);
+  --win-strong-stroke: rgba(0, 0, 0, .446);
+  --hover: rgba(0, 0, 0, .037);
+  --active: rgba(0, 0, 0, .024);
+  --surface: rgba(255, 255, 255, .7);
+  --win-fill-2: rgba(249, 249, 249, .5);
+  --win-fill-3: rgba(249, 249, 249, .3);
+  --win-fill-input: #ffffff;
+  --win-thumb: #ffffff;
+  --toggle-off: rgba(0, 0, 0, .024);
+  --danger: #c42b1c;
+  --success: #0f7b0f;
+
+  --dyn: var(--blue, #005fb8);
+  --on-accent: #ffffff;
+  --sel: rgba(0, 0, 0, .056);
+
+  --sh-pop: 0 8px 16px rgba(0, 0, 0, .14);
+  --sh-modal: 0 32px 64px rgba(0, 0, 0, .19), 0 2px 21px rgba(0, 0, 0, .15);
+
+  border-color: rgba(0, 0, 0, .1);
+}
+
+#app.maximized { border-radius: 0; }
+
+/* ── Barra de título ───────────────────────────────────────────── */
+#app .titlebar {
+  height: var(--tb-h);
+  min-height: var(--tb-h);
+  padding: 0;
+  align-items: stretch;
+}
+
+.tb-left { padding-inline-start: 4px; gap: 4px; }
+.tb-title {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text);
+  padding-inline-start: 8px;
+  pointer-events: none;
+}
+#app:not(:focus-within) .tb-title { color: var(--win-text-3); }
+
+/* Botón de panel de NavigationView: 40×36, radio de control. */
+.tb-left .tb-btn {
+  align-self: center;
+  width: 40px;
+  height: 36px;
+  border-radius: var(--control-radius);
+  color: var(--text);
+}
+.tb-left .tb-btn svg { width: 16px; height: 16px; }
+.tb-btn:hover { background: var(--hover); }
+.tb-btn:active { background: var(--active); color: var(--text-2); }
+
+.tb-status { align-self: center; }
+
+/* Botones de leyenda de Windows: 46×32 pegados arriba, sin radio salvo la
+   esquina de la ventana, y el rojo #C42B1C solo en cerrar. */
+.tb-right { align-items: flex-start; gap: 0; }
+.tb-btn.win-btn,
+.light-mode .tb-btn.win-btn {
+  width: 46px;
+  height: 32px;
+  border-radius: 0;
+  color: var(--text);
+  transition: background var(--d-hover) linear, color var(--d-hover) linear;
+}
+.tb-btn.win-btn svg { width: 10px; height: 10px; }
+.tb-btn.win-btn:hover,
+.light-mode .tb-btn.win-btn:hover { background: var(--hover); color: var(--text); }
+.tb-btn.win-btn:active { background: var(--active); color: var(--text-2); }
+#app .tb-btn.close-btn { border-top-right-radius: 7px; }
+#app .tb-btn.close-btn:hover { background: #c42b1c; color: #fff; }
+#app .tb-btn.close-btn:active { background: rgba(196, 43, 28, .9); color: rgba(255, 255, 255, .7); }
+#app.maximized .tb-btn.close-btn { border-top-right-radius: 0; }
+#app:not(:focus-within) .tb-btn.win-btn:not(:hover) { color: var(--win-text-3); }
+
+/* Maximizar ↔ restaurar: el mismo botón, glifo según el estado de la
+   ventana, como hace Windows. */
+.win-glyph-restore { display: none; }
+#app.maximized .win-glyph-max { display: none; }
+#app.maximized .win-glyph-restore { display: inline; }
+
+/* ── Panel de navegación ───────────────────────────────────────── */
+.sidebar,
+#app .sidebar {
+  top: 0;
+  left: 0;
+  bottom: var(--pb-clear);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.sidebar-scroll { padding: 0 4px 8px; gap: 0; }
+
+/* AutoSuggestBox: lupa a la derecha, borde inferior más marcado y la raya
+   de acento de 2 px solo con el foco. */
+.sb-search-wrap {
+  height: 32px;
+  margin: 2px 12px 8px;
+  padding: 0 10px 0 11px;
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--win-strong-stroke);
+}
+.sb-search-wrap:hover { background: var(--win-fill-2); }
+.sb-search-wrap:focus-within {
+  background: var(--win-fill-input);
+  border-bottom-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.sb-search-icon { order: 2; width: 14px; height: 14px; color: var(--text-2); }
+.sb-search { font-size: 14px; color: var(--text); }
+.sb-search::placeholder { color: var(--text-2); }
+
+/* Grupos separados por NavigationViewItemSeparator, y Ajustes abajo del
+   todo, en el sitio de los FooterMenuItems. */
+.sidebar .sb-card { padding: 0; border-radius: 0; overflow: visible; }
+.sidebar .sb-card + .sb-card { position: relative; margin-top: 4px; padding-top: 5px; }
+.sidebar .sb-card + .sb-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 12px;
+  height: 1px;
+  background: var(--divider);
+}
+.sidebar .sb-card:last-child { margin-top: auto; }
+
+.sb-section-title {
+  padding: 10px 16px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.sb-item, .sb-pl-item {
+  min-height: 36px;
+  margin: 2px 0;
+  padding: 0 12px;
+  gap: 16px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+  transition: background var(--d-hover) linear, color var(--d-hover) linear;
+}
+.sb-item:hover, .sb-pl-item:hover { background: var(--hover); }
+.sb-item:active, .sb-pl-item:active { background: var(--active); color: var(--text-2); }
+.sb-item svg, .sb-pl-item svg { width: 16px; height: 16px; color: currentColor; }
+.sb-pl-item img { width: 20px; height: 20px; border-radius: 2px; }
+.sb-item.active, .sb-pl-item.active {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 400;
+}
+.sb-item.active:hover, .sb-pl-item.active:hover { background: var(--win-fill-3); }
+
+/* Indicador de selección: la píldora de 3×16 px de NavigationView. Crece
+   desde el centro al activarse, que es lo que orienta el ojo. */
+:is(.sb-item, .sb-pl-item).active::before {
+  inset-block: auto;
+  top: calc(50% - 8px);
+  inset-inline-start: 0;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--pl-item-accent, var(--accent));
+  animation: win-pill var(--d-panel) var(--ease-out);
+}
+@keyframes win-pill { from { transform: scaleY(0); } }
+
+/* ── Capa de contenido ─────────────────────────────────────────── */
+#app .main-content,
+#app:has(.sidebar.collapsed) .main-content {
+  margin: 0 0 var(--pb-clear) var(--sb-w);
+  padding-inline: 28px 24px;
+  background: var(--win-layer);
+  border: 1px solid var(--win-card-stroke);
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 8px;
+  transition: margin var(--d-panel) var(--ease-out);
+}
+#app:has(.sidebar.collapsed) .main-content,
+#app:has(#view-settings.active) .main-content,
+#app:has(#view-settings.active):has(.sidebar.collapsed) .main-content {
+  margin-inline: 0;
+  border-left: 0;
+  border-top-left-radius: 0;
+}
+
+/* Transición de página de Frame (EntranceThemeTransition): 28 px desde abajo
+   con desaceleración fuerte. */
+.view.active { animation: win-page-in var(--d-panel) var(--ease-out); }
+@keyframes win-page-in { from { opacity: 0; transform: translateY(28px); } }
+
+/* Tipografía de WinUI: Title 28/36, Subtitle 20/28, Body 14/20. */
+.view-header { padding-block: 28px 16px; }
+.view-title, #homeTitle {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+:is(.home-section-title, .settings-card .sc-title, .downloads-section > h2) {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ── Botones ───────────────────────────────────────────────────── */
+/* Button de WinUI: relleno casi invisible y borde con el canto inferior más
+   oscuro (ControlElevationBorderBrush), que es lo que le da relieve. */
+.btn-primary, .btn-action, .btn-sec {
+  min-height: 32px;
+  padding: 5px 12px 6px;
+  border: 1px solid var(--border);
+  border-bottom-color: var(--win-stroke-bottom);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  transition: background var(--d-hover) linear, color var(--d-hover) linear;
+}
+.btn-action:hover:not(:disabled), .btn-sec:hover:not(:disabled) { background: var(--win-fill-2); }
+.btn-action:active:not(:disabled), .btn-sec:active:not(:disabled) { background: var(--win-fill-3); color: var(--text-2); }
+
+/* AccentButton. */
+.btn-primary, .btn-action.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: rgba(255, 255, 255, .08);
+  border-bottom-color: rgba(0, 0, 0, .14);
+}
+.btn-action.accent svg { color: currentColor; }
+.btn-primary:hover:not(:disabled), .btn-action.accent:hover {
+  background: color-mix(in srgb, var(--accent) 90%, transparent);
+}
+.btn-primary:active:not(:disabled), .btn-action.accent:active {
+  background: color-mix(in srgb, var(--accent) 80%, transparent);
+  color: color-mix(in srgb, var(--on-accent) 50%, transparent);
+}
+.btn-action.danger, .btn-action.danger svg { color: var(--danger); }
+
+/* ── Tablas y listas ───────────────────────────────────────────── */
+.track-table-head { font-size: 12px; font-weight: 400; color: var(--text-2); letter-spacing: 0; }
+#app .tr { border-radius: var(--control-radius); transition: background var(--d-hover) linear; }
+#app .tr:active { transform: none; background: var(--active); }
+#app .tr.playing { background: var(--hover); }
+#app .tr.playing::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(50% - 8px);
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ── Tarjetas ──────────────────────────────────────────────────── */
+.settings-card, .resume-card, .download-card {
+  background: var(--win-card);
+  border: 1px solid var(--win-card-stroke);
+  border-radius: var(--detail-radius);
+  box-shadow: none;
+}
+.light-mode :is(.settings-card, .resume-card, .download-card) { box-shadow: none; }
+.settings-row { min-height: 68px; padding: 16px; }
+.settings-row::after { left: 0; right: 0; height: 1px; }
+
+/* La navegación de Ajustes es un segundo NavigationView: sin tarjeta, filas
+   de 40 px y la misma píldora de selección que el panel principal. */
+#view-settings .settings-navigation { background: transparent; box-shadow: none; border: 0; }
+.settings-category, .settings-back, .settings-parent { border-radius: var(--control-radius); }
+#view-settings .settings-navigation .settings-category { min-height: 40px; border-radius: var(--control-radius); font-weight: 400; }
+.settings-category:active { background: var(--active); color: var(--text-2); }
+.settings-category[aria-current="page"] { background: var(--hover); box-shadow: none; position: relative; }
+.settings-category[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(50% - 8px);
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* TextBox y ComboBox. */
+.settings-input, .settings-select, .modal-input, .pl-search-wrap, .library-playlist-search {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--win-strong-stroke);
+  border-radius: var(--control-radius);
+  font-size: 14px;
+}
+.settings-input:focus, .modal-input:focus, .pl-search-wrap:focus-within, .library-playlist-search:focus-within {
+  background: var(--win-fill-input);
+  border-color: var(--border);
+  border-bottom-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  outline: none;
+}
+.settings-select:hover { background: var(--win-fill-2); }
+.settings-select option { background: var(--win-flyout); }
+
+/* ToggleSwitch: 40×20, bolita de 12 px que crece a 14 al señalar. Hay dos
+   implementaciones en la app (botón .bk-toggle y checkbox
+   .replay-gain-toggle); las dos tienen que verse igual. */
+.replay-gain-toggle,
+.settings-row .replay-gain-toggle:checked {
+  width: 40px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  box-shadow: inset 0 0 0 1px var(--win-strong-stroke);
+  color: var(--text-2);
+  transition: background var(--d-pop) linear, box-shadow var(--d-pop) linear;
+}
+.replay-gain-toggle::after {
+  width: 12px;
+  height: 12px;
+  margin: 1px;
+  transition: transform var(--d-pop) var(--ease-out), width var(--d-hover) linear,
+    height var(--d-hover) linear, margin var(--d-hover) linear;
+}
+.replay-gain-toggle:hover::after { width: 14px; height: 14px; margin: 0; }
+.settings-row .replay-gain-toggle:checked { background: var(--accent); box-shadow: none; color: var(--on-accent); }
+.replay-gain-toggle:checked::after { transform: translateX(20px); }
+.replay-gain-toggle:checked:hover::after { transform: translateX(19px); }
+
+.bk-toggle {
+  width: 40px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  box-shadow: inset 0 0 0 1px var(--win-strong-stroke);
+  transition: background var(--d-pop) linear, box-shadow var(--d-pop) linear;
+}
+.bk-toggle::after {
+  top: 4px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  background: var(--text-2);
+  box-shadow: none;
+  transition: transform var(--d-pop) var(--ease-out), width var(--d-hover) linear,
+    height var(--d-hover) linear, top var(--d-hover) linear, left var(--d-hover) linear;
+}
+.bk-toggle:hover::after { top: 3px; left: 3px; width: 14px; height: 14px; }
+.bk-toggle.on { background: var(--accent); box-shadow: none; }
+.bk-toggle.on::after { background: var(--on-accent); transform: translateX(20px); }
+.bk-toggle.on:hover::after { transform: translateX(19px); }
+
+.bk-seg { border-radius: var(--control-radius); padding: 2px; }
+.bk-seg button { border-radius: 3px; font-weight: 400; font-size: 14px; }
+
+/* Slider de WinUI: raíl de 4 px y pulgar de 20 px con el centro de acento,
+   que crece al señalar y encoge al pulsar. */
+.s-range {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right,
+      var(--accent) 0 var(--pct, 0%),
+      var(--win-strong-stroke) var(--pct, 0%) 100%);
+}
+.s-range::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle, var(--accent) 0 6px, var(--win-thumb) 6.5px);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, .2);
+}
+.s-range:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--accent) 0 7px, var(--win-thumb) 7.5px); }
+.s-range:active::-webkit-slider-thumb {
+  transform: none;
+  background: radial-gradient(circle, var(--accent) 0 5px, var(--win-thumb) 5.5px);
+}
+
+/* ── Menús y diálogos ──────────────────────────────────────────── */
+/* MenuFlyout: radio 8, filas de 4 y sin escalado al pulsar. */
+.ctx, .s-picker-menu, .toolbar-menu {
+  background: var(--win-flyout);
+  border: 1px solid var(--win-flyout-stroke);
+  border-radius: var(--popover-radius);
+  box-shadow: var(--sh-pop);
+  padding: 4px;
+}
+.ctx-item, .s-picker-opt {
+  min-height: 32px;
+  padding: 6px 12px;
+  margin-block: 2px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+  font-weight: 400;
+}
+.ctx-item:active { transform: none; background: var(--active); color: var(--text-2); }
+.ctx-sep { margin-block: 2px; height: 1px; background: var(--divider); }
+
+/* MenuFlyout con iconos: glifo de 16 px a la izquierda de cada orden,
+   como los menús de Windows 11. Va en ::before con máscara porque el JS
+   reescribe el texto de los botones con textContent (traducciones, «Me
+   gusta»/«Quitar»), que borraría un <svg> hijo. Las listas de destino de
+   «Añadir a lista» no llevan glifo y se sangran para alinear con el texto. */
+#ctx > div > .ctx-item, #ctx > div > div > .ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#ctx > div > .ctx-item::before, #ctx > div > div:not(.ctx-playlists) > .ctx-item::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask-size: 16px;
+  mask-size: 16px;
+}
+.ctx-playlists .ctx-item { padding-inline-start: 40px; }
+#ctxPlaylistRemove, #ctxQueueRemove { color: var(--text); }
+#ctxPlay::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.60846 4.61489C7.1087 4.34296 6.5 4.70472 6.5 5.27368V18.726C6.5 19.2949 7.1087 19.6567 7.60846 19.3848L19.97 12.6586C20.4921 12.3746 20.4921 11.6251 19.97 11.341L7.60846 4.61489ZM5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.60846 4.61489C7.1087 4.34296 6.5 4.70472 6.5 5.27368V18.726C6.5 19.2949 7.1087 19.6567 7.60846 19.3848L19.97 12.6586C20.4921 12.3746 20.4921 11.6251 19.97 11.341L7.60846 4.61489ZM5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z" fill="%23000"/></svg>'); }
+#ctxPlayNext::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.25 3C18.6297 3 18.9435 3.28215 18.9932 3.64823L19 3.75V20.25C19 20.6642 18.6642 21 18.25 21C17.8703 21 17.5565 20.7178 17.5068 20.3518L17.5 20.25V3.75C17.5 3.33579 17.8358 3 18.25 3ZM5.21967 3.21967C5.48594 2.9534 5.9026 2.9292 6.19621 3.14705L6.28033 3.21967L14.5303 11.4697C14.7966 11.7359 14.8208 12.1526 14.6029 12.4462L14.5303 12.5303L6.28033 20.7803C5.98744 21.0732 5.51256 21.0732 5.21967 20.7803C4.9534 20.5141 4.9292 20.0974 5.14705 19.8038L5.21967 19.7197L12.9393 12L5.21967 4.28033C4.92678 3.98744 4.92678 3.51256 5.21967 3.21967Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.25 3C18.6297 3 18.9435 3.28215 18.9932 3.64823L19 3.75V20.25C19 20.6642 18.6642 21 18.25 21C17.8703 21 17.5565 20.7178 17.5068 20.3518L17.5 20.25V3.75C17.5 3.33579 17.8358 3 18.25 3ZM5.21967 3.21967C5.48594 2.9534 5.9026 2.9292 6.19621 3.14705L6.28033 3.21967L14.5303 11.4697C14.7966 11.7359 14.8208 12.1526 14.6029 12.4462L14.5303 12.5303L6.28033 20.7803C5.98744 21.0732 5.51256 21.0732 5.21967 20.7803C4.9534 20.5141 4.9292 20.0974 5.14705 19.8038L5.21967 19.7197L12.9393 12L5.21967 4.28033C4.92678 3.98744 4.92678 3.51256 5.21967 3.21967Z" fill="%23000"/></svg>'); }
+#ctxQueueEnd::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.49858 18.7493C4.49858 18.0593 3.93925 17.5 3.24929 17.5C2.55933 17.5 2 18.0593 2 18.7493C2 19.4393 2.55933 19.9986 3.24929 19.9986C3.93925 19.9986 4.49858 19.4393 4.49858 18.7493ZM12.019 18H6.75L6.64823 18.0068C6.28215 18.0565 6 18.3703 6 18.75C6 19.1642 6.33579 19.5 6.75 19.5H12.3137C12.1591 19.0218 12.0585 18.5195 12.019 18ZM13.8091 13H6.75C6.33579 13 6 12.6642 6 12.25C6 11.8703 6.28215 11.5565 6.64823 11.5068L6.75 11.5H15.9944C15.1647 11.8469 14.4222 12.3609 13.8091 13ZM4.49858 12.2493C4.49858 11.5593 3.93925 11 3.24929 11C2.55933 11 2 11.5593 2 12.2493C2 12.9393 2.55933 13.4986 3.24929 13.4986C3.93925 13.4986 4.49858 12.9393 4.49858 12.2493ZM4.49858 5.74929C4.49858 5.05933 3.93925 4.5 3.24929 4.5C2.55933 4.5 2 5.05933 2 5.74929C2 6.43925 2.55933 6.99858 3.24929 6.99858C3.93925 6.99858 4.49858 6.43925 4.49858 5.74929ZM21.25 5H6.75L6.64823 5.00685C6.28215 5.05651 6 5.3703 6 5.75C6 6.16421 6.33579 6.5 6.75 6.5H21.25L21.3518 6.49315C21.7178 6.44349 22 6.1297 22 5.75C22 5.33579 21.6642 5 21.25 5ZM24 17.4995C24 14.4619 21.5376 11.9995 18.5 11.9995C15.4624 11.9995 13 14.4619 13 17.4995C13 20.5371 15.4624 22.9995 18.5 22.9995C21.5376 22.9995 24 20.5371 24 17.4995ZM19.0006 17.9995L19.0011 20.503C19.0011 20.7792 18.7773 21.003 18.5011 21.003C18.225 21.003 18.0011 20.7792 18.0011 20.503L18.0006 17.9995H15.4956C15.2197 17.9995 14.9961 17.7757 14.9961 17.4995C14.9961 17.2234 15.2197 16.9995 15.4956 16.9995H18.0005L18 14.4988C18 14.2226 18.2239 13.9988 18.5 13.9988C18.7761 13.9988 19 14.2226 19 14.4988L19.0005 16.9995H21.4966C21.7725 16.9995 21.9961 17.2234 21.9961 17.4995C21.9961 17.7757 21.7725 17.9995 21.4966 17.9995H19.0006Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.49858 18.7493C4.49858 18.0593 3.93925 17.5 3.24929 17.5C2.55933 17.5 2 18.0593 2 18.7493C2 19.4393 2.55933 19.9986 3.24929 19.9986C3.93925 19.9986 4.49858 19.4393 4.49858 18.7493ZM12.019 18H6.75L6.64823 18.0068C6.28215 18.0565 6 18.3703 6 18.75C6 19.1642 6.33579 19.5 6.75 19.5H12.3137C12.1591 19.0218 12.0585 18.5195 12.019 18ZM13.8091 13H6.75C6.33579 13 6 12.6642 6 12.25C6 11.8703 6.28215 11.5565 6.64823 11.5068L6.75 11.5H15.9944C15.1647 11.8469 14.4222 12.3609 13.8091 13ZM4.49858 12.2493C4.49858 11.5593 3.93925 11 3.24929 11C2.55933 11 2 11.5593 2 12.2493C2 12.9393 2.55933 13.4986 3.24929 13.4986C3.93925 13.4986 4.49858 12.9393 4.49858 12.2493ZM4.49858 5.74929C4.49858 5.05933 3.93925 4.5 3.24929 4.5C2.55933 4.5 2 5.05933 2 5.74929C2 6.43925 2.55933 6.99858 3.24929 6.99858C3.93925 6.99858 4.49858 6.43925 4.49858 5.74929ZM21.25 5H6.75L6.64823 5.00685C6.28215 5.05651 6 5.3703 6 5.75C6 6.16421 6.33579 6.5 6.75 6.5H21.25L21.3518 6.49315C21.7178 6.44349 22 6.1297 22 5.75C22 5.33579 21.6642 5 21.25 5ZM24 17.4995C24 14.4619 21.5376 11.9995 18.5 11.9995C15.4624 11.9995 13 14.4619 13 17.4995C13 20.5371 15.4624 22.9995 18.5 22.9995C21.5376 22.9995 24 20.5371 24 17.4995ZM19.0006 17.9995L19.0011 20.503C19.0011 20.7792 18.7773 21.003 18.5011 21.003C18.225 21.003 18.0011 20.7792 18.0011 20.503L18.0006 17.9995H15.4956C15.2197 17.9995 14.9961 17.7757 14.9961 17.4995C14.9961 17.2234 15.2197 16.9995 15.4956 16.9995H18.0005L18 14.4988C18 14.2226 18.2239 13.9988 18.5 13.9988C18.7761 13.9988 19 14.2226 19 14.4988L19.0005 16.9995H21.4966C21.7725 16.9995 21.9961 17.2234 21.9961 17.4995C21.9961 17.7757 21.7725 17.9995 21.4966 17.9995H19.0006Z" fill="%23000"/></svg>'); }
+#ctxMoveUp::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.20889 10.7327C3.9232 11.0326 3.93475 11.5074 4.23467 11.7931C4.5346 12.0788 5.00933 12.0672 5.29502 11.7673L11.2495 5.516V20.25C11.2495 20.6642 11.5853 21 11.9995 21C12.4137 21 12.7495 20.6642 12.7495 20.25V5.51565L18.7043 11.7673C18.99 12.0672 19.4648 12.0788 19.7647 11.7931C20.0646 11.5074 20.0762 11.0326 19.7905 10.7327L12.7238 3.31379C12.5627 3.14474 12.3573 3.04477 12.1438 3.01386C12.0971 3.00477 12.0489 3 11.9995 3C11.9498 3 11.9012 3.00483 11.8543 3.01406C11.6412 3.04518 11.4363 3.14509 11.2756 3.31379L4.20889 10.7327Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.20889 10.7327C3.9232 11.0326 3.93475 11.5074 4.23467 11.7931C4.5346 12.0788 5.00933 12.0672 5.29502 11.7673L11.2495 5.516V20.25C11.2495 20.6642 11.5853 21 11.9995 21C12.4137 21 12.7495 20.6642 12.7495 20.25V5.51565L18.7043 11.7673C18.99 12.0672 19.4648 12.0788 19.7647 11.7931C20.0646 11.5074 20.0762 11.0326 19.7905 10.7327L12.7238 3.31379C12.5627 3.14474 12.3573 3.04477 12.1438 3.01386C12.0971 3.00477 12.0489 3 11.9995 3C11.9498 3 11.9012 3.00483 11.8543 3.01406C11.6412 3.04518 11.4363 3.14509 11.2756 3.31379L4.20889 10.7327Z" fill="%23000"/></svg>'); }
+#ctxMoveDown::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19.7905 13.2673C20.0762 12.9674 20.0646 12.4926 19.7647 12.2069C19.4648 11.9212 18.99 11.9328 18.7043 12.2327L12.7498 18.484V3.75C12.7498 3.33579 12.4141 3 11.9998 3C11.5856 3 11.2498 3.33579 11.2498 3.75V18.4844L5.29502 12.2327C5.00933 11.9328 4.5346 11.9212 4.23467 12.2069C3.93475 12.4926 3.9232 12.9674 4.20889 13.2673L11.2756 20.6862C11.4366 20.8553 11.642 20.9552 11.8556 20.9861C11.9023 20.9952 11.9505 21 11.9998 21C12.0495 21 12.0981 20.9952 12.1451 20.9859C12.3582 20.9548 12.5631 20.8549 12.7238 20.6862L19.7905 13.2673Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19.7905 13.2673C20.0762 12.9674 20.0646 12.4926 19.7647 12.2069C19.4648 11.9212 18.99 11.9328 18.7043 12.2327L12.7498 18.484V3.75C12.7498 3.33579 12.4141 3 11.9998 3C11.5856 3 11.2498 3.33579 11.2498 3.75V18.4844L5.29502 12.2327C5.00933 11.9328 4.5346 11.9212 4.23467 12.2069C3.93475 12.4926 3.9232 12.9674 4.20889 13.2673L11.2756 20.6862C11.4366 20.8553 11.642 20.9552 11.8556 20.9861C11.9023 20.9952 11.9505 21 11.9998 21C12.0495 21 12.0981 20.9952 12.1451 20.9859C12.3582 20.9548 12.5631 20.8549 12.7238 20.6862L19.7905 13.2673Z" fill="%23000"/></svg>'); }
+#ctxFavorite::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.8199 5.57912L11.9992 6.40163L11.1759 5.57838C9.07688 3.47931 5.67361 3.47931 3.57455 5.57838C1.47548 7.67744 1.47548 11.0807 3.57455 13.1798L11.4699 21.0751C11.7628 21.368 12.2377 21.368 12.5306 21.0751L20.432 13.1783C22.5264 11.0723 22.53 7.67857 20.4306 5.57912C18.3277 3.47623 14.9228 3.47623 12.8199 5.57912ZM19.3684 12.1206L12.0002 19.4842L4.63521 12.1191C3.12192 10.6058 3.12192 8.15232 4.63521 6.63904C6.14849 5.12575 8.602 5.12575 10.1153 6.63904L11.4727 7.99648C11.7706 8.29435 12.2553 8.28854 12.5459 7.98363L13.8806 6.63978C15.3977 5.12268 17.8528 5.12268 19.3699 6.63978C20.8836 8.15343 20.881 10.5997 19.3684 12.1206Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.8199 5.57912L11.9992 6.40163L11.1759 5.57838C9.07688 3.47931 5.67361 3.47931 3.57455 5.57838C1.47548 7.67744 1.47548 11.0807 3.57455 13.1798L11.4699 21.0751C11.7628 21.368 12.2377 21.368 12.5306 21.0751L20.432 13.1783C22.5264 11.0723 22.53 7.67857 20.4306 5.57912C18.3277 3.47623 14.9228 3.47623 12.8199 5.57912ZM19.3684 12.1206L12.0002 19.4842L4.63521 12.1191C3.12192 10.6058 3.12192 8.15232 4.63521 6.63904C6.14849 5.12575 8.602 5.12575 10.1153 6.63904L11.4727 7.99648C11.7706 8.29435 12.2553 8.28854 12.5459 7.98363L13.8806 6.63978C15.3977 5.12268 17.8528 5.12268 19.3699 6.63978C20.8836 8.15343 20.881 10.5997 19.3684 12.1206Z" fill="%23000"/></svg>'); }
+#ctxAddTo::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3.25C12.4142 3.25 12.75 3.58579 12.75 4V11.25H20C20.4142 11.25 20.75 11.5858 20.75 12C20.75 12.4142 20.4142 12.75 20 12.75H12.75V20C12.75 20.4142 12.4142 20.75 12 20.75C11.5858 20.75 11.25 20.4142 11.25 20V12.75H4C3.58579 12.75 3.25 12.4142 3.25 12C3.25 11.5858 3.58579 11.25 4 11.25H11.25V4C11.25 3.58579 11.5858 3.25 12 3.25Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3.25C12.4142 3.25 12.75 3.58579 12.75 4V11.25H20C20.4142 11.25 20.75 11.5858 20.75 12C20.75 12.4142 20.4142 12.75 20 12.75H12.75V20C12.75 20.4142 12.4142 20.75 12 20.75C11.5858 20.75 11.25 20.4142 11.25 20V12.75H4C3.58579 12.75 3.25 12.4142 3.25 12C3.25 11.5858 3.58579 11.25 4 11.25H11.25V4C11.25 3.58579 11.5858 3.25 12 3.25Z" fill="%23000"/></svg>'); }
+#ctxPlaylistRemove::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 5H14C14 3.89543 13.1046 3 12 3C10.8954 3 10 3.89543 10 5ZM8.5 5C8.5 3.067 10.067 1.5 12 1.5C13.933 1.5 15.5 3.067 15.5 5H21.25C21.6642 5 22 5.33579 22 5.75C22 6.16421 21.6642 6.5 21.25 6.5H19.9309L18.7589 18.6112C18.5729 20.5334 16.9575 22 15.0263 22H8.97369C7.04254 22 5.42715 20.5334 5.24113 18.6112L4.06908 6.5H2.75C2.33579 6.5 2 6.16421 2 5.75C2 5.33579 2.33579 5 2.75 5H8.5ZM10.5 9.75C10.5 9.33579 10.1642 9 9.75 9C9.33579 9 9 9.33579 9 9.75V17.25C9 17.6642 9.33579 18 9.75 18C10.1642 18 10.5 17.6642 10.5 17.25V9.75ZM14.25 9C14.6642 9 15 9.33579 15 9.75V17.25C15 17.6642 14.6642 18 14.25 18C13.8358 18 13.5 17.6642 13.5 17.25V9.75C13.5 9.33579 13.8358 9 14.25 9ZM6.73416 18.4667C6.84577 19.62 7.815 20.5 8.97369 20.5H15.0263C16.185 20.5 17.1542 19.62 17.2658 18.4667L18.4239 6.5H5.57608L6.73416 18.4667Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 5H14C14 3.89543 13.1046 3 12 3C10.8954 3 10 3.89543 10 5ZM8.5 5C8.5 3.067 10.067 1.5 12 1.5C13.933 1.5 15.5 3.067 15.5 5H21.25C21.6642 5 22 5.33579 22 5.75C22 6.16421 21.6642 6.5 21.25 6.5H19.9309L18.7589 18.6112C18.5729 20.5334 16.9575 22 15.0263 22H8.97369C7.04254 22 5.42715 20.5334 5.24113 18.6112L4.06908 6.5H2.75C2.33579 6.5 2 6.16421 2 5.75C2 5.33579 2.33579 5 2.75 5H8.5ZM10.5 9.75C10.5 9.33579 10.1642 9 9.75 9C9.33579 9 9 9.33579 9 9.75V17.25C9 17.6642 9.33579 18 9.75 18C10.1642 18 10.5 17.6642 10.5 17.25V9.75ZM14.25 9C14.6642 9 15 9.33579 15 9.75V17.25C15 17.6642 14.6642 18 14.25 18C13.8358 18 13.5 17.6642 13.5 17.25V9.75C13.5 9.33579 13.8358 9 14.25 9ZM6.73416 18.4667C6.84577 19.62 7.815 20.5 8.97369 20.5H15.0263C16.185 20.5 17.1542 19.62 17.2658 18.4667L18.4239 6.5H5.57608L6.73416 18.4667Z" fill="%23000"/></svg>'); }
+#ctxQueueRemove::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.39705 4.55379L4.46967 4.46967C4.73594 4.2034 5.1526 4.1792 5.44621 4.39705L5.53033 4.46967L12 10.939L18.4697 4.46967C18.7626 4.17678 19.2374 4.17678 19.5303 4.46967C19.8232 4.76256 19.8232 5.23744 19.5303 5.53033L13.061 12L19.5303 18.4697C19.7966 18.7359 19.8208 19.1526 19.6029 19.4462L19.5303 19.5303C19.2641 19.7966 18.8474 19.8208 18.5538 19.6029L18.4697 19.5303L12 13.061L5.53033 19.5303C5.23744 19.8232 4.76256 19.8232 4.46967 19.5303C4.17678 19.2374 4.17678 18.7626 4.46967 18.4697L10.939 12L4.46967 5.53033C4.2034 5.26406 4.1792 4.8474 4.39705 4.55379L4.46967 4.46967L4.39705 4.55379Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.39705 4.55379L4.46967 4.46967C4.73594 4.2034 5.1526 4.1792 5.44621 4.39705L5.53033 4.46967L12 10.939L18.4697 4.46967C18.7626 4.17678 19.2374 4.17678 19.5303 4.46967C19.8232 4.76256 19.8232 5.23744 19.5303 5.53033L13.061 12L19.5303 18.4697C19.7966 18.7359 19.8208 19.1526 19.6029 19.4462L19.5303 19.5303C19.2641 19.7966 18.8474 19.8208 18.5538 19.6029L18.4697 19.5303L12 13.061L5.53033 19.5303C5.23744 19.8232 4.76256 19.8232 4.46967 19.5303C4.17678 19.2374 4.17678 18.7626 4.46967 18.4697L10.939 12L4.46967 5.53033C4.2034 5.26406 4.1792 4.8474 4.39705 4.55379L4.46967 4.46967L4.39705 4.55379Z" fill="%23000"/></svg>'); }
+#ctxPinPlaylist::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.2425 2.93189L21.0682 7.75765C22.3955 9.08491 22.0324 11.3224 20.3535 12.1619L15.4826 14.5973C15.3073 14.685 15.1732 14.8379 15.1092 15.0232L13.6699 19.1895C13.3684 20.0622 12.2574 20.3181 11.6045 19.6653L8.50002 16.5607L4.06074 21.0001H3L3.00008 19.9394L7.43936 15.5001L4.33487 12.3956C3.682 11.7427 3.93791 10.6317 4.81061 10.3302L8.97688 8.89096C9.16223 8.82694 9.31512 8.69287 9.40281 8.51748L11.8382 3.6466C12.6777 1.96772 14.9152 1.60462 16.2425 2.93189ZM20.0076 8.81831L15.1818 3.99255C14.5785 3.38924 13.5614 3.55429 13.1799 4.31742L10.7445 9.18829C10.4814 9.71446 10.0227 10.1167 9.46666 10.3087L5.67812 11.6175L12.3826 18.322L13.6914 14.5335C13.8835 13.9774 14.2857 13.5188 14.8118 13.2557L19.6827 10.8202C20.4458 10.4387 20.6109 9.42161 20.0076 8.81831Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.2425 2.93189L21.0682 7.75765C22.3955 9.08491 22.0324 11.3224 20.3535 12.1619L15.4826 14.5973C15.3073 14.685 15.1732 14.8379 15.1092 15.0232L13.6699 19.1895C13.3684 20.0622 12.2574 20.3181 11.6045 19.6653L8.50002 16.5607L4.06074 21.0001H3L3.00008 19.9394L7.43936 15.5001L4.33487 12.3956C3.682 11.7427 3.93791 10.6317 4.81061 10.3302L8.97688 8.89096C9.16223 8.82694 9.31512 8.69287 9.40281 8.51748L11.8382 3.6466C12.6777 1.96772 14.9152 1.60462 16.2425 2.93189ZM20.0076 8.81831L15.1818 3.99255C14.5785 3.38924 13.5614 3.55429 13.1799 4.31742L10.7445 9.18829C10.4814 9.71446 10.0227 10.1167 9.46666 10.3087L5.67812 11.6175L12.3826 18.322L13.6914 14.5335C13.8835 13.9774 14.2857 13.5188 14.8118 13.2557L19.6827 10.8202C20.4458 10.4387 20.6109 9.42161 20.0076 8.81831Z" fill="%23000"/></svg>'); }
+#ctxEditPlaylist::before { -webkit-mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.9519 3.0481C19.5543 1.65058 17.2885 1.65064 15.8911 3.04825L3.94103 14.9997C3.5347 15.4061 3.2491 15.9172 3.116 16.4762L2.02041 21.0777C1.96009 21.3311 2.03552 21.5976 2.21968 21.7817C2.40385 21.9659 2.67037 22.0413 2.92373 21.981L7.52498 20.8855C8.08418 20.7523 8.59546 20.4666 9.00191 20.0601L20.952 8.10861C22.3493 6.71112 22.3493 4.4455 20.9519 3.0481ZM16.9518 4.10884C17.7634 3.29709 19.0795 3.29705 19.8912 4.10876C20.7028 4.9204 20.7029 6.23632 19.8913 7.04801L19 7.93946L16.0606 5.00012L16.9518 4.10884ZM15 6.06084L17.9394 9.00018L7.94119 18.9995C7.73104 19.2097 7.46668 19.3574 7.17755 19.4263L3.76191 20.2395L4.57521 16.8237C4.64402 16.5346 4.79168 16.2704 5.00175 16.0603L15 6.06084Z" fill="%23000"/></svg>'); mask-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.9519 3.0481C19.5543 1.65058 17.2885 1.65064 15.8911 3.04825L3.94103 14.9997C3.5347 15.4061 3.2491 15.9172 3.116 16.4762L2.02041 21.0777C1.96009 21.3311 2.03552 21.5976 2.21968 21.7817C2.40385 21.9659 2.67037 22.0413 2.92373 21.981L7.52498 20.8855C8.08418 20.7523 8.59546 20.4666 9.00191 20.0601L20.952 8.10861C22.3493 6.71112 22.3493 4.4455 20.9519 3.0481ZM16.9518 4.10884C17.7634 3.29709 19.0795 3.29705 19.8912 4.10876C20.7028 4.9204 20.7029 6.23632 19.8913 7.04801L19 7.93946L16.0606 5.00012L16.9518 4.10884ZM15 6.06084L17.9394 9.00018L7.94119 18.9995C7.73104 19.2097 7.46668 19.3574 7.17755 19.4263L3.76191 20.2395L4.57521 16.8237C4.64402 16.5346 4.79168 16.2704 5.00175 16.0603L15 6.06084Z" fill="%23000"/></svg>'); }
+
+@keyframes ctxPop {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ContentDialog: velo sin desenfoque, título a la izquierda y la fila de
+   botones sobre el fondo base, separada por un filo. */
+.modal-back { background: rgba(0, 0, 0, .3); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.modal {
+  width: 400px;
+  border-radius: var(--popover-radius);
+  border: 1px solid var(--win-flyout-stroke);
+  background: var(--win-flyout);
+  padding: 24px 24px 0;
+  gap: 12px;
+  animation: win-dialog-in var(--d-panel) var(--ease-out);
+}
+@keyframes win-dialog-in { from { opacity: 0; transform: scale(1.05); } }
+@keyframes modalOut { to { opacity: 0; transform: scale(1.05); } }
+.modal-title {
+  text-align: start;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+/* La franja de botones sale a sangre, así que solo vale cuando es lo último
+   del diálogo: en los <dialog> que acaban en otra cosa se quedaría flotando. */
+:is(.modal, .player-dialog) > .modal-btns:last-child,
+.player-dialog > form:last-child > .modal-btns:last-child {
+  margin: 12px -24px 0;
+  padding: 24px;
+  gap: 8px;
+  background: var(--win-solid-base);
+  border-top: 1px solid var(--win-card-stroke);
+  position: sticky;
+  bottom: 0;
+}
+.modal-btns .btn-sec,
+.modal-btns .btn-primary,
+.modal-btns .btn-action.danger {
+  min-height: 32px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+}
+
+.queue-panel {
+  top: var(--tb-h);
+  bottom: var(--pb-clear);
+  right: 0;
+  border-radius: 8px 0 0 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: var(--win-flyout);
+  box-shadow: var(--sh-pop);
+  transition: transform var(--d-panel) var(--ease-out), opacity var(--d-pop) linear;
+}
+
+/* ── Barra de reproducción ─────────────────────────────────────── */
+/* Pie a todo lo ancho, una capa más sobre el fondo. Del reproductor de
+   Apple Music toma el acabado, no la disposición: transporte solo con
+   glifos (el de reproducir manda por tamaño, sin círculo), el progreso como
+   una línea fina bajo el transporte con los tiempos a los lados, y la
+   carátula con el título a la izquierda. */
+.player-bar, .light-mode .player-bar,
+#app .player-bar, #app:has(#view-settings.active) .player-bar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: auto;
+  height: var(--pb-h);
+  transform: none;
+  border: 0;
+  border-top: 1px solid var(--win-card-stroke);
+  border-radius: 0;
+  background: var(--win-layer-alt);
+  box-shadow: none;
+  padding: 8px 20px 10px;
+  display: grid;
+  /* Columnas laterales iguales para que el transporte quede centrado en la
+     ventana; el centro no pasa de 26rem (con 36rem, a 1100 px, al título
+     solo le quedaban ~160 px y cortaba «Hide Away (feat. H…»). */
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 26rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "ahora transporte resto"
+    "ahora progreso   resto";
+  column-gap: 24px;
+  row-gap: 2px;
+  align-items: center;
+}
+#app.maximized .player-bar { border-radius: 0; }
+.pb-main, .player-bar .pb-main { display: contents; }
+
+/* Izquierda: carátula de 56 px con radio de control y el título. */
+.player-bar .pb-left { grid-area: ahora; max-width: none; gap: 12px; }
+.player-bar .pb-art { width: 56px; height: 56px; border-radius: var(--control-radius); box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.player-bar .pb-art:active { transform: none; }
+.pb-art-ph { color: var(--text-2); opacity: 1; }
+.player-bar .pb-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.player-bar .pb-artist { font-size: 12px; line-height: 16px; margin: 0; color: var(--text-2); }
+
+/* Centro: el transporte, centrado en la barra entera. */
+.player-bar .pb-controls {
+  grid-area: transporte;
+  position: static;
+  transform: none;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pb-ctrl, .pb-ctrl:is(.shuffle, .repeat), .player-bar .pb-ctrl.play, .pb-queue-btn, .pb-mute-btn {
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  transition: background var(--d-hover) linear, color var(--d-hover) linear;
+}
+.player-bar .pb-ctrl.play { width: 48px; height: 40px; }
+.pb-ctrl:is(.shuffle, .repeat) { color: var(--text-2); }
+.pb-ctrl svg, .pb-queue-btn svg, .pb-mute-btn svg { width: 18px; height: 18px; }
+.player-bar .pb-ctrl:is(#prevBtn, #nextBtn) svg { width: 20px; height: 20px; }
+.player-bar .pb-ctrl.play svg { width: 28px; height: 28px; }
+.player-bar .pb-ctrl.play:hover, .pb-ctrl:hover, .pb-queue-btn:hover, .pb-mute-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+  transform: none;
+  filter: none;
+}
+.pb-ctrl:active, .player-bar .pb-ctrl.play:active, .pb-queue-btn:active { transform: none; background: var(--active); color: var(--text-2); }
+.player-bar .pb-ctrl.play.is-playing { box-shadow: none; }
+.pb-ctrl.active, .pb-ctrl.shuffle.active, .pb-ctrl.repeat.active, .pb-queue-btn.active, .pb-mute-btn.muted { background: transparent; color: var(--accent); }
+.pb-ctrl.active:hover, .pb-queue-btn.active:hover { background: var(--hover); }
+
+/* Repetir: el glifo con el «1» de Fluent en vez del número superpuesto. */
+.ico-rep-one { display: none; }
+.repeat-one .ico-rep-all { display: none; }
+.repeat-one .ico-rep-one { display: block; }
+#app .pb-ctrl.repeat.repeat-one::after, #app .imm-ctrl.repeat-one::after { content: none; }
+
+/* Progreso bajo el transporte: raíl de 3 px que crece a 5 al señalar, y
+   los tiempos pequeños a los lados. */
+.player-bar .pb-prog-strip { grid-area: progreso; gap: 10px; }
+.player-bar .pb-time { width: 5ch; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.player-bar .pb-prog-wrap { height: 14px; }
+.player-bar .pb-prog-bg, .player-bar .pb-prog-wrap.pulsada .pb-prog-bg {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--win-strong-stroke);
+  transition: height var(--d-hover) var(--ease-out);
+}
+.player-bar .pb-prog-wrap:hover .pb-prog-bg, .player-bar .pb-prog-wrap.pulsada .pb-prog-bg { height: 5px; }
+.player-bar .pb-prog-fill { border-radius: 2px; background: var(--accent); }
+
+/* Derecha: cola y volumen. */
+.player-bar .pb-right { grid-area: resto; justify-self: end; display: flex; align-items: center; gap: 4px; }
+.player-bar .pb-vol-row { flex-direction: row; gap: 2px; }
+.pb-vol-track:not(.vertical),
+.pb-vol-row:hover .pb-vol-track:not(.vertical),
+.pb-vol-track:not(.vertical).dragging {
+  width: clamp(72px, 8vw, 110px);
+  height: 4px;
+  margin-inline: 8px 10px;
+  border-radius: 2px;
+  background: var(--win-strong-stroke);
+}
+.pb-vol-fill { border-radius: 2px; }
+.pb-vol-track:not(.vertical) .pb-vol-fill::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -10px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 6px, var(--win-thumb) 6.5px);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, .2);
+}
+.pb-vol-row:hover .pb-vol-fill::after { background: radial-gradient(circle, var(--accent) 0 7px, var(--win-thumb) 7.5px); }
+.pb-vol-track.dragging .pb-vol-fill::after { background: radial-gradient(circle, var(--accent) 0 5px, var(--win-thumb) 5.5px); }
+
+/* Ventanas estrechas: primero se va el volumen y luego aleatorio y repetir. */
+@media (max-width: 900px) {
+  .player-bar .pb-vol-track { display: none; }
+}
+@media (max-width: 720px) {
+  .player-bar .pb-ctrl:is(.shuffle, .repeat) { display: none; }
+  .player-bar, #app .player-bar { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; }
+}
+
+.ctx-feedback { bottom: 24px; }
+
+/* Navegación: glifo de contorno en reposo y relleno al seleccionar, como
+   Configuración de Windows 11; lo mismo con «me gusta» en pantalla completa. */
+.ico-fill { display: none; }
+:is(.sb-item.active, .imm-fav.active, .tr-like.active) .ico-reg { display: none; }
+:is(.sb-item.active, .imm-fav.active, .tr-like.active) .ico-fill { display: block; }
+.sb-item.active .ico-fill { color: var(--accent); }
+
+/* ── Detalles comunes ──────────────────────────────────────────── */
+/* ScrollBar de WinUI: indicador fino que se ensancha al acercarse. */
+#app ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+#app ::-webkit-scrollbar-thumb {
+  border: 5px solid transparent;
+  border-radius: 6px;
+  background: var(--win-strong-stroke) padding-box;
+}
+#app ::-webkit-scrollbar-thumb:hover { border-width: 3px; }
+
+/* Indicador de foco de teclado: doble filo, claro fuera y oscuro dentro. */
+#app :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+/* Los títulos reciben foco por código para el lector de pantalla; no son
+   interactivos y no deben llevar el indicador. */
+#app [tabindex="-1"]:focus-visible { outline: none; }
+/* TextBox no lleva rectángulo de foco: ya lo dice la raya de acento. */
+#app :is(input:not([type="checkbox"]):not([type="range"]), textarea, select):focus-visible { outline: none; }
+
+::selection { background: var(--accent); color: var(--on-accent); }
+
+/* ── Diálogos <dialog> ─────────────────────────────────────────── */
+/* Los mismos rasgos de ContentDialog que .modal: radio 8, velo sin desenfoque
+   y entrada desde 1.05. */
+.player-dialog {
+  padding: 24px;
+  border-radius: var(--popover-radius);
+  border: 1px solid var(--win-flyout-stroke);
+  background: var(--win-flyout);
+  box-shadow: var(--sh-modal);
+}
+.player-dialog:has(> .modal-btns:last-child, > form:last-child > .modal-btns:last-child) { padding-bottom: 0; }
+.player-dialog[open] { animation: win-dialog-in var(--d-panel) var(--ease-out); }
+.player-dialog::backdrop { background: rgb(0 0 0 / .3); backdrop-filter: none; }
+.player-dialog h2 {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+/* ── Actualizaciones ───────────────────────────────────────────── */
+/* Cabecera de Windows Update: glifo de estado, titular en Subtitle y la
+   acción a la derecha. El estado lo escribe actualizador.js en data-estado. */
+.update-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 16px;
+  min-height: 96px;
+  padding: 20px;
+}
+.update-hero .sr-title {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.settings-card .update-hero .sr-sub { font-size: 12px; line-height: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+.update-hero-estado {
+  --estado-fondo: var(--win-fill-2);
+  --estado-tinta: var(--text);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--estado-fondo);
+  color: var(--estado-tinta);
+  transition: background var(--d-pop) linear, color var(--d-pop) linear;
+}
+.update-hero-estado svg { grid-area: 1 / 1; width: 24px; height: 24px; display: none; }
+[data-estado="reposo"] .glifo-reposo,
+[data-estado="comprobando"] .glifo-comprobando,
+[data-estado="instalando"] .glifo-comprobando,
+[data-estado="al-dia"] .glifo-al-dia,
+[data-estado="disponible"] .glifo-disponible,
+[data-estado="error"] .glifo-error { display: block; animation: win-glifo-in var(--d-panel) var(--ease-out); }
+
+/* Mientras busca o instala no hay círculo: el anillo de ProgressRing es el
+   estado. Verde, acento y rojo son los SystemFillColor de WinUI. */
+:is([data-estado="comprobando"], [data-estado="instalando"]) .update-hero-estado { --estado-fondo: transparent; --estado-tinta: var(--accent); }
+[data-estado="al-dia"] .update-hero-estado { --estado-fondo: var(--success); --estado-tinta: var(--win-solid-base); }
+[data-estado="disponible"] .update-hero-estado { --estado-fondo: var(--accent); --estado-tinta: var(--on-accent); }
+[data-estado="error"] .update-hero-estado { --estado-fondo: var(--danger); --estado-tinta: var(--win-solid-base); }
+
+.glifo-comprobando { animation: win-anillo 1s linear infinite !important; }
+@keyframes win-anillo { to { transform: rotate(1turn); } }
+@keyframes win-glifo-in { from { opacity: 0; transform: scale(.6); } }
+/* El visto se dibuja: es el único momento de la pantalla que merece
+   celebrarse, y dice "comprobado" mejor que aparecer de golpe. */
+[data-estado="al-dia"] .glifo-al-dia path { stroke-dasharray: 20; animation: win-trazo 400ms var(--ease-out) 80ms both; }
+@keyframes win-trazo { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .update-hero-estado svg, [data-estado="al-dia"] .glifo-al-dia path { animation: none; }
+  .glifo-comprobando { animation-duration: 2.5s !important; }
+}
+
+@media (max-width: 640px) {
+  .update-hero { grid-template-columns: auto minmax(0, 1fr); row-gap: 12px; }
+  .update-hero .youtube-account-actions { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* Aviso de la barra de título: botón sutil con el texto en acento, como el
+   aviso de actualización de las apps de la Store. */
+.update-indicator {
+  min-height: 28px;
+  padding: 3px 10px 4px;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.update-indicator:hover { background: var(--hover); border-color: transparent; }
+.update-indicator:active { background: var(--active); }
+
+/* Diálogo: cabecera de ContentDialog con el glifo a la izquierda. */
+.update-dialog { inline-size: min(600px, calc(100vw - 48px)); }
+.update-dialog-head { gap: 16px; align-items: flex-start; }
+.update-hero-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.update-hero-icon svg { width: 20px; height: 20px; }
+.update-hero-copy { gap: 4px; padding-top: 2px; }
+.update-version-badge {
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+.update-dialog-sub { margin-block: 16px 0; font-size: 14px; line-height: 20px; color: var(--text); }
+
+/* Notas de la versión (Markdown, ver pintarNotas en actualizador.js). El
+   diálogo da sitio para leerlas: hasta media ventana de alto con scroll
+   propio, y cada nivel de título con un paso de la escala de WinUI (Title,
+   Subtitle, BodyStrong) para que un «# Novedades grandes» se note. */
+.update-notes {
+  margin-block-start: 16px;
+  padding: 16px 20px 18px;
+  max-block-size: min(52vh, 30rem);
+  overflow-y: auto;
+  border-radius: var(--control-radius);
+  background: var(--win-card);
+  border: 1px solid var(--win-card-stroke);
+  white-space: normal;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text);
+  user-select: text;
+}
+.update-notes > :first-child { margin-top: 0; }
+.update-notes h3, .update-notes h4, .update-notes h5 {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+  text-wrap: balance;
+  margin: 20px 0 6px;
+}
+.update-notes h3 { font-size: 28px; line-height: 36px; }
+.update-notes h4 { font-size: 20px; line-height: 28px; }
+.update-notes h5 { font-size: 15px; line-height: 22px; }
+.update-notes p { margin: 8px 0; color: var(--text-2); }
+.update-notes ul, .update-notes ol { margin: 6px 0 10px; padding-inline-start: 22px; display: grid; gap: 4px; }
+.update-notes li { color: var(--text-2); padding-inline-start: 2px; }
+.update-notes li::marker { color: var(--accent); }
+.update-notes strong { color: var(--text); font-weight: 600; }
+.update-notes code {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 13px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--win-fill-2);
+  color: var(--text);
+}
+.update-notes hr { border: 0; height: 1px; margin: 16px 0; background: var(--divider); }
+.update-notes blockquote { margin: 10px 0; padding-inline-start: 16px; font-style: italic; color: var(--text-2); }
+
+/* InfoBar: informativa (descargas en curso) y de error, con su icono. */
+.update-warn, .update-error {
+  position: relative;
+  margin-block-start: 12px;
+  padding: 12px 14px 12px 44px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--win-card-stroke);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+.update-warn { background: rgba(255, 255, 255, .03); }
+.update-error { background: #442726; }
+.light-mode .update-warn { background: rgba(246, 246, 246, .5); }
+.light-mode .update-error { background: #fde7e9; }
+.update-warn::before, .update-error::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm-.75 7v5h1.5V7h-1.5Zm0-3v1.5h1.5V4h-1.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.update-error::before {
+  background: var(--danger);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.4 4.3 4.3 5.4 6.9 8l-2.6 2.6 1.1 1.1L8 9.1l2.6 2.6 1.1-1.1L9.1 8l2.6-2.6-1.1-1.1L8 6.9 5.4 4.3Z'/%3E%3C/svg%3E");
+}
+
+/* ProgressBar de WinUI: raíl de 1 px y barra de 3 px que lo cubre. La
+   comparten Descargas y el actualizador (los dos usan .download-progress). */
+.download-progress, .update-progress-bar {
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: linear-gradient(var(--win-strong-stroke), var(--win-strong-stroke)) center / 100% 1px no-repeat;
+}
+.download-progress > span { height: 3px; border-radius: 2px; transition: width var(--d-panel) var(--ease-out); }
+.download-progress[data-indeterminate] > span {
+  width: 40%;
+  animation: win-progreso 2s cubic-bezier(.4, 0, .6, 1) infinite;
+}
+@keyframes win-progreso { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .download-progress[data-indeterminate] > span { animation: none; width: 100%; opacity: .4; }
+}
+.update-progress-wrap { margin-block-start: 16px; padding: 0; border: 0; background: none; gap: 8px; }
+.update-progress-text { font-size: 12px; color: var(--text-2); }
+.update-progress-pct { font-size: 12px; font-weight: 600; color: var(--text); }
+
+/* ── Descargas ─────────────────────────────────────────────────── */
+/* La página de Descargas de Microsoft Store: filas tipo SettingsCard con la
+   carátula a la izquierda, el estado a la derecha y la barra bajo el título. */
+.downloads-subtitle { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-2); }
+.downloads-content { padding: 0 0 24px; }
+#view-downloads .downloads-content { max-width: 64rem; }
+
+/* El resumen es una línea de estado, no una tarjeta: tintado competía con
+   la lista, que es lo que de verdad se mira. */
+.downloads-summary {
+  margin: 0 0 8px;
+  padding: 0 2px;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-section { margin-bottom: 0; }
+#app .downloads-section > h2 {
+  margin: 24px 2px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.downloads-grid, .downloads-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+.download-card,
+.light-mode .download-card {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "art copy state"
+    "art barra barra"
+    "art detalle accion";
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border-radius: var(--control-radius);
+  transition: background var(--d-hover) linear;
+}
+.download-card:hover { background: var(--win-fill-2); }
+.download-art { grid-area: art; width: 48px; height: 48px; border-radius: var(--control-radius); align-self: center; background: var(--sel); color: var(--text-2); }
+.download-copy { grid-area: copy; }
+.download-copy h3 { font-size: 14px; line-height: 20px; font-weight: 400; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.download-artist { margin-top: 0; font-size: 12px; line-height: 16px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.download-state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.download-progress { grid-area: barra; margin-block: 6px 2px; }
+.download-detail { grid-area: detalle; font-size: 12px; line-height: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.download-retry { grid-area: accion; justify-self: end; }
+
+/* Estado con glifo dibujado, no con un carácter: verde de éxito y rojo de
+   error, los mismos SystemFillColor que la cabecera del actualizador. */
+.download-card[data-state="completada"] .download-state::before,
+.download-card[data-state="error"] .download-state::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.6 4.9-4.6 4.7-2.3-2.3-1.1 1.1 3.4 3.4 5.7-5.8-1.1-1.1Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.download-card[data-state="error"] .download-state::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.4 4.3 4.3 5.4 6.9 8l-2.6 2.6 1.1 1.1L8 9.1l2.6 2.6 1.1-1.1L9.1 8l2.6-2.6-1.1-1.1L8 6.9 5.4 4.3Z'/%3E%3C/svg%3E");
+}
+.download-card[data-state="completada"] .download-state { color: var(--success); }
+.download-card[data-state="error"] .download-state { color: var(--danger); }
+.download-card[data-state="error"] .download-detail { color: var(--text); }
+
+/* Estado vacío de WinUI: glifo grande en el color secundario, título en
+   Subtitle y una línea de cuerpo. Sin placa de color: no hay nada que
+   celebrar, solo explicar dónde aparecerán las descargas. */
+.downloads-empty { min-height: 320px; gap: 8px; }
+.downloads-empty-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--win-fill-2);
+  color: var(--text-2);
+}
+.downloads-empty-icon svg { width: 32px; height: 32px; }
+#app .downloads-empty h2 {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.downloads-empty p { font-size: 14px; line-height: 20px; color: var(--text-2); max-width: 36ch; }
+
+@media (max-width: 640px) {
+  .download-card, .light-mode .download-card {
+    grid-template-areas:
+      "art copy copy"
+      "art state accion"
+      "barra barra barra"
+      "detalle detalle detalle";
+  }
+  .download-state { justify-self: start; }
+}
+
+/* ── Pantalla completa ─────────────────────────────────────────── */
+/* Con Apple Music de referencia: la carátula difuminada en movimiento de
+   fondo (ya lo era), la portada grande con sombra suave, el título en
+   Display y los controles como glifos blancos sin placa. Las piezas de
+   interfaz son las de WinUI sobre medios: botones sutiles de radio 4 con
+   placa translúcida, selector con indicador y Slider de raíl fino. */
+
+/* La vista tapa también los botones de la ventana: se sale con su propio
+   cerrar o con Esc. */
+.imm-top-actions { top: 12px; right: 12px; gap: 4px; }
+.imm-top-btn, #app .imm-top-btn {
+  width: 40px;
+  height: 36px;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--player-on-art);
+  box-shadow: none;
+  transition: background var(--d-hover) linear;
+}
+.imm-top-btn svg { width: 20px; height: 20px; }
+.imm-top-btn:hover { background: color-mix(in srgb, var(--player-on-art) 12%, transparent); }
+.imm-top-btn:active { transform: none; background: color-mix(in srgb, var(--player-on-art) 8%, transparent); }
+.imm-top-btn.active, .imm-top-btn.imm-fav.active {
+  background: color-mix(in srgb, var(--player-on-art) 18%, transparent);
+  color: var(--player-on-art);
+  box-shadow: none;
+}
+
+/* Portada: radio de superficie de WinUI y una sombra que la despega del
+   fondo de su propio color, como la tarjeta de Apple Music. */
+.imm-art-wrap { border-radius: 8px; box-shadow: 0 24px 64px rgba(0, 0, 0, .45), 0 4px 12px rgba(0, 0, 0, .25); }
+.imm-art, .imm-art-ph { border-radius: 8px; }
+
+.imm-title {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(24px, 2.4vw, 36px);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.imm-artist { font-size: clamp(15px, 1.25vw, 20px); line-height: 1.35; }
+.imm-codec { border-radius: var(--control-radius); }
+
+/* Selector Portada / Vídeo: SelectorBar sobre medios, indicador translúcido
+   en vez de la píldora blanca maciza. */
+.imm-media-toggle {
+  border-radius: var(--control-radius);
+  padding: 2px;
+  gap: 2px;
+  background: color-mix(in srgb, var(--player-on-art) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--player-on-art) 10%, transparent);
+}
+.imm-media-toggle::before {
+  inset: 2px auto 2px 2px;
+  inline-size: calc((100% - 6px) / 2);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--player-on-art) 20%, transparent);
+  transition: transform var(--d-panel) var(--ease-out);
+}
+.imm-media-toggle:has(#immVideoMode[aria-pressed="true"])::before { transform: translateX(calc(100% + 2px)); }
+.imm-media-toggle button { min-height: 32px; border-radius: 3px; font-size: 14px; font-weight: 400; }
+.imm-media-toggle button[aria-pressed="true"] { color: var(--player-on-art); font-weight: 600; }
+
+/* Progreso y volumen: raíl de 4 px que engorda a 6 al señalar, relleno
+   blanco como en Apple Music (el acento se perdía sobre según qué portada). */
+.imm-prog-bg { height: 4px; border-radius: 2px; }
+.imm-prog-wrap:hover .imm-prog-bg, .imm-prog-wrap.pulsada .imm-prog-bg { height: 6px; }
+.imm-prog-fill { border-radius: 2px; }
+.imm-vol-track { height: 4px; border-radius: 2px; }
+.imm-vol-fill { border-radius: 2px; }
+
+/* Transporte: glifos blancos sin placa; la placa translúcida solo aparece
+   al señalar, con el radio de control de WinUI en vez de círculos. */
+.imm-ctrl:not(.imm-play), .imm-mute-btn {
+  width: 48px;
+  height: 44px;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--player-on-art);
+}
+.imm-ctrl:not(.imm-play) svg, .imm-mute-btn svg { width: 26px; height: 26px; }
+.imm-ctrl.imm-ctrl-sm svg { width: 20px; height: 20px; }
+.imm-ctrl.js-shuffle-btn, .imm-ctrl.js-repeat-btn { color: color-mix(in srgb, var(--player-on-art) 62%, transparent); }
+.imm-ctrl.active, .imm-ctrl.js-shuffle-btn.active, .imm-ctrl.js-repeat-btn.active {
+  color: var(--player-on-art);
+  background: color-mix(in srgb, var(--player-on-art) 14%, transparent);
+}
+.imm-ctrl:hover, .imm-mute-btn:hover { background: color-mix(in srgb, var(--player-on-art) 10%, transparent); color: var(--player-on-art); }
+.imm-ctrl:active { transform: none; background: color-mix(in srgb, var(--player-on-art) 6%, transparent); }
+.imm-play { width: 72px; height: 64px; border-radius: 8px; }
+.imm-play svg { width: 40px; height: 40px; }
+
+/* ── Álbumes y artistas ────────────────────────────────────────── */
+/* Como las colecciones de Fotos y Reproductor multimedia: la carátula es la
+   tarjeta (radio 8, filo fino), y al señalar sube 2 px con sombra de
+   flyout; el desplazamiento de 4 px y el escalado al pulsar de antes eran
+   movimiento de iOS. */
+.album-card { border-radius: 8px; transition: transform var(--d-panel) var(--ease-out); }
+.album-card img, .album-card-ph {
+  border-radius: 8px;
+  outline: 1px solid var(--win-card-stroke);
+  outline-offset: -1px;
+  transition: box-shadow var(--d-panel) var(--ease-out);
+}
+.album-card-info { padding: 8px 2px 4px; }
+.album-card-name, .artist-card-name { font-size: 14px; line-height: 20px; font-weight: 600; }
+.album-card-artist, .artist-card-count { font-size: 12px; line-height: 16px; color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) {
+  .album-card:hover { transform: translateY(-2px); }
+  .album-card:hover :is(img, .album-card-ph) { box-shadow: var(--sh-pop); }
+}
+.album-card:active { transform: none; }
+.album-card:active :is(img, .album-card-ph) { opacity: .85; }
+
+/* Artistas: tarjeta de WinUI (fondo y filo de Card) y PersonPicture con
+   iniciales sobre relleno neutro; los círculos de acento macizos, uno por
+   artista sin foto, convertían la cuadrícula en una pared verde. */
+.artist-grid { align-items: stretch; gap: 12px; }
+.artist-card {
+  border-radius: 8px;
+  padding: 16px 12px 14px;
+  background: var(--win-card);
+  border: 1px solid var(--win-card-stroke);
+  box-shadow: none;
+  transition: background var(--d-hover) linear;
+}
+button.artist-card { border: 1px solid var(--win-card-stroke); }
+@media (hover: hover) and (pointer: fine) {
+  .artist-card:hover { transform: none; background: var(--hover); }
+}
+.artist-card:active { transform: none; background: var(--active); }
+.artist-card-avatar {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 10px;
+  background: var(--win-fill-2);
+  border: 1px solid var(--win-card-stroke);
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 600;
+}
+.artist-card-name { overflow-wrap: break-word; text-wrap: balance; }
+
+/* ── Letra sincronizada ────────────────────────────────────────── */
+/* La letra ya iba línea a línea con la actual encendida; aquí gana sitio y
+   tipografía. Con la letra abierta, su columna es la mayor (con 22rem como
+   máximo cabían tres o cuatro palabras por línea) y el texto va en Segoe UI
+   Variable Display, el corte para tamaños grandes. Por debajo de 960 px
+   manda la composición apilada de style.css. */
+@media (min-width: 961px) {
+  .imm-body:has(> .lyrics-panel.active) {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 1.25fr);
+    max-width: 88rem;
+  }
+}
+.lyric-line {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(22px, 2.5vw, 40px);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  padding: 10px 12px;
+  border-radius: var(--control-radius);
+}
+button.lyric-line:hover { background: color-mix(in srgb, var(--player-on-art) 8%, transparent); }
+.lyrics-download {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--player-on-art) 14%, transparent);
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--player-on-art) 8%, transparent);
+  font-size: 14px;
+}
+.lyrics-download:hover:not(:disabled) { background: color-mix(in srgb, var(--player-on-art) 14%, transparent); }
+/* En claro el relleno de control casi blanco desaparecía sobre la tarjeta:
+   el neutro de 6 % de negro es el de PersonPicture en tema claro. */
+.light-mode .artist-card-avatar { background: rgba(0, 0, 0, .06); }
+
+/* ── Zonas de clic ─────────────────────────────────────────────── */
+/* Medido con elementFromPoint en la vista previa (1100×700):
+   - El volumen respondía solo en su raíl: 88×4 px. El ::before amplía la
+     zona a 32 px de alto sin mover nada; cuenta como parte del elemento
+     para el puntero, así que el arrastre que ya maneja el JS no cambia.
+   - El progreso se quedó en 14 px al afinar la barra; la entrada invisible
+     que recibe el puntero vuelve a 24, centrada en la línea.
+   - La búsqueda solo enfocaba en los 19 px de alto del <input>: el resto
+     de la caja era decorado. Ahora el campo llena la caja. */
+.pb-vol-track:not(.vertical)::before {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
+}
+.player-bar .pb-prog-range { height: 24px; }
+.sb-search-wrap { cursor: text; }
+.sb-search { align-self: stretch; }
+
+/* Ajustes, fijo al pie del panel como los FooterMenuItems: con varias
+   listas fijadas quedaba al final del scroll, fuera de la vista. */
+.sidebar .sb-card:last-child {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: var(--bg);
+}
+
+/* ── Panel plegado: carril de iconos ───────────────────────────── */
+/* El modo compacto de NavigationView: 48 px con los glifos y las portadas
+   de las listas fijadas, y el nombre al señalar (title). La búsqueda se
+   queda en Ctrl+F. Por debajo de 721 px el panel flota y se oculta entero. */
+@media (min-width: 721px) {
+  #app .sidebar.collapsed {
+    width: 48px;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sidebar.collapsed .sidebar-scroll { padding-inline: 4px; scrollbar-width: none; }
+  .sidebar.collapsed :is(.sb-search-wrap, .sb-section-title, .sb-pl-name, .sb-pl-dot) { display: none; }
+  .sidebar.collapsed :is(.sb-item, .sb-pl-item) {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+  .sidebar.collapsed .sb-card + .sb-card::before { inset-inline: 4px; }
+  #app:not(:has(#view-settings.active)):has(.sidebar.collapsed) .main-content {
+    margin-inline-start: 48px;
+    border-left: 1px solid var(--win-card-stroke);
+    border-top-left-radius: 8px;
+  }
+}
+
+/* ── Cabeceras de álbum y artista ──────────────────────────────── */
+/* Tarjeta con la carátula como protagonista: 200 px con sombra, título en
+   Display y un degradado del color de la portada (--ad-tinte, lo calcula
+   showAlbumDetail) que antes iba al 18 % y apenas se veía. */
+.album-detail-header, .artist-detail-header {
+  gap: 28px;
+  padding: 24px;
+  margin: 24px 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--win-card-stroke);
+  background: var(--win-card);
+  box-shadow: none;
+}
+.album-detail-header {
+  background:
+    linear-gradient(110deg, rgba(var(--ad-tinte, 128, 128, 128), .42), rgba(var(--ad-tinte, 128, 128, 128), .1) 55%, transparent),
+    var(--win-card);
+}
+.light-mode .album-detail-header {
+  background:
+    linear-gradient(110deg, rgba(var(--ad-tinte, 128, 128, 128), .28), rgba(var(--ad-tinte, 128, 128, 128), .06) 55%, transparent),
+    var(--win-card);
+}
+.ad-art-wrap {
+  width: clamp(140px, 15vw, 200px);
+  height: clamp(140px, 15vw, 200px);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .2);
+}
+.art-avatar-lg {
+  width: clamp(140px, 15vw, 200px);
+  height: clamp(140px, 15vw, 200px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  background: var(--win-fill-2);
+  color: var(--text);
+  font-size: 56px;
+}
+.ad-type { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
+.ad-title {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.15;
+  font-weight: 600;
+  margin: 4px 0 6px;
+  text-wrap: balance;
+}
+.ad-meta { font-size: 14px; line-height: 20px; margin-bottom: 16px; }
+.ad-actions { gap: 8px; }
+
+/* ── Estados vacíos ────────────────────────────────────────────── */
+/* El glifo en un círculo neutro de 80 px, título Subtitle y el texto
+   en secundario, como las páginas vacías de las apps de Windows 11. */
+.empty-state { gap: 4px; text-align: center; padding: 32px 24px 64px; }
+.empty-art {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--win-fill-2);
+  border: 1px solid var(--win-card-stroke);
+  color: var(--text-2);
+  opacity: 1;
+}
+.empty-art svg { width: 36px; height: 36px; }
+.empty-title { font-size: 20px; line-height: 28px; font-weight: 600; }
+.empty-sub { font-size: 14px; line-height: 20px; max-width: 36ch; margin-bottom: 16px; }
+.light-mode .empty-art { background: rgba(0, 0, 0, .04); }
+.qp-empty { padding: 48px 24px; font-size: 14px; }
+
+/* ── Inicio ────────────────────────────────────────────────────── */
+/* «Continuar escuchando»: botón de acento redondo de 44 px que reacciona
+   con el color, no con el escalado ni el brillo. */
+.resume-card { border-radius: 8px; padding: 16px; }
+.resume-play {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-bottom-color: rgba(0, 0, 0, .14);
+  transition: background var(--d-hover) linear;
+}
+.resume-play svg { width: 20px; height: 20px; }
+.resume-play:hover { filter: none; background: color-mix(in srgb, var(--accent) 90%, transparent); }
+.resume-play:active { transform: none; background: color-mix(in srgb, var(--accent) 80%, transparent); }
+
+/* ── Vista de una lista ────────────────────────────────────────── */
+/* La cabecera se pliega al hacer scroll (style.css interpola con
+   --pl-collapse); aquí solo cambian los radios a los de WinUI, de 8 a 4 al
+   plegarse, y el filo de tarjeta. El fondo sigue siendo opaco: la cabecera
+   es sticky y por debajo pasan las filas. */
+#view-playlist .pl-banner .pl-header {
+  border-radius: calc(8px - 4px * var(--pl-collapse));
+  border: 1px solid var(--win-card-stroke);
+  box-shadow: none;
+}
+#view-playlist .pl-banner .pl-cover { border-radius: calc(8px - 4px * var(--pl-collapse)); }
+.pl-banner .pl-header-info .view-title {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+}
+
+/* Lista / cuadrícula / densidad: SegmentedControl, con el indicador como
+   relleno de capa y sin sombra ni escalado. */
+.pl-view-toggle {
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--control-radius);
+  background: var(--win-fill-2);
+  border: 1px solid var(--win-card-stroke);
+}
+.pl-view-btn {
+  width: 32px;
+  height: 28px;
+  border-radius: 3px;
+  transition: background var(--d-hover) linear, color var(--d-hover) linear;
+}
+.pl-view-btn svg { width: 16px; height: 16px; }
+.pl-view-btn:hover { background: var(--hover); color: var(--text); }
+.pl-view-btn:active { transform: none; background: var(--active); }
+.pl-view-btn.active { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--win-card-stroke); }
+
+/* ── Vídeo en pantalla completa ────────────────────────────────── */
+/* Los mismos botones sutiles del resto del reproductor, con radio de
+   control en vez de píldoras, y el menú de calidad como MenuFlyout
+   (radio 8, filas de 4 y la marca de Fluent en vez del ✓ de texto). */
+.imm-video-expand, .video-ampliado .imm-video-expand { border-radius: var(--control-radius); }
+.imm-video-transport button { border-radius: var(--control-radius); }
+.video-ampliado .imm-video-transport button { border-radius: var(--control-radius); background: rgb(255 255 255 / .1); }
+.video-ampliado .imm-video-transport button:hover { background: rgb(255 255 255 / .18); }
+.video-ampliado #immVideoPlay { border-radius: 50%; }
+.imm-video-quality-menu {
+  padding: 4px;
+  border-radius: 8px;
+  border-color: rgb(255 255 255 / .1);
+  background: #2c2c2c;
+}
+.imm-video-transport .imm-video-quality-menu button {
+  min-height: 32px;
+  padding: 6px 12px;
+  margin-block: 2px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+}
+.imm-video-quality-menu button[aria-checked="true"]::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.53033 12.9697C4.23744 12.6768 3.76256 12.6768 3.46967 12.9697C3.17678 13.2626 3.17678 13.7374 3.46967 14.0303L7.96967 18.5303C8.26256 18.8232 8.73744 18.8232 9.03033 18.5303L20.0303 7.53033C20.3232 7.23744 20.3232 6.76256 20.0303 6.46967C19.7374 6.17678 19.2626 6.17678 18.9697 6.46967L8.5 16.9393L4.53033 12.9697Z" fill="%23000"/></svg>') center / 16px no-repeat;
+  mask: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.53033 12.9697C4.23744 12.6768 3.76256 12.6768 3.46967 12.9697C3.17678 13.2626 3.17678 13.7374 3.46967 14.0303L7.96967 18.5303C8.26256 18.8232 8.73744 18.8232 9.03033 18.5303L20.0303 7.53033C20.3232 7.23744 20.3232 6.76256 20.0303 6.46967C19.7374 6.17678 19.2626 6.17678 18.9697 6.46967L8.5 16.9393L4.53033 12.9697Z" fill="%23000"/></svg>') center / 16px no-repeat;
+}
+
+/* ── Estadísticas ──────────────────────────────────────────────── */
+/* Las mismas tarjetas que Ajustes y «Continuar escuchando». */
+.stats-hero, .stats-card {
+  background: var(--win-card);
+  border: 1px solid var(--win-card-stroke);
+  box-shadow: none;
+}
+.stats-periodo button[aria-checked="true"] { box-shadow: 0 0 0 1px var(--win-card-stroke); }

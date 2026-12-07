@@ -316,10 +316,24 @@ function pintarTransferenciasYoutube(id) {
     $('youtubeTransfersLabel').textContent = resumen;
   }
   pintarPaginaDescargas();
+  pintarProgresoBarraTareas(trabajos);
   if (!id) return;
   for (const fila of document.querySelectorAll(`[data-youtube-id="${CSS.escape(id)}"]`)) {
     pintarDescargaPista(fila, descargasYoutube.get(id)?.avance);
   }
+}
+
+// Progreso en el icono de la barra de tareas de Windows: la media de las
+// descargas pendientes (las de la cola cuentan como 0). Solo se manda cuando
+// cambia el número; cada aviso de yt-dlp sería una llamada al backend.
+let progresoBarraTareas = null;
+function pintarProgresoBarraTareas(trabajos) {
+  const porcentaje = trabajos.length
+    ? Math.floor(trabajos.reduce((suma, trabajo) => suma + (porcentajeDescarga(trabajo.avance) || 0), 0) / trabajos.length)
+    : null;
+  if (porcentaje === progresoBarraTareas) return;
+  progresoBarraTareas = porcentaje;
+  invoke('progreso_barra_tareas', { porcentaje }).catch(() => { });
 }
 
 function ejecutarDescargasYoutube() {

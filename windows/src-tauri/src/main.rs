@@ -5,6 +5,8 @@ mod youtube;
 mod audio_output;
 mod programa;
 mod updater;
+#[cfg(windows)]
+mod windows_medios;
 
 use std::fs;
 use std::path::PathBuf;
@@ -81,18 +83,143 @@ fn load_state() -> serde_json::Value {
 /// volvía al estado de fábrica, sin listas ni carpetas.
 #[tauri::command]
 async fn save_state(state: serde_json::Value) -> Result<(), String> {
+    escribir_json(config_path(), state).await
+}
+
+async fn escribir_json(p: PathBuf, valor: serde_json::Value) -> Result<(), String> {
     // Dos guardados seguidos escribirían el mismo temporal a la vez.
     static GUARDANDO: std::sync::Mutex<()> = std::sync::Mutex::new(());
     tauri::async_runtime::spawn_blocking(move || {
         let _turno = GUARDANDO.lock().map_err(|e| e.to_string())?;
-        let p = config_path();
         let tmp = p.with_extension("json.tmp");
-        let s = serde_json::to_string(&state).map_err(|e| e.to_string())?;
+        let s = serde_json::to_string(&valor).map_err(|e| e.to_string())?;
         fs::write(&tmp, s).map_err(|e| e.to_string())?;
         fs::rename(&tmp, &p).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// Las estadísticas van en su propio archivo: crecen con cada mes de escucha y
+// state.json se reescribe varias veces por cambio de pista (ver
+// estado-sin-caratulas: a 157 MB cada guardado costaba 0,6 s).
+fn stats_path() -> PathBuf {
+    config_path().with_file_name("stats.json")
+}
+
+/// `null` si aún no hay estadísticas. Un archivo ilegible es un error y no un
+/// `null`: el frontend empezaría de cero y al guardar borraría lo que hubiera.
+#[tauri::command]
+fn load_stats() -> Result<serde_json::Value, String> {
+    match fs::read_to_string(stats_path()) {
+        Ok(s) => serde_json::from_str(&s).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::Value::Null),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct PistaM3u {
+    path: String,
+    title: Option<String>,
+    artist: Option<String>,
+    duration: Option<f64>,
+}
+
+/// M3U8 (UTF-8) con rutas absolutas: las relativas solo valen si la lista se
+/// guarda junto a la música, y aquí va donde diga el usuario.
+#[tauri::command]
+async fn exportar_m3u(ruta: String, pistas: Vec<PistaM3u>) -> Result<(), String> {
+    let mut texto = String::from("#EXTM3U\n");
+    for pista in &pistas {
+        let nombre = std::path::Path::new(&pista.path)
+            .file_stem()
+            .map(|n| n.to_string_lossy());
+        let titulo = match (&pista.artist, &pista.title) {
+            (Some(artista), Some(titulo)) => format!("{artista} - {titulo}"),
+            (None, Some(titulo)) => titulo.to_owned(),
+            _ => nombre.unwrap_or_default().into_owned(),
+        };
+        let segundos = pista.duration.map_or(-1, |d| d.round() as i64);
+        texto += &format!(
+            "#EXTINF:{segundos},{}\n{}\n",
+            titulo.replace('\n', " "),
+            pista.path
+        );
+    }
+    tauri::async_runtime::spawn_blocking(move || fs::write(&ruta, texto))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+struct ListaM3u {
+    nombre: String,
+    pistas: Vec<String>,
+    perdidas: usize,
+}
+
+/// Devuelve solo las pistas que existen; el resto se cuentan para avisar.
+#[tauri::command]
+async fn importar_m3u(ruta: String) -> Result<ListaM3u, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ruta = PathBuf::from(ruta);
+        let bytes = fs::read(&ruta).map_err(|e| e.to_string())?;
+        // Una .m3u en Latin-1 con tildes da rutas que no existen y cuentan
+        // como perdidas; las .m3u8 son UTF-8 por definición.
+        let texto = String::from_utf8_lossy(&bytes);
+        let base = ruta.parent().unwrap_or(std::path::Path::new(""));
+        let mut pistas = Vec::new();
+        let mut perdidas = 0;
+        for linea in texto
+            .lines()
+            .map(|l| l.trim_start_matches('\u{feff}').trim())
+        {
+            if linea.is_empty() || linea.starts_with('#') {
+                continue;
+            }
+            let linea = match linea.strip_prefix("file://") {
+                Some(resto) => decode_component(resto),
+                None if linea.contains("://") => {
+                    perdidas += 1;
+                    continue;
+                }
+                None => linea.to_owned(),
+            };
+            // file:///C:/… deja una barra delante de la letra de unidad.
+            let linea = match linea.strip_prefix('/') {
+                Some(resto) if cfg!(windows) && resto.as_bytes().get(1) == Some(&b':') => {
+                    resto.to_owned()
+                }
+                _ => linea,
+            };
+            // join con una ruta absoluta la toma tal cual; con una relativa
+            // la resuelve desde la carpeta de la lista.
+            let pista = base.join(&linea);
+            if pista.is_file() {
+                pistas.push(pista.to_string_lossy().into_owned());
+            } else {
+                perdidas += 1;
+            }
+        }
+        let nombre = ruta
+            .file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        Ok(ListaM3u {
+            nombre,
+            pistas,
+            perdidas,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_stats(stats: serde_json::Value) -> Result<(), String> {
+    escribir_json(stats_path(), stats).await
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -655,14 +782,18 @@ fn read_audio_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-// MPRIS es D-Bus y en Windows no hay bus. El front sigue llamando a estos
-// comandos en cada cambio de estado, así que existen y no hacen nada; el
-// equivalente sería SMTC, que necesita la dependencia `windows`.
+// Mismo comando que en Linux, pero en vez de un servidor MPRIS alimenta el
+// panel multimedia de Windows (windows_medios.rs).
 #[tauri::command]
 fn mpris_publish(state: serde_json::Value) {
+    #[cfg(windows)]
+    windows_medios::publicar(state);
+    #[cfg(not(windows))]
     let _ = state;
 }
 
+// El panel de Windows no tiene «me gusta»: el comando existe porque el front
+// lo llama igual que en Linux.
 #[tauri::command]
 fn mpris_favorite(path: String, value: bool) {
     let _ = (path, value);
@@ -811,6 +942,8 @@ fn bookos_language() -> Option<String> {
 fn main() {
     log::set_logger(&LOGGER).ok();
     log::set_max_level(log::LevelFilter::Debug);
+    #[cfg(windows)]
+    windows_medios::declarar_identidad();
 
     if let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") {
         if let Ok(addr) = listener.local_addr() {
@@ -840,6 +973,10 @@ fn main() {
             bookos_palette_css,
             load_state,
             save_state,
+            load_stats,
+            save_stats,
+            exportar_m3u,
+            importar_m3u,
             read_track_meta,
             read_audio_quality,
             audio_output::read_audio_output,
@@ -872,23 +1009,56 @@ fn main() {
             updater::version_app,
             updater::buscar_actualizacion,
             updater::instalar_actualizacion,
+            #[cfg(windows)]
+            windows_medios::mostrar_snap_layouts,
+            #[cfg(windows)]
+            windows_medios::progreso_barra_tareas,
+            #[cfg(windows)]
+            windows_medios::avisar_cambio_de_cancion,
         ])
         .setup(|app| {
             bookos_activity::listen(app.handle().clone(), "com.bookos.player");
+            // Sin panel multimedia la app sigue sirviendo: se apunta y se sigue.
+            #[cfg(windows)]
+            if let Err(e) = windows_medios::iniciar(app.handle()) {
+                log::error!("no se pudo conectar con el panel multimedia de Windows: {e}");
+            }
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
 
-// ── Color dinámico ───────────────────────────────────────────────────────
-// La paleta la genera BookOS Settings desde el fondo de pantalla y la deja en
-// ~/.config/bookos/palette.css. Aquí solo se lee: quien tiñe es la hoja, que
-// el cliente bookos-palette.js inyecta al final de <head>.
+// ── Color de acento ──────────────────────────────────────────────────────
+// En Windows no hay BookOS Settings que genere paleta: el acento es el del
+// sistema. Se entrega con el mismo contrato que la paleta de BookOS (una hoja
+// con --blue que bookos-palette.js mete al final de <head>), así el frontend
+// no distingue de dónde viene. Sin la clave (Windows Server, perfiles
+// restringidos) la hoja va vacía y winui.css usa el azul de fábrica.
 #[tauri::command]
 fn bookos_palette_css() -> String {
-    std::env::var("HOME").ok()
-        .map(|h| std::path::Path::new(&h).join(".config/bookos/palette.css"))
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .unwrap_or_default()
+    acento_del_sistema().unwrap_or_default()
+}
+
+/// `AccentPalette` son ocho colores RGBA de claro a oscuro. WinUI pinta con
+/// AccentLight2 (el 1) sobre fondo oscuro y con AccentDark1 (el 4) sobre
+/// claro: el acento base no llega a 4.5:1 de contraste en ninguno de los dos.
+fn acento_del_sistema() -> Option<String> {
+    let salida = programa::orden("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent",
+            "/v",
+            "AccentPalette",
+        ])
+        .output()
+        .ok()?;
+    let texto = String::from_utf8_lossy(&salida.stdout);
+    let hex = texto.split_whitespace().skip_while(|t| *t != "REG_BINARY").nth(1)?;
+    let color = |i: usize| hex.get(i * 8..i * 8 + 6);
+    Some(format!(
+        ":root{{--blue:#{}}}:root.dark-mode{{--blue:#{}}}",
+        color(4)?,
+        color(1)?
+    ))
 }

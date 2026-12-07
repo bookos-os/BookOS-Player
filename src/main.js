@@ -107,6 +107,10 @@ const TRADUCCIONES = {
     favEmptySub: 'Toca el corazón de una canción para guardarla aquí',
     queueTitle: 'Cola', queueNext: 'A continuación', queueMoved: 'Canción movida en la cola', queueRemoved: 'Canción quitada de la cola', lyricsFollow: 'Seguir letra', queueEmpty: 'Nada en cola',
     importFiles: 'Importar canciones',
+    rescan: 'Actualizar biblioteca', rescanDone: n => n ? `Biblioteca actualizada: ${n} canción${n !== 1 ? 'es' : ''} nueva${n !== 1 ? 's' : ''}` : 'Biblioteca actualizada: nada nuevo',
+    m3uExport: 'Exportar como M3U', m3uImport: 'Importar lista M3U', m3uExported: n => `Lista exportada con ${n} canción${n !== 1 ? 'es' : ''}`,
+    m3uImported: (n, perdidas) => `${n} canción${n !== 1 ? 'es' : ''} importada${n !== 1 ? 's' : ''}` + (perdidas ? ` · ${perdidas} no encontrada${perdidas !== 1 ? 's' : ''}` : ''),
+    m3uNothing: 'No se encontró ninguna canción de esa lista', m3uError: 'No se pudo leer o escribir la lista', m3uUntitled: 'Lista importada',
     filterPlaceholder: 'Filtrar…', noResults: 'Sin resultados',
     trackFailed: 'No se pudo reproducir', noAlbum: 'Canciones sueltas', favOn: 'Añadida a Me gusta', favOff: 'Quitada de Me gusta',
     changeCover: 'Cambiar',
@@ -256,6 +260,10 @@ const TRADUCCIONES = {
     favEmptySub: 'Tap the heart on a song to save it here',
     queueTitle: 'Queue', queueNext: 'Up next', queueMoved: 'Song moved in the queue', queueRemoved: 'Song removed from the queue', lyricsFollow: 'Follow lyrics', queueEmpty: 'Nothing queued',
     importFiles: 'Import songs',
+    rescan: 'Refresh library', rescanDone: n => n ? `Library refreshed: ${n} new song${n !== 1 ? 's' : ''}` : 'Library refreshed: nothing new',
+    m3uExport: 'Export as M3U', m3uImport: 'Import M3U playlist', m3uExported: n => `Playlist exported with ${n} song${n !== 1 ? 's' : ''}`,
+    m3uImported: (n, missing) => `${n} song${n !== 1 ? 's' : ''} imported` + (missing ? ` · ${missing} not found` : ''),
+    m3uNothing: 'None of the songs in that playlist were found', m3uError: 'The playlist could not be read or written', m3uUntitled: 'Imported playlist',
     filterPlaceholder: 'Filter…', noResults: 'No results',
     trackFailed: 'Couldn’t play', noAlbum: 'Loose tracks', favOn: 'Added to Liked', favOff: 'Removed from Liked',
     changeCover: 'Change',
@@ -702,7 +710,11 @@ async function scanAll() {
   const perFolder = await Promise.all(
     state.music_folders.map(f => invoke('scan_folder', { folder: f }).catch(() => []))
   );
+  // Al volver a escanear se conservan las carátulas ya leídas: sin esto
+  // loadCovers() las pedía todas otra vez.
+  const portadasPrevias = new Map(library.map(pista => [pista.path, pista.cover]));
   library = perFolder.flat();
+  for (const pista of library) pista.cover ||= portadasPrevias.get(pista.path);
   const seen = new Set();
   library = library.filter(t => { if (seen.has(t.path)) return false; seen.add(t.path); return true; });
   // Pistas importadas sueltas (fuera de cualquier carpeta registrada) —
@@ -886,6 +898,7 @@ function showView(name) {
   if (name === 'home') renderHome();
   if (name === 'library') renderListasBiblioteca();
   if (name === 'downloads') pintarPaginaDescargas();
+  if (name === 'stats') renderEstadisticas();
   if (abreAjustes) {
     mostrarCategoriaAjustes(null);
     $('settingsTitle').focus({ preventScroll: true });
@@ -934,6 +947,7 @@ function pushHistory(track) {
   state.history = state.history.filter(t => t.path !== track.path);
   state.history.unshift({ path: track.path, title: track.title, artist: track.artist, album: track.album, cover: track.cover, duration: track.duration, played_at: Date.now() });
   state.history = state.history.slice(0, 30);
+  reiniciarEscucha();
   saveState();
 }
 
@@ -1498,6 +1512,8 @@ function showPlaylistView(id) {
   const espejo = !!pl.youtube;
   $('plHeaderLabel').hidden = !espejo;
   $('plImportBtn').hidden = espejo;
+  $('plExportBtn').hidden = espejo;
+  $('plExportBtn').disabled = !pl.tracks.length;
   $('youtubeSyncBtn').hidden = !espejo;
   $('youtubeStatus').hidden = !espejo;
   $('deletePlBtn').hidden = !!pl.youtube?.account;
@@ -2202,7 +2218,7 @@ async function preloadNext(idx) {
 // Llamado desde 'timeupdate' del elemento activo (~4 veces por segundo).
 function maybeCrossfade() {
   const secs = Number(state.crossfade) || 0;
-  if (!secs || crossfading || _loading) return;
+  if (!secs || crossfading || _loading || temporizadorBloqueaFundido()) return;
   const dur = audio.duration;
   if (!dur || !isFinite(dur)) return;
 
@@ -2642,7 +2658,6 @@ function bounceCtrl(btn, dir) {
 function playNext() {
   bounceCtrl($('nextBtn'), 'next'); bounceCtrl($('immNext'), 'next');
   if (!state.queue.length) return;
-  if (state.repeat === 'one') { audio.currentTime = 0; audio.play(); return; }
   let n = state.current_index + 1;
   if (n >= state.queue.length) { if (state.repeat === 'all') n = 0; else return; }
   playIndex(n);
@@ -2687,10 +2702,18 @@ document.addEventListener('visibilitychange', sincronizarAvanceProgreso);
   el.addEventListener('seeked', () => { if (el === audio) guardarPosicion(); });
   // El elemento que se apaga en un crossfade también emite 'ended': si no se
   // filtrara, saltaría DOS pistas.
-  el.addEventListener('ended', () => { if (el === audio) playNext(); });
+  el.addEventListener('ended', () => {
+    if (el !== audio) return;
+    if (pararAlTerminarPista()) return;
+    // Repetir una solo aplica al terminar sola la pista; el botón Siguiente
+    // sí salta a la siguiente (como en Spotify o Apple Music).
+    if (state.repeat === 'one') { reiniciarEscucha(); audio.currentTime = 0; audio.play(); return; }
+    playNext();
+  });
   el.addEventListener('timeupdate', () => {
     if (el !== audio) return;
     updateProgress();
+    registrarEscucha();
     maybeCrossfade();
     if (Date.now() - lastPositionSave > 5000) guardarPosicion();
   });
@@ -2901,7 +2924,7 @@ document.querySelectorAll('.js-repeat-btn').forEach(btn => btn.addEventListener(
 // ── Window ─────────────────────────────────────────────────────────────────
 $('closeBtn').addEventListener('click', async () => {
   guardarPosicion();
-  await flushState();
+  await Promise.all([flushState(), guardarEstadisticas()]);
   appWindow.close();
 });
 $('minBtn').addEventListener('click', () => appWindow.minimize());
@@ -3266,6 +3289,71 @@ async function importFiles(playlistId) {
 }
 
 $('importFilesBtn').addEventListener('click', () => importFiles(null));
+
+// Lo que se copia o se descarga fuera de la app no aparecía hasta reiniciar:
+// el escaneo solo corría al arrancar y al cambiar de carpetas.
+$('rescanBtn').addEventListener('click', async () => {
+  const boton = $('rescanBtn');
+  boton.disabled = true;
+  const antes = new Set(library.map(pista => pista.path));
+  try {
+    await scanAll();
+  } finally {
+    boton.disabled = false;
+  }
+  mostrarAvisoCtx(T.rescanDone(library.filter(pista => !antes.has(pista.path)).length));
+});
+
+// ── Listas M3U ─────────────────────────────────────────────────────────────
+const FILTRO_M3U = [{ name: 'M3U', extensions: ['m3u8', 'm3u'] }];
+
+$('plExportBtn').addEventListener('click', async () => {
+  const lista = state.playlists.find(pl => pl.id === activePlaylistId);
+  if (!lista) return;
+  const nombre = lista.name.replace(/[\\/:*?"<>|]/g, '_');
+  const ruta = await elegirRuta('save', { defaultPath: `${nombre}.m3u8`, filters: FILTRO_M3U }).catch(() => null);
+  if (!ruta) return;
+  const porRuta = new Map(library.map(pista => [pista.path, pista]));
+  const pistas = lista.tracks.map(path => {
+    const pista = porRuta.get(path);
+    return { path, title: pista?.title, artist: pista?.artist, duration: pista?.duration };
+  });
+  try {
+    await invoke('exportar_m3u', { ruta, pistas });
+    mostrarAvisoCtx(T.m3uExported(pistas.length));
+  } catch (error) {
+    console.error('No se pudo exportar la lista', error);
+    mostrarAvisoCtx(T.m3uError);
+  }
+});
+
+$('libraryImportM3uBtn').addEventListener('click', async () => {
+  const ruta = await elegirRuta('open', { multiple: false, directory: false, filters: FILTRO_M3U }).catch(() => null);
+  if (!ruta) return;
+  let leida;
+  try {
+    leida = await invoke('importar_m3u', { ruta });
+  } catch (error) {
+    console.error('No se pudo importar la lista', error);
+    mostrarAvisoCtx(T.m3uError);
+    return;
+  }
+  if (!leida.pistas.length) { mostrarAvisoCtx(T.m3uNothing); return; }
+  const porRuta = new Map(library.map(pista => [pista.path, pista]));
+  for (const path of leida.pistas) {
+    if (porRuta.has(path)) continue;
+    const pista = await invoke('read_track_meta', { path }).catch(() => ({ path }));
+    if (pista.cover) pista.cover = await makeThumb(pista.cover);
+    porRuta.set(path, pista);
+    registrarPistaImportada(pista);
+  }
+  const lista = normalizePlaylist({ id: uid(), name: leida.nombre || T.m3uUntitled, tracks: [...new Set(leida.pistas)] });
+  state.playlists.push(lista);
+  updatePlaylistNav();
+  await flushState();
+  abrirLista(lista.id);
+  mostrarAvisoCtx(T.m3uImported(leida.pistas.length, leida.perdidas));
+});
 $('plImportBtn').addEventListener('click', () => importFiles(activePlaylistId));
 
 function renderFolders() {
@@ -3490,8 +3578,8 @@ function prepararAccionesVista(id, elementos) {
     if (evento.target.closest('button')) menu.hidePopover();
   });
 }
-prepararAccionesVista('view-songs', [$('importFilesBtn'), $('addFolderBtn')]);
-prepararAccionesVista('view-library', [$('libraryLinkBtn')]);
+prepararAccionesVista('view-songs', [$('importFilesBtn'), $('addFolderBtn'), $('rescanBtn')]);
+prepararAccionesVista('view-library', [$('libraryLinkBtn'), $('libraryImportM3uBtn')]);
 prepararAccionesVista('view-playlist', [...document.querySelector('#view-playlist > .view-header .view-actions').children]);
 let anclaCtx;
 let posicionCtx;
@@ -3831,6 +3919,7 @@ function applyTranslations() {
   setSbLabel('[data-view="albums"]', T.albums);
   setSbLabel('[data-view="artists"]', T.artists);
   setSbLabel('[data-view="favorites"]', T.favorites);
+  setSbLabel('[data-view="stats"]', T.stats);
   setSbLabel('[data-view="settings"]', T.settings);
   setSbLabel('[data-view="library"]', T.library);
   $('searchInput').placeholder = T.searchPlaceholder;
@@ -3844,6 +3933,9 @@ function applyTranslations() {
   setLastText('shuffleAllBtn', T.shuffleAll);
   $('importFilesLabel').textContent = T.importFiles;
   $('plImportLabel').textContent = T.importFiles;
+  $('rescanLabel').textContent = T.rescan;
+  $('plExportLabel').textContent = T.m3uExport;
+  $('libraryImportM3uBtn').textContent = T.m3uImport;
   $('plSearchInput').placeholder = T.filterPlaceholder;
   // El click en la portada abre el editor completo, no sólo el selector de imagen
   $('plCoverEditLabel').textContent = T.customize;
@@ -3968,6 +4060,8 @@ function applyTranslations() {
   $('modalCancel').textContent = T.cancel;
   $('modalOk').textContent = T.create;
   traducirDescargas();
+  traducirEstadisticas();
+  traducirTemporizador();
 }
 
 // Cabeceras ordenables de cada vista

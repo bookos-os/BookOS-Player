@@ -1,6 +1,6 @@
 [package]
 name = "bookos-player"
-version = "0.7.2"
+version = "0.7.4"
 description = "BookOS Music Player"
 authors = ["BookOS"]
 edition = "2021"
@@ -36,6 +36,20 @@ windows = { version = "0.61", features = [
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",
     "Win32_UI_Shell_PropertiesSystem",
+    # Panel multimedia, barra de tareas y Snap Layouts (windows_medios.rs).
+    "Data_Xml_Dom",
+    "Foundation",
+    "Media",
+    "Security_Cryptography",
+    "Storage_Streams",
+    "UI_Notifications",
+    "Win32_Globalization",
+    "Win32_System_Registry",
+    "Win32_System_WinRT",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip", "system-proxy"] }
 

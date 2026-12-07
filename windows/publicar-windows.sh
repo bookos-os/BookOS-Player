@@ -96,9 +96,17 @@ echo "==> Compilando y firmando BookOS Player v$VERSION para Windows..."
 cargo tauri build --target x86_64-pc-windows-gnu
 
 NSIS_DIR="src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis"
-EXE_NAME="bookos-player_${VERSION}_x64-setup.exe"
+# Tauri nombra el instalador con productName («BookOS Player», con espacio).
+# GitHub cambia los espacios de los adjuntos por puntos y la URL de
+# latest.json dejaría de coincidir: se publica con guion. La firma es del
+# contenido, así que renombrar no la invalida.
+EXE_NAME="BookOS-Player_${VERSION}_x64-setup.exe"
 EXE_PATH="$NSIS_DIR/$EXE_NAME"
 SIG_PATH="$EXE_PATH.sig"
+if [[ -f "$NSIS_DIR/BookOS Player_${VERSION}_x64-setup.exe" ]]; then
+  mv -f "$NSIS_DIR/BookOS Player_${VERSION}_x64-setup.exe" "$EXE_PATH"
+  mv -f "$NSIS_DIR/BookOS Player_${VERSION}_x64-setup.exe.sig" "$SIG_PATH"
+fi
 MANIFEST_PATH="$NSIS_DIR/latest.json"
 
 if [[ ! -f "$EXE_PATH" ]]; then
