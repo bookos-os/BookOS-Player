@@ -3,6 +3,7 @@
 mod mpris;
 mod bookos_activity;
 mod youtube;
+mod vinculo;
 mod audio_output;
 
 use std::fs;
@@ -180,8 +181,8 @@ async fn importar_m3u(ruta: String) -> Result<ListaM3u, String> {
             // join con una ruta absoluta la toma tal cual; con una relativa
             // la resuelve desde la carpeta de la lista.
             let pista = base.join(&linea);
-            if pista.is_file() {
-                pistas.push(pista.to_string_lossy().into_owned());
+            if pista.is_file() && es_archivo_audio(&pista) {
+                pistas.push(normalizar_ruta_local(&pista));
             } else {
                 perdidas += 1;
             }
@@ -219,11 +220,80 @@ struct TrackMeta {
     genre: Option<String>,
     replay_gain: Option<f64>,
     replay_peak: Option<f64>,
+    album_gain: Option<f64>,
+    album_peak: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct EditableMeta {
+    path: String,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    album_artist: Option<String>,
+    year: Option<u32>,
+    track_number: Option<u32>,
+    genre: Option<String>,
+}
+
+fn save_track_meta_inner(meta: EditableMeta) -> Result<TrackMeta, String> {
+    let ruta = PathBuf::from(&meta.path);
+    if !ruta.is_file() {
+        return Err("El archivo de audio no existe".into());
+    }
+    let mut tagged = Probe::open(&ruta)
+        .map_err(|e| e.to_string())?
+        .read()
+        .map_err(|e| e.to_string())?;
+    let tipo = tagged.file_type();
+    if tagged.primary_tag_mut().is_none() {
+        tagged.insert_tag(lofty::tag::Tag::new(tipo.primary_tag_type()));
+    }
+    let tag = tagged
+        .primary_tag_mut()
+        .ok_or_else(|| "Este formato no admite etiquetas".to_string())?;
+
+    for (valor, clave) in [
+        (meta.title.as_deref(), ItemKey::TrackTitle),
+        (meta.artist.as_deref(), ItemKey::TrackArtist),
+        (meta.album.as_deref(), ItemKey::AlbumTitle),
+        (meta.album_artist.as_deref(), ItemKey::AlbumArtist),
+        (meta.genre.as_deref(), ItemKey::Genre),
+    ] {
+        match valor.map(str::trim).filter(|s| !s.is_empty()) {
+            Some(texto) => {
+                tag.insert_text(clave, texto.to_string());
+            }
+            None => {
+                tag.remove_key(&clave);
+            }
+        }
+    }
+    match meta.year {
+        Some(y) if y > 0 => tag.set_year(y),
+        _ => tag.remove_year(),
+    }
+    match meta.track_number {
+        Some(n) if n > 0 => tag.set_track(n),
+        _ => tag.remove_track(),
+    }
+
+    tagged
+        .save_to_path(&ruta, lofty::config::WriteOptions::default())
+        .map_err(|e| e.to_string())?;
+    Ok(read_track_meta_inner(meta.path, false))
 }
 
 #[tauri::command]
 fn read_track_meta(path: String) -> TrackMeta {
     read_track_meta_inner(path, true)
+}
+
+#[tauri::command]
+async fn save_track_meta(meta: EditableMeta) -> Result<TrackMeta, String> {
+    tauri::async_runtime::spawn_blocking(move || save_track_meta_inner(meta))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -323,17 +393,33 @@ fn calidad_de(path: &str) -> mpris::Calidad {
 async fn read_local_lyrics(path: PathBuf) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use std::io::{ErrorKind, Read};
-        let archivo = match fs::File::open(path.with_extension("lrc")) {
-            Ok(archivo) => archivo,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        match fs::File::open(path.with_extension("lrc")) {
+            Ok(archivo) => {
+                let mut letra = String::new();
+                archivo
+                    .take(1024 * 1024)
+                    .read_to_string(&mut letra)
+                    .map_err(|error| error.to_string())?;
+                if !letra.trim().is_empty() {
+                    return Ok(Some(letra));
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => return Err(error.to_string()),
-        };
-        let mut letra = String::new();
-        archivo
-            .take(1024 * 1024)
-            .read_to_string(&mut letra)
-            .map_err(|error| error.to_string())?;
-        Ok(Some(letra))
+        }
+        // Si no hay .lrc aparte, aprovechamos la letra incrustada (USLT / LYRICS) si existe.
+        if let Ok(tagged) = Probe::open(&path).and_then(|p| p.read()) {
+            let embebida = tagged.tags().iter().find_map(|tag| {
+                tag.get_string(&ItemKey::Lyrics)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            });
+            if embebida.is_some() {
+                return Ok(embebida);
+            }
+        }
+        Ok(None)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -414,6 +500,8 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
         genre: None,
         replay_gain: None,
         replay_peak: None,
+        album_gain: None,
+        album_peak: None,
     };
 
     // Filename fallback for title
@@ -439,6 +527,8 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
         };
         meta.replay_gain = valor(ItemKey::ReplayGainTrackGain);
         meta.replay_peak = valor(ItemKey::ReplayGainTrackPeak);
+        meta.album_gain = valor(ItemKey::ReplayGainAlbumGain);
+        meta.album_peak = valor(ItemKey::ReplayGainAlbumPeak);
 
         if let Some(tag) = tagged.primary_tag() {
             meta.title = tag.get_string(&ItemKey::TrackTitle).map(str::to_string);
@@ -476,6 +566,119 @@ fn read_track_meta_inner(path: String, with_cover: bool) -> TrackMeta {
 
 const AUDIO_EXTS: [&str; 10] = ["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav", "wv", "ape", "mpc"];
 
+fn es_archivo_audio(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| AUDIO_EXTS.contains(&e.to_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+struct RutaInicial {
+    path: String,
+    is_dir: bool,
+}
+
+// Solo quita `.` y `..` sobre el texto: scan_folder guarda las rutas tal cual
+// salen de WalkDir, y canonicalize resolvía enlaces simbólicos y unidades de
+// red (`Z:\` → `\\?\UNC\…`), así que una pista abierta desde el explorador
+// dejaba de coincidir con la de la biblioteca y se duplicaba como importada.
+fn normalizar_ruta_local(ruta: &std::path::Path) -> String {
+    use std::path::Component;
+    let mut limpia = PathBuf::new();
+    for parte in ruta.components() {
+        match parte {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                limpia.pop();
+            }
+            otra => limpia.push(otra),
+        }
+    }
+    limpia.to_string_lossy().into_owned()
+}
+
+fn decodificar_file_uri(arg: &str) -> String {
+    let Some(resto) = arg.strip_prefix("file://") else {
+        return arg.to_string();
+    };
+    let sin_host = resto.strip_prefix("localhost").unwrap_or(resto);
+    let limpio = decode_component(sin_host);
+    match limpio.strip_prefix('/') {
+        Some(win) if cfg!(windows) && win.as_bytes().get(1) == Some(&b':') => win.to_owned(),
+        _ => limpio,
+    }
+}
+
+fn filtrar_rutas_audio(args: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<RutaInicial> {
+    let mut vistas = std::collections::HashSet::new();
+    let mut salida = Vec::new();
+    let base = std::env::current_dir().ok();
+    for raw in args {
+        let Some(texto) = raw.to_str() else { continue };
+        if texto.is_empty() || texto.starts_with('-') {
+            continue;
+        }
+        let limpio = decodificar_file_uri(texto);
+        let mut ruta = PathBuf::from(&limpio);
+        if ruta.is_relative() {
+            if let Some(ref dir) = base {
+                ruta = dir.join(&ruta);
+            }
+        }
+        let is_dir = ruta.is_dir();
+        if !is_dir && !(ruta.is_file() && es_archivo_audio(&ruta)) {
+            continue;
+        }
+        let clave = normalizar_ruta_local(&ruta);
+        if vistas.insert(clave.clone()) {
+            salida.push(RutaInicial { path: clave, is_dir });
+        }
+    }
+    salida
+}
+
+#[tauri::command]
+fn clasificar_rutas(paths: Vec<String>) -> Vec<RutaInicial> {
+    filtrar_rutas_audio(paths.into_iter().map(std::ffi::OsString::from))
+}
+
+/// Abrir un archivo con la app ya abierta lanzaba un segundo reproductor:
+/// sonaban los dos y cada uno guardaba su estado y sus estadísticas encima
+/// del otro. El plugin cierra la segunda instancia y entrega aquí sus
+/// argumentos; las rutas relativas se resuelven contra la carpeta de esa
+/// segunda instancia, no contra la de esta.
+fn abrir_en_instancia_existente(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
+    use tauri::{Emitter, Manager};
+    let base = std::path::Path::new(&cwd);
+    let rutas = filtrar_rutas_audio(args.into_iter().skip(1).map(|arg| {
+        if arg.starts_with("file://") || arg.starts_with('-') {
+            arg.into()
+        } else {
+            base.join(arg).into_os_string()
+        }
+    }));
+    if let Some(ventana) = app.get_webview_window("main") {
+        let _ = ventana.unminimize();
+        let _ = ventana.show();
+        let _ = ventana.set_focus();
+    }
+    if !rutas.is_empty() {
+        let _ = app.emit("bookos://abrir-rutas", rutas);
+    }
+}
+
+#[tauri::command]
+fn rutas_iniciales() -> Vec<RutaInicial> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // Solo se consume al arrancar: recargar el WebView en desarrollo no debe relanzar pistas.
+    static DESPACHADAS: AtomicBool = AtomicBool::new(false);
+    if DESPACHADAS.swap(true, Ordering::SeqCst) {
+        return Vec::new();
+    }
+    filtrar_rutas_audio(std::env::args_os().skip(1))
+}
+
 /// Escanea una carpeta y devuelve las pistas **sin carátula**.
 ///
 /// `async` + `spawn_blocking`: recorrer el disco y leer etiquetas es trabajo
@@ -483,18 +686,16 @@ const AUDIO_EXTS: [&str; 10] = ["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav
 /// carátulas se piden después con `read_covers`, para que la lista aparezca
 /// enseguida en vez de esperar a decodificar la biblioteca completa a base64.
 #[tauri::command]
-async fn scan_folder(folder: String) -> Vec<TrackMeta> {
+async fn scan_folder(folder: String) -> Result<Vec<TrackMeta>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        // Comprobamos antes la raíz para distinguir una carpeta ausente/sin permiso de una vacía.
+        fs::read_dir(&folder).map_err(|error| error.to_string())?;
         let mut tracks = Vec::new();
 
         for entry in WalkDir::new(&folder).follow_links(true).into_iter().filter_map(|e| e.ok()) {
             if !entry.file_type().is_file() { continue; }
             let path = entry.path();
-            let ext = path.extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_lowercase())
-                .unwrap_or_default();
-            if AUDIO_EXTS.contains(&ext.as_str()) {
+            if es_archivo_audio(path) {
                 tracks.push(read_track_meta_inner(path.to_string_lossy().to_string(), false));
             }
         }
@@ -505,10 +706,10 @@ async fn scan_folder(folder: String) -> Vec<TrackMeta> {
             ta.cmp(tb)
         });
 
-        tracks
+        Ok(tracks)
     })
     .await
-    .unwrap_or_default()
+    .map_err(|error| error.to_string())?
 }
 
 /// Carátulas de un lote de pistas, en base64. Se llama por trozos desde el
@@ -975,6 +1176,9 @@ fn main() {
     }
 
     tauri::Builder::default()
+        // El primero de todos: si hay otra instancia, esta sale aquí antes de
+        // abrir ventanas ni tocar el estado.
+        .plugin(tauri_plugin_single_instance::init(abrir_en_instancia_existente))
         .on_page_load(desactivar_zoom_por_pellizco)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -988,6 +1192,7 @@ fn main() {
             exportar_m3u,
             importar_m3u,
             read_track_meta,
+            save_track_meta,
             read_audio_quality,
             audio_output::read_audio_output,
             read_local_lyrics,
@@ -1005,7 +1210,11 @@ fn main() {
             youtube::preparar_video_inmersivo,
             youtube::leer_almacenamiento,
             youtube::borrar_almacenamiento,
+            vinculo::vinculo_movil,
+            vinculo::renovar_vinculo_movil,
             scan_folder,
+            clasificar_rutas,
+            rutas_iniciales,
             read_covers,
             bookos_language,
             detect_system_theme,
@@ -1018,6 +1227,7 @@ fn main() {
             bookos_activity::bookos_activity_close,
         ])
         .setup(|app| {
+            vinculo::iniciar_si_vinculado();
             bookos_activity::listen(app.handle().clone(), "com.bookos.player");
             // Si el bus no está disponible (sesión sin D-Bus) el reproductor
             // sigue funcionando; solo se queda sin MPRIS.
@@ -1044,4 +1254,95 @@ fn bookos_palette_css() -> String {
         .map(|h| std::path::Path::new(&h).join(".config/bookos/palette.css"))
         .and_then(|p| std::fs::read_to_string(p).ok())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod pruebas_rutas {
+    use super::{filtrar_rutas_audio, save_track_meta_inner, EditableMeta};
+    use std::ffi::OsString;
+
+    #[test]
+    fn guarda_y_relee_etiquetas_wav() {
+        let base = std::env::temp_dir().join("bookos_test_save_meta");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let ruta = base.join("pista.wav");
+        // Cabecera RIFF/WAV PCM mínima válida (44 bytes + 4 muestras de silencio).
+        let mut wav = Vec::with_capacity(48);
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(40u32.to_le_bytes()));
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&(16u32.to_le_bytes()));
+        wav.extend_from_slice(&(1u16.to_le_bytes()));
+        wav.extend_from_slice(&(1u16.to_le_bytes()));
+        wav.extend_from_slice(&(44100u32.to_le_bytes()));
+        wav.extend_from_slice(&(88200u32.to_le_bytes()));
+        wav.extend_from_slice(&(2u16.to_le_bytes()));
+        wav.extend_from_slice(&(16u16.to_le_bytes()));
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(4u32.to_le_bytes()));
+        wav.extend_from_slice(&[0u8; 4]);
+        std::fs::write(&ruta, wav).unwrap();
+
+        let guardada = save_track_meta_inner(EditableMeta {
+            path: ruta.to_string_lossy().to_string(),
+            title: Some("Brisa".into()),
+            artist: Some("Norte".into()),
+            album: Some("Costa".into()),
+            album_artist: None,
+            year: Some(2025),
+            track_number: None,
+            genre: Some("Folk".into()),
+        })
+        .expect("debe guardar etiquetas en WAV");
+
+        assert_eq!(guardada.title.as_deref(), Some("Brisa"));
+        assert_eq!(guardada.artist.as_deref(), Some("Norte"));
+        assert_eq!(guardada.album.as_deref(), Some("Costa"));
+        assert_eq!(guardada.genre.as_deref(), Some("Folk"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn conserva_enlaces_simbolicos_y_quita_puntos() {
+        let base = std::env::temp_dir().join("bookos_test_rutas_enlace");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("real/x")).expect("carpeta temporal escribible");
+        std::os::unix::fs::symlink(base.join("real"), base.join("enlace"))
+            .expect("enlace en carpeta temporal");
+        std::fs::write(base.join("real/a.mp3"), b"").expect("archivo en carpeta temporal");
+
+        let res = filtrar_rutas_audio([base.join("enlace/./x/../a.mp3").into_os_string()]);
+
+        // La biblioteca escaneada desde «enlace» guarda la ruta sin resolver.
+        assert_eq!(res.len(), 1);
+        assert_eq!(res[0].path, base.join("enlace/a.mp3").to_string_lossy());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn filtra_args_uri_audio_y_carpetas() {
+        let base = std::env::temp_dir().join("bookos_test_rutas_cli");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let cancion = base.join("mi cancion.mp3");
+        let texto = base.join("notas.txt");
+        std::fs::write(&cancion, b"").unwrap();
+        std::fs::write(&texto, b"").unwrap();
+
+        let uri = OsString::from(format!("file://{}/mi%20cancion.mp3", base.display()));
+        let res = filtrar_rutas_audio([
+            OsString::from("--minimized"),
+            uri,
+            cancion.clone().into_os_string(),
+            texto.into_os_string(),
+            base.clone().into_os_string(),
+        ]);
+
+        assert_eq!(res.len(), 2);
+        assert!(!res[0].is_dir);
+        assert!(res[1].is_dir);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

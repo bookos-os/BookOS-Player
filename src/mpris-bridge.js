@@ -65,7 +65,7 @@
     const idx = state.current_index;
     const queue = (state.queue || []).map((t, i) => ({
       path: t.path || '',
-      title: t.title || (t.path || '').split('/').pop(),
+      title: t.title || (t.path || '').split(/[/\\]/).pop(),
       artist: t.artist || '',
       album: t.album || '',
       // Las remotas solo para la actual y las cuatro que enseña la isla: cada una es una descarga.
@@ -177,7 +177,7 @@
     const { action, arg } = payload || {};
     switch (action) {
       case 'play': reproducirCola(); break;
-      case 'pause': if (!audio.paused) audio.pause(); break;
+      case 'pause': pausarReproduccion(); break;
       case 'playpause': alternarReproduccion(); break;
       case 'stop': audio.pause(); audio.currentTime = 0; break;
       case 'next': playNext(); break;

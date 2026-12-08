@@ -30,9 +30,9 @@
       "identifier": "fs:scope",
       "allow": [
         { "path": "$HOME/**" },
-        { "path": "/media/**" },
-        { "path": "/run/media/**" },
-        { "path": "/mnt/**" }
+        { "path": "$AUDIO/**" },
+        { "path": "$DOWNLOAD/**" },
+        { "path": "$DESKTOP/**" }
       ]
     }
   ]

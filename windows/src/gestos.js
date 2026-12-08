@@ -32,6 +32,7 @@ function destinoGesto() {
 function listaParaGesto() {
   return (destinoGesto() || vuelveDeCategoria()) && !document.querySelector('dialog[open], [popover]:popover-open')
     && !$('ctx').classList.contains('active')
+    && !$('modalBack').classList.contains('active')
     && !$('immersive').classList.contains('active');
 }
 

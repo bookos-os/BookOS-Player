@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono pequeño de las notificaciones: las barras de icon.svg recortadas a su
+     propio contorno, porque a 24 dp el margen del icono las dejaba en un punto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <group android:translateX="-135.5" android:translateY="-136">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M202,151L202,151A18,18 0,0 1,220 169L220,343A18,18 0,0 1,202 361L202,361A18,18 0,0 1,184 343L184,169A18,18 0,0 1,202 151Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M255.5,186L255.5,186A17.5,17.5 0,0 1,273 203.5L273,308.5A17.5,17.5 0,0 1,255.5 326L255.5,326A17.5,17.5 0,0 1,238 308.5L238,203.5A17.5,17.5 0,0 1,255.5 186Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M309.5,221L309.5,221A17.5,17.5 0,0 1,327 238.5L327,273.5A17.5,17.5 0,0 1,309.5 291L309.5,291A17.5,17.5 0,0 1,292 273.5L292,238.5A17.5,17.5 0,0 1,309.5 221Z" />
+    </group>
+</vector>

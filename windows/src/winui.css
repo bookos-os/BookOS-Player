@@ -202,6 +202,19 @@
   border-radius: 0;
 }
 
+/* En <= 720px el lateral pasa a panel flotante sobre el contenido; sin
+   fondo opaco aquí el texto de la biblioteca traspasaría el panel. */
+@media (max-width: 720px) {
+  .sidebar,
+  #app .sidebar {
+    background: var(--win-flyout);
+    border-inline-end: 1px solid var(--win-flyout-stroke);
+    border-radius: 0 var(--popover-radius) var(--popover-radius) 0;
+    box-shadow: var(--sh-pop);
+  }
+  #app .sidebar .sb-card:last-child { background: var(--win-flyout); }
+}
+
 .sidebar-scroll { padding: 0 4px 8px; gap: 0; }
 
 /* AutoSuggestBox: lupa a la derecha, borde inferior más marcado y la raya
@@ -614,8 +627,7 @@
    glifos (el de reproducir manda por tamaño, sin círculo), el progreso como
    una línea fina bajo el transporte con los tiempos a los lados, y la
    carátula con el título a la izquierda. */
-.player-bar, .light-mode .player-bar,
-#app .player-bar, #app:has(#view-settings.active) .player-bar {
+.player-bar, .light-mode .player-bar, #app .player-bar {
   left: 0;
   right: 0;
   bottom: 0;
@@ -632,8 +644,10 @@
   display: grid;
   /* Columnas laterales iguales para que el transporte quede centrado en la
      ventana; el centro no pasa de 26rem (con 36rem, a 1100 px, al título
-     solo le quedaban ~160 px y cortaba «Hide Away (feat. H…»). */
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 26rem) minmax(0, 1fr);
+     solo le quedaban ~160 px y cortaba «Hide Away (feat. H…»). Ni del 40 %:
+     a 760 px el centro se quedaba sus 416 px para un transporte de 208 y al
+     título le tocaban 55 px («Hide …»). */
+  grid-template-columns: minmax(0, 1fr) minmax(240px, min(26rem, 40%)) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
     "ahora transporte resto"
@@ -643,6 +657,27 @@
   align-items: center;
 }
 #app.maximized .player-bar { border-radius: 0; }
+/* style.css pinta otro fondo en Ajustes. Antes este selector iba en la lista
+   de arriba y, por ser más específico, también imponía la rejilla de
+   escritorio sobre la de ventana estrecha: en Ajustes a <= 720 px el título
+   se quedaba en 47 px y desaparecía. Solo se reescribe el fondo. */
+#app:has(#view-settings.active) .player-bar { background: var(--win-layer-alt); }
+/* style.css mueve la barra flotante de Linux cuando se compacta el lateral
+   o se abre la cola. Esas reglas son más específicas que las de arriba y
+   dejaban el pie con un hueco de 33 px bajo el raíl o con la rejilla de
+   cuatro columnas de Linux sobre las tres áreas de esta. Aquí el pie va
+   siempre de borde a borde y la cola se queda encima de él. */
+@media (min-width: 75rem) {
+  #app:has(.sidebar.collapsed) .player-bar { left: 0; }
+}
+@media (min-width: 90rem) {
+  #app:has(> .queue-panel.active) .player-bar {
+    right: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, min(26rem, 40%)) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  #app > .queue-panel { top: var(--tb-h); bottom: var(--pb-clear); right: 0; }
+}
 .pb-main, .player-bar .pb-main { display: contents; }
 
 /* Izquierda: carátula de 56 px con radio de control y el título. */
@@ -743,7 +778,16 @@
 }
 @media (max-width: 720px) {
   .player-bar .pb-ctrl:is(.shuffle, .repeat) { display: none; }
-  .player-bar, #app .player-bar { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; }
+  .player-bar, #app .player-bar {
+    height: auto;
+    min-height: var(--pb-h);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "ahora transporte resto"
+      "progreso progreso progreso";
+    column-gap: 12px;
+    row-gap: 4px;
+  }
 }
 
 .ctx-feedback { bottom: 24px; }
@@ -1476,8 +1520,14 @@ button.lyric-line:hover { background: color-mix(in srgb, var(--player-on-art) 8%
 .imm-video-quality-menu {
   padding: 4px;
   border-radius: 8px;
+  border-color: var(--win-flyout-stroke);
+  background: var(--win-flyout);
+  color: var(--text);
+}
+.video-ampliado .imm-video-quality-menu {
   border-color: rgb(255 255 255 / .1);
   background: #2c2c2c;
+  color: #fff;
 }
 .imm-video-transport .imm-video-quality-menu button {
   min-height: 32px;
@@ -1496,10 +1546,14 @@ button.lyric-line:hover { background: color-mix(in srgb, var(--player-on-art) 8%
 }
 
 /* ── Estadísticas ──────────────────────────────────────────────── */
-/* Las mismas tarjetas que Ajustes y «Continuar escuchando». */
-.stats-hero, .stats-card {
+/* Las mismas tarjetas que Ajustes y «Continuar escuchando», también las
+   fichas de Inicio. */
+.stats-hero, .stats-play, .stats-cifras div, .home-mix {
   background: var(--win-card);
   border: 1px solid var(--win-card-stroke);
   box-shadow: none;
+}
+.home-mix:hover, .stats-play:hover:not(:disabled) {
+  background: linear-gradient(var(--hover), var(--hover)), var(--win-card);
 }
 .stats-periodo button[aria-checked="true"] { box-shadow: 0 0 0 1px var(--win-card-stroke); }

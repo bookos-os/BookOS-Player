@@ -97,7 +97,7 @@
     mediaSessionBound = true;
     const handlers = {
       play: () => { reproducirCola(); publish(); },
-      pause: () => { if (!audio.paused) audio.pause(); publish(); },
+      pause: () => { pausarReproduccion(); publish(); },
       stop: () => { audio.pause(); audio.currentTime = 0; publish(); },
       previoustrack: () => { playPrev(); publish(); },
       nexttrack: () => { playNext(); publish(); },
@@ -245,7 +245,7 @@
     const { action, arg } = payload || {};
     switch (action) {
       case 'play': reproducirCola(); break;
-      case 'pause': if (!audio.paused) audio.pause(); break;
+      case 'pause': pausarReproduccion(); break;
       case 'playpause': alternarReproduccion(); break;
       case 'stop': audio.pause(); audio.currentTime = 0; break;
       case 'next': playNext(); break;

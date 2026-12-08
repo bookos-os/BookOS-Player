@@ -1,0 +1,578 @@
+package com.bookos.player.reproduccion
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.BitmapLoader
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.bookos.player.MainActivity
+import com.bookos.player.R
+import com.bookos.player.app
+import com.bookos.player.datos.Cancion
+import com.bookos.player.datos.ColaGuardada
+import com.bookos.player.datos.EstadoBiblioteca
+import com.bookos.player.datos.FinCola
+import com.bookos.player.datos.ModoGanancia
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
+import kotlin.math.pow
+
+/** MediaItem de una canción. mediaId es la ruta: es la clave que entiende todo lo demás. */
+fun Cancion.aMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(ruta)
+    .setUri(uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(titulo)
+            .setArtist(artista.ifBlank { null })
+            .setAlbumTitle(album.ifBlank { null })
+            .setAlbumArtist(artistaAlbum.ifBlank { null })
+            .setTrackNumber(numeroPista % 1000)
+            .setDurationMs(duracionMs)
+            // La URI de la pista: el cargador de abajo sabe sacar de ahí la carátula.
+            .setArtworkUri(uri)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .build(),
+    )
+    .build()
+
+@OptIn(UnstableApi::class)
+class ServicioReproduccion : MediaSessionService() {
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val principal = Handler(Looper.getMainLooper())
+    private lateinit var exo: ExoPlayer
+    private lateinit var sesion: MediaSession
+
+    /** Volumen de ReplayGain; el fundido y el temporizador lo multiplican. */
+    private var volumenBase = 1f
+    private var factorFundido = 1f
+    private var factorTemporizador = 1f
+
+    override fun onCreate() {
+        super.onCreate()
+        val app = app
+        exo = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            // Archivos locales: se leen en milisegundos y no hace falta el
+            // colchón de 50 s pensado para streaming, que es memoria retenida
+            // (un FLAC son ~6 MB por minuto) sin ganar nada.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(10_000, 20_000, 1_000, 2_000)
+                    .build(),
+            )
+            .build()
+        exo.addListener(oyente)
+
+        val abrir = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_ABRIR_REPRODUCTOR, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        sesion = MediaSession.Builder(this, ReproductorConFundido(exo))
+            .setSessionActivity(abrir)
+            .setBitmapLoader(CacheBitmapLoader(CargadorCaratulas()))
+            .setCallback(Llamadas())
+            .build()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_monochrome) },
+        )
+        actualizarBotones()
+
+        ambito.launch { app.estado.ajustes.collect { aplicarVolumen() } }
+        ambito.launch { app.estado.favoritos.collect { actualizarBotones() } }
+        ambito.launch { app.temporizador.modo.collect(::programarTemporizador) }
+        ambito.launch { restaurarCola() }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = sesion
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Cerrar la app desde recientes con la música parada termina el
+        // servicio; sonando, sigue como cualquier reproductor.
+        if (!exo.playWhenReady || exo.mediaItemCount == 0) {
+            pauseAllPlayersAndStopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        guardarCola()
+        cerrarEscucha()
+        app.estadisticas.guardar()
+        app.estado.guardarAhora()
+        app.temporizador.cancelar()
+        principal.removeCallbacksAndMessages(null)
+        ambito.cancel()
+        sesion.release()
+        exo.release()
+        super.onDestroy()
+    }
+
+    // ── Cola ──────────────────────────────────────────────────────────────
+    private suspend fun restaurarCola() {
+        val app = app
+        val biblioteca = app.biblioteca.flujo.filterIsInstance<EstadoBiblioteca.Lista>().first()
+        if (exo.mediaItemCount > 0) return
+        val guardada = app.estado.cola
+        val items = guardada.rutas.mapNotNull { biblioteca.porRuta[it]?.aMediaItem() }
+        if (items.isEmpty()) return
+        exo.shuffleModeEnabled = guardada.aleatorio
+        exo.repeatMode = guardada.repetir
+        exo.setMediaItems(items, guardada.indice.coerceIn(0, items.lastIndex), guardada.posicionMs)
+        exo.prepare()
+        if (app.estado.ajustes.value.reproducirAlAbrir) exo.play()
+    }
+
+    private fun guardarCola() {
+        if (!::exo.isInitialized) return
+        app.estado.guardarCola(
+            ColaGuardada(
+                rutas = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaId },
+                indice = exo.currentMediaItemIndex,
+                posicionMs = exo.currentPosition,
+                aleatorio = exo.shuffleModeEnabled,
+                repetir = exo.repeatMode,
+            ),
+        )
+    }
+
+    /** «Al terminar la cola: seguir con canciones al azar» — 20 que no estuvieran ya. */
+    private fun seguirAlAzar(): Boolean {
+        val biblioteca = app.biblioteca.flujo.value as? EstadoBiblioteca.Lista ?: return false
+        val enCola = (0 until exo.mediaItemCount).mapTo(HashSet()) { exo.getMediaItemAt(it).mediaId }
+        val nuevas = biblioteca.canciones.filter { it.ruta !in enCola }.shuffled().take(20)
+        if (nuevas.isEmpty()) return false
+        val desde = exo.mediaItemCount
+        exo.addMediaItems(nuevas.map { it.aMediaItem() })
+        exo.seekTo(desde, 0)
+        exo.play()
+        return true
+    }
+
+    // ── Volumen: ReplayGain × fundido × temporizador ────────────────────────
+    private fun aplicarVolumen() {
+        val ajustes = app.estado.ajustes.value
+        val info = app.infoPista.value
+        val ganancia = when (ajustes.ganancia) {
+            ModoGanancia.NO -> null
+            ModoGanancia.PISTA -> info.gananciaPistaDb ?: info.gananciaAlbumDb
+            ModoGanancia.ALBUM -> info.gananciaAlbumDb ?: info.gananciaPistaDb
+        }
+        // El reproductor solo atenúa (volumen ≤ 1): una ganancia positiva o una
+        // preamplificación por encima de 0 dB se quedan en el nivel original.
+        volumenBase = if (ganancia == null) 1f
+        else 10f.pow((ganancia + ajustes.preampDb) / 20f).coerceIn(0f, 1f)
+        exo.volume = volumenBase * factorFundido * factorTemporizador
+    }
+
+    /**
+     * Fundido de 200 ms al pausar y reanudar, como en escritorio. Se hace en
+     * un ForwardingPlayer para que también lo tengan la notificación, los
+     * auriculares y la pantalla de bloqueo, que llegan por la sesión.
+     */
+    private inner class ReproductorConFundido(jugador: Player) : ForwardingPlayer(jugador) {
+        override fun play() {
+            if (!app.estado.ajustes.value.fundidoPausa || exo.isPlaying) {
+                cancelarFundido(); super.play(); return
+            }
+            factorFundido = 0f
+            aplicarVolumen()
+            super.play()
+            fundir(desde = 0f, hasta = 1f) {}
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>) {
+            super.setMediaItems(mediaItems)
+            barajarDesdeActual()
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {
+            super.setMediaItems(mediaItems, resetPosition)
+            barajarDesdeActual()
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {
+            super.setMediaItems(mediaItems, startIndex, startPositionMs)
+            barajarDesdeActual()
+        }
+
+        override fun pause() {
+            if (!app.estado.ajustes.value.fundidoPausa || !exo.isPlaying) {
+                cancelarFundido(); super.pause(); return
+            }
+            fundir(desde = factorFundido, hasta = 0f) {
+                super.pause()
+                factorFundido = 1f
+                aplicarVolumen()
+            }
+        }
+    }
+
+    /**
+     * El barajado de ExoPlayer es una permutación cualquiera: al tocar una
+     * canción con aleatorio activo, las que caían antes que ella en la
+     * permutación no sonaban nunca. Se rehace con la actual en cabeza.
+     */
+    private fun barajarDesdeActual() {
+        val n = exo.mediaItemCount
+        if (!exo.shuffleModeEnabled || n < 2) return
+        val actual = exo.currentMediaItemIndex.coerceIn(0, n - 1)
+        val resto = (0 until n).filter { it != actual }.shuffled()
+        exo.setShuffleOrder(DefaultShuffleOrder(intArrayOf(actual) + resto.toIntArray(), System.nanoTime()))
+    }
+
+    private var pasoFundido: Runnable? = null
+
+    private fun cancelarFundido() {
+        pasoFundido?.let(principal::removeCallbacks)
+        pasoFundido = null
+        factorFundido = 1f
+        aplicarVolumen()
+    }
+
+    private fun fundir(desde: Float, hasta: Float, alTerminar: () -> Unit) {
+        pasoFundido?.let(principal::removeCallbacks)
+        val inicio = SystemClock.uptimeMillis()
+        val paso = object : Runnable {
+            override fun run() {
+                val t = ((SystemClock.uptimeMillis() - inicio) / DURACION_FUNDIDO.toFloat()).coerceAtMost(1f)
+                factorFundido = desde + (hasta - desde) * t
+                aplicarVolumen()
+                if (t < 1f) principal.postDelayed(this, 16) else { pasoFundido = null; alTerminar() }
+            }
+        }
+        pasoFundido = paso
+        paso.run()
+    }
+
+    // ── Temporizador ─────────────────────────────────────────────────────────
+    private val pasoTemporizador = object : Runnable {
+        override fun run() {
+            val modo = app.temporizador.modo.value as? ModoTemporizador.Minutos ?: return
+            val restante = modo.finMs - System.currentTimeMillis()
+            if (restante <= 0) {
+                exo.pause()
+                factorTemporizador = 1f
+                aplicarVolumen()
+                app.temporizador.cancelar()
+                return
+            }
+            // El último medio minuto baja el volumen poco a poco: un corte en
+            // seco despierta justo a quien se estaba durmiendo.
+            factorTemporizador = (restante / FUNDIDO_TEMPORIZADOR.toFloat()).coerceIn(0f, 1f)
+            aplicarVolumen()
+            if (restante > FUNDIDO_TEMPORIZADOR) {
+                app.temporizador.notificar()
+                // Fuera del fundido basta con despertar al minuto (la etiqueta
+                // cuenta minutos) o justo cuando empieza el fundido.
+                principal.postDelayed(this, minOf(60_000L, restante - FUNDIDO_TEMPORIZADOR + 10))
+            } else {
+                principal.postDelayed(this, 250)
+            }
+        }
+    }
+
+    private fun programarTemporizador(modo: ModoTemporizador) {
+        principal.removeCallbacks(pasoTemporizador)
+        exo.pauseAtEndOfMediaItems = modo == ModoTemporizador.FinPista
+        factorTemporizador = 1f
+        aplicarVolumen()
+        if (modo is ModoTemporizador.Minutos) pasoTemporizador.run()
+    }
+
+    // ── Estadísticas ─────────────────────────────────────────────────────────
+    // La escucha en curso: se cuenta como reproducción al pasar el umbral, una
+    // sola vez por arranque de la pista.
+    private var escuchaRuta: String? = null
+    private var escuchaSegundos = 0
+    private var escuchaContada = false
+    private var ultimaPosicion = 0L
+    private var ultimoReloj = 0L
+    private var msPendientes = 0L
+    private var ultimoGuardadoEstadisticas = 0L
+
+    private fun empezarEscucha() {
+        escuchaRuta = exo.currentMediaItem?.mediaId
+        escuchaSegundos = 0
+        escuchaContada = false
+        msPendientes = 0
+        ultimaPosicion = exo.currentPosition
+        ultimoReloj = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * Cada 5 s mientras suena (y al pausar o cambiar de pista). Solo cuenta el
+     * avance normal: un salto con la barra da un delta negativo o mayor que el
+     * tiempo transcurrido y se descarta.
+     */
+    private fun medirEscucha() {
+        val ruta = escuchaRuta ?: return
+        val posicion = exo.currentPosition
+        val reloj = SystemClock.elapsedRealtime()
+        val avance = posicion - ultimaPosicion
+        val transcurrido = (reloj - ultimoReloj) * exo.playbackParameters.speed
+        ultimaPosicion = posicion
+        ultimoReloj = reloj
+        if (avance <= 0 || avance > transcurrido + 750) return
+        msPendientes += avance
+        val enteros = (msPendientes / 1000).toInt()
+        if (enteros == 0) return
+        msPendientes -= enteros * 1000L
+        escuchaSegundos += enteros
+        val app = app
+        app.estadisticas.sumar(ruta, enteros)
+        // 30 s, o la mitad si la canción es más corta: el criterio de Spotify.
+        val duracion = exo.duration.takeIf { it != C.TIME_UNSET } ?: 60_000
+        if (!escuchaContada && escuchaSegundos >= minOf(30L, duracion / 2000)) {
+            escuchaContada = true
+            (app.biblioteca.flujo.value as? EstadoBiblioteca.Lista)?.porRuta?.get(ruta)?.let(app.estadisticas::contar)
+        }
+        // Un guardado por minuto como mucho mientras suena.
+        if (reloj - ultimoGuardadoEstadisticas > 60_000) {
+            ultimoGuardadoEstadisticas = reloj
+            app.estadisticas.guardar()
+            guardarCola()
+        }
+    }
+
+    private fun cerrarEscucha() {
+        if (::exo.isInitialized) medirEscucha()
+    }
+
+    private val tic = object : Runnable {
+        override fun run() {
+            medirEscucha()
+            principal.postDelayed(this, 5_000)
+        }
+    }
+
+    // ── Eventos del reproductor ─────────────────────────────────────────────
+    private val oyente = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            cerrarEscucha()
+            app.infoPista.value = InfoPista(ruta = mediaItem?.mediaId)
+            aplicarVolumen()
+            empezarEscucha()
+            mediaItem?.mediaId?.let(app.estado::registrarReproduccion)
+            actualizarBotones()
+            guardarCola()
+        }
+
+        override fun onPositionDiscontinuity(viejo: Player.PositionInfo, nuevo: Player.PositionInfo, reason: Int) {
+            when (reason) {
+                // «Repetir una»: sin esto, la misma canción en bucle contaba una sola vez.
+                Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> if (viejo.mediaItemIndex == nuevo.mediaItemIndex) {
+                    cerrarEscucha()
+                    empezarEscucha()
+                    exo.currentMediaItem?.mediaId?.let(app.estado::registrarReproduccion)
+                }
+                Player.DISCONTINUITY_REASON_SEEK -> {
+                    ultimaPosicion = exo.currentPosition
+                    ultimoReloj = SystemClock.elapsedRealtime()
+                }
+            }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            val ruta = exo.currentMediaItem?.mediaId ?: return
+            val formato = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                ?.let { grupo -> (0 until grupo.length).firstOrNull(grupo::isTrackSelected)?.let(grupo::getTrackFormat) }
+                ?: return
+            app.infoPista.value = EtiquetasAudio.info(ruta, formato)
+            aplicarVolumen()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            principal.removeCallbacks(tic)
+            if (isPlaying) {
+                ultimaPosicion = exo.currentPosition
+                ultimoReloj = SystemClock.elapsedRealtime()
+                principal.postDelayed(tic, 5_000)
+            } else {
+                medirEscucha()
+                app.estadisticas.guardar()
+                guardarCola()
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+                app.temporizador.modo.value == ModoTemporizador.FinPista
+            ) {
+                app.temporizador.cancelar()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState != Player.STATE_ENDED) return
+            if (app.estado.ajustes.value.finCola == FinCola.ALEATORIO && seguirAlAzar()) return
+            // Parar: se vuelve al principio de la cola, en pausa, como en escritorio.
+            if (exo.mediaItemCount > 0) {
+                exo.seekTo(0, 0)
+                exo.pause()
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            barajarDesdeActual()
+            actualizarBotones()
+            guardarCola()
+        }
+        override fun onRepeatModeChanged(repeatMode: Int) = guardarCola()
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) guardarCola()
+        }
+    }
+
+    // ── Botones de la notificación y la pantalla de bloqueo ────────────────
+    private fun actualizarBotones() {
+        if (!::sesion.isInitialized) return
+        val ruta = exo.currentMediaItem?.mediaId
+        val favorita = ruta != null && app.estado.esFavorita(ruta)
+        sesion.setMediaButtonPreferences(
+            listOf(
+                CommandButton.Builder(if (favorita) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                    .setDisplayName(getString(if (favorita) R.string.quitar_me_gusta else R.string.me_gusta))
+                    .setSessionCommand(SessionCommand(ORDEN_FAVORITA, Bundle.EMPTY))
+                    .setEnabled(ruta != null)
+                    .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+                    .build(),
+                CommandButton.Builder(if (exo.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                    .setDisplayName(getString(R.string.aleatorio))
+                    .setSessionCommand(SessionCommand(ORDEN_ALEATORIO, Bundle.EMPTY))
+                    .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+                    .build(),
+            ),
+        )
+    }
+
+    private inner class Llamadas : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val ordenes = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommand(ORDEN_FAVORITA, Bundle.EMPTY))
+                .add(SessionCommand(ORDEN_ALEATORIO, Bundle.EMPTY))
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailableSessionCommands(ordenes)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                ORDEN_FAVORITA -> exo.currentMediaItem?.mediaId?.let(app.estado::alternarFavorita)
+                ORDEN_ALEATORIO -> exo.shuffleModeEnabled = !exo.shuffleModeEnabled
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        /**
+         * La interfaz manda MediaItems con la ruta como id; las URIs no
+         * siempre atraviesan la sesión, así que se reconstruyen aquí desde la
+         * biblioteca.
+         */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val porRuta = (app.biblioteca.flujo.value as? EstadoBiblioteca.Lista)?.porRuta.orEmpty()
+            return Futures.immediateFuture(
+                mediaItems.mapNotNull { item ->
+                    porRuta[item.mediaId]?.aMediaItem()
+                        ?: item.takeIf { it.localConfiguration != null }
+                        // Un audio abierto desde otra app: el id es la propia URI.
+                        ?: item.takeIf { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
+                            ?.let { MediaItem.fromUri(it.mediaId) }
+                }.toMutableList(),
+            )
+        }
+
+        /** Reanudar desde los controles del sistema tras reiniciar el teléfono (Android 13+). */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val futuro = com.google.common.util.concurrent.SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            ambito.launch {
+                val biblioteca = app.biblioteca.flujo.filterIsInstance<EstadoBiblioteca.Lista>().first()
+                val cola = app.estado.cola
+                val items = cola.rutas.mapNotNull { biblioteca.porRuta[it]?.aMediaItem() }
+                futuro.set(
+                    MediaSession.MediaItemsWithStartPosition(items, cola.indice.coerceIn(0, maxOf(0, items.lastIndex)), cola.posicionMs),
+                )
+            }
+            return futuro
+        }
+    }
+
+    /**
+     * Carátula para la notificación y la pantalla de bloqueo, sacada de la URI
+     * de la pista con el mismo cargador que la interfaz (y su caché). El de
+     * Media3 intentaría leer el audio como si fuera una imagen.
+     */
+    private inner class CargadorCaratulas : BitmapLoader {
+        private val hilo = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
+        override fun supportsMimeType(mimeType: String) = true
+        override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = hilo.submit<Bitmap> {
+            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size) ?: error("Imagen ilegible")
+        }
+        override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = hilo.submit<Bitmap> {
+            app.caratulas.cargarSincrono(uri, LADO_NOTIFICACION) ?: error("Sin carátula")
+        }
+    }
+
+    companion object {
+        const val ORDEN_FAVORITA = "bookos.favorita"
+        const val ORDEN_ALEATORIO = "bookos.aleatorio"
+        private const val DURACION_FUNDIDO = 200L
+        private const val FUNDIDO_TEMPORIZADOR = 30_000L
+        // 512 px: lo que pinta la pantalla de bloqueo a pantalla completa en
+        // un 1080p sin que se note el escalado; más solo gasta memoria.
+        private const val LADO_NOTIFICACION = 512
+    }
+}

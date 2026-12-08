@@ -84,10 +84,17 @@ const TRADUCCIONES = {
     title: 'Título', artist: 'Artista', album: 'Álbum',
     noPlayback: 'Sin reproducción',
     theme: 'Tema', themeSub: 'Claro, oscuro o del sistema',
-    appearance: 'Apariencia y reproducción',
+    appearance: 'Reproducción',
+    replayGainMode: 'Modo de igualado', replayGainModeSub: 'Por álbum respeta las diferencias de volumen entre sus canciones',
+    replayGainModes: ['Por canción', 'Por álbum'],
+    replayPreamp: 'Preamplificación', replayPreampSub: 'Sube o baja todo lo igualado; útil si suena bajo',
+    queueEnd: 'Al terminar la cola', queueEndSub: 'Qué hacer cuando no quedan canciones',
+    queueEndModes: ['Parar', 'Seguir con canciones al azar'],
+    autoplayStart: 'Reproducir al abrir', autoplayStartSub: 'Sigue sonando donde lo dejaste',
+    fadePause: 'Fundido al pausar', fadePauseSub: 'Suaviza el corte al pausar y reanudar',
     themeAuto: 'Automático', themeDark: 'Oscuro', themeLight: 'Claro',
-    musicFolders: 'Carpetas de música',
-    queue: 'Cola', songs_count: n => `${n} canción${n !== 1 ? 'es' : ''}`,
+    musicFolders: 'Carpetas de música', foldersEmpty: 'Ninguna carpeta de música configurada',
+    queue: 'Cola', songs_count: n => `${n} ${n !== 1 ? 'canciones' : 'canción'}`,
     albumType: 'Álbum', artistType: 'Artista',
     shuffleAll: 'Reproducir todo',
     modalNewPlaylist: 'Nueva lista', modalPlaceholder: 'Nombre de la lista…',
@@ -105,16 +112,27 @@ const TRADUCCIONES = {
     historyEmptySub: 'Todavía no has escuchado nada',
     favEmptyTitle: 'Sin favoritos todavía',
     favEmptySub: 'Toca el corazón de una canción para guardarla aquí',
+    albumsEmptyTitle: 'Sin álbumes todavía',
+    albumsEmptySub: 'Añade una carpeta con música para ver tus álbumes',
+    artistsEmptyTitle: 'Sin artistas todavía',
+    artistsEmptySub: 'Añade una carpeta con música para ver tus artistas',
+    folderScanError: (n, nombre) => n === 1 ? `No se pudo leer la carpeta «${nombre}»` : `No se pudieron leer ${n} carpetas de música`,
     queueTitle: 'Cola', queueNext: 'A continuación', queueMoved: 'Canción movida en la cola', queueRemoved: 'Canción quitada de la cola', lyricsFollow: 'Seguir letra', queueEmpty: 'Nada en cola',
     importFiles: 'Importar canciones',
-    rescan: 'Actualizar biblioteca', rescanDone: n => n ? `Biblioteca actualizada: ${n} canción${n !== 1 ? 'es' : ''} nueva${n !== 1 ? 's' : ''}` : 'Biblioteca actualizada: nada nuevo',
-    m3uExport: 'Exportar como M3U', m3uImport: 'Importar lista M3U', m3uExported: n => `Lista exportada con ${n} canción${n !== 1 ? 'es' : ''}`,
-    m3uImported: (n, perdidas) => `${n} canción${n !== 1 ? 'es' : ''} importada${n !== 1 ? 's' : ''}` + (perdidas ? ` · ${perdidas} no encontrada${perdidas !== 1 ? 's' : ''}` : ''),
+    dropImported: n => `${n} ${n !== 1 ? 'canciones' : 'canción'} importada${n !== 1 ? 's' : ''}`,
+    dropFolders: n => `${n} carpeta${n !== 1 ? 's' : ''} añadida${n !== 1 ? 's' : ''}`,
+    dropNothing: 'No se encontró audio compatible en lo soltado',
+    rescan: 'Actualizar biblioteca', rescanDone: n => n ? `Biblioteca actualizada: ${n} ${n !== 1 ? 'canciones' : 'canción'} nueva${n !== 1 ? 's' : ''}` : 'Biblioteca actualizada: nada nuevo',
+    m3uExport: 'Exportar como M3U', m3uImport: 'Importar lista M3U', m3uExported: n => `Lista exportada con ${n} ${n !== 1 ? 'canciones' : 'canción'}`,
+    m3uImported: (n, perdidas) => `${n} ${n !== 1 ? 'canciones' : 'canción'} importada${n !== 1 ? 's' : ''}` + (perdidas ? ` · ${perdidas} no encontrada${perdidas !== 1 ? 's' : ''}` : ''),
     m3uNothing: 'No se encontró ninguna canción de esa lista', m3uError: 'No se pudo leer o escribir la lista', m3uUntitled: 'Lista importada',
     filterPlaceholder: 'Filtrar…', noResults: 'Sin resultados', noResultsHelp: 'Prueba con otras palabras o quita el filtro.',
     trackFailed: 'No se pudo reproducir', noAlbum: 'Canciones sueltas', favOn: 'Añadida a Me gusta', favOff: 'Quitada de Me gusta',
     changeCover: 'Cambiar',
     editPlaylist: 'Personalizar lista', customize: 'Personalizar', save: 'Guardar',
+    editTags: 'Editar etiquetas', tagAlbumArtist: 'Artista del álbum', tagYear: 'Año',
+    tagTrack: 'Pista', tagGenre: 'Género', tagSaved: 'Etiquetas guardadas',
+    tagSaveError: 'No se pudieron guardar las etiquetas', saving: 'Guardando…',
     fieldColor: 'Color de la lista', fieldCover: 'Portada',
     colorMain: 'Color principal', colorSecond: 'Segundo color',
     useGradient: 'Degradado', angle: 'Ángulo',
@@ -157,6 +175,13 @@ const TRADUCCIONES = {
     youtubeTransfers: (activas, cola) => `${activas} en curso${cola ? ` · ${cola} en cola` : ''}`,
     downloads: 'Descargas', downloadsSubtitle: 'Tu música, lista para escuchar sin conexión.',
     downloadsClear: 'Limpiar historial', downloadsOpen: 'Ver descargas', downloadsActive: 'En curso',
+    mobileLink: 'BookOS Player en el móvil', mobileLinkBtn: 'Vincular móvil',
+    mobileLinkHelp: 'Escanea un código para llevarte la sesión y las canciones descargadas',
+    mobileLinkSteps: 'Abre la cámara del móvil y escanea el código, o escribe el código en BookOS Player › Ajustes › Ordenador. El móvil tiene que estar en la misma red.',
+    mobileLinkQr: 'Código QR para vincular el móvil', mobileLinkRenew: 'Desvincular móviles', mobileLinkClose: 'Hecho',
+    mobileLinkAddress: (ip, puerto) => `Este equipo: ${ip}:${puerto}`, mobileLinkNoNetwork: 'Sin conexión a una red local',
+    mobileLinkError: 'No se pudo abrir el puerto 47833. ¿Hay otra copia de BookOS Player abierta?',
+    mobileLinkRenewed: 'Código nuevo. Los móviles vinculados tendrán que escanearlo otra vez.',
     downloadsQueued: 'En cola', downloadsHistory: 'Recientes', downloadsEmpty: 'Todo al día',
     downloadsEmptyDetail: 'Las canciones que descargues aparecerán aquí.', downloadsIdle: 'Sin descargas en curso',
     downloadsDone: 'Descargada', downloadsFailed: 'No se pudo descargar',
@@ -164,7 +189,7 @@ const TRADUCCIONES = {
     settingsPlayback: 'Reproducción', settingsLibrary: 'Biblioteca', artistPhotos: 'Fotos de artistas en línea',
     explicitBadge: 'Marcar contenido explícito', explicitBadgeHelp: 'Muestra una E junto a las canciones que YouTube Music marca como explícitas.', explicit: 'Explícita',
     songNotifications: 'Avisar al cambiar de canción', songNotificationsHelp: 'Muestra una notificación de Windows con la canción nueva cuando la app no está delante.',
-    settingsYoutubeHelp: 'Cuenta, sincronización y descargas', settingsPlaybackHelp: 'Apariencia, volumen y fundido',
+    settingsYoutubeHelp: 'Cuenta, sincronización y descargas', settingsPlaybackHelp: 'Volumen, fundidos y cola',
     settingsLibraryHelp: 'Carpetas y fotos de artistas',
     storage: 'Almacenamiento', storageHelp: 'Espacio ocupado por las descargas y la caché',
     storageTotal: 'Total descargado', storageRefresh: 'Actualizar', storageAudio: 'Canciones',
@@ -200,7 +225,13 @@ const TRADUCCIONES = {
       descarga: 'Algunas canciones siguen pendientes. Comprueba que yt-dlp y FFmpeg estén actualizados.',
       disco: 'No se pudo guardar el audio. Comprueba el espacio y los permisos del disco.',
     },
-    smartRecent: 'Añadidas esta semana', smartUnplayed: 'Sin escuchar', clearFilter: 'Quitar filtro',
+    smartRecent: 'Añadidas esta semana', smartUnplayed: 'Sin escuchar',
+    smartTopMonth: 'Más escuchadas del mes', homeStats: 'Tus estadísticas',
+    smartDuplicates: 'Canciones duplicadas', duplicatesView: 'Ver', duplicatesWhere: 'Ubicación',
+    duplicatesFound: (copias, grupos) => `${copias} canciones repetidas en ${grupos} ${grupos === 1 ? 'grupo' : 'grupos'}`,
+    duplicatesNone: 'No hay canciones repetidas en la biblioteca',
+    smartTopEmptyHelp: 'Escucha canciones para llenar esta lista automática.',
+    clearFilter: 'Quitar filtro',
     replayGain: 'Igualar volumen', replayGainSub: 'Usa las etiquetas ReplayGain de cada archivo',
     lyrics: 'Letras', lyricsLoading: 'Cargando letra…', lyricsError: 'No se pudo leer la letra.',
     lyricsEmpty: 'No hay letra sincronizada guardada.', lyricsDownload: 'Descargar letra',
@@ -215,6 +246,7 @@ const TRADUCCIONES = {
     navLabel: 'Navegación', minimize: 'Minimizar', maximize: 'Maximizar o restaurar',
     previous: 'Anterior', next: 'Siguiente', pause: 'Pausar', shuffle: 'Aleatorio',
     repeatState: { none: 'Sin repetir', all: 'Repetir todo', one: 'Repetir una' }, mute: 'Silenciar o recuperar volumen', position: 'Posición de reproducción',
+    volume: 'Volumen', duration: 'Duración',
     updates: 'Actualizaciones', updatesHelp: 'Versión instalada y nuevas versiones',
     updateInstalledVersion: 'Versión instalada', updateCheckBtn: 'Buscar actualizaciones',
     updateChecking: 'Buscando actualizaciones…', updateUpToDate: 'Ya tienes la última versión.',
@@ -255,9 +287,16 @@ const TRADUCCIONES = {
     title: 'Title', artist: 'Artist', album: 'Album',
     noPlayback: 'Not playing',
     theme: 'Theme', themeSub: 'Light, dark or system',
-    appearance: 'Appearance and playback',
+    appearance: 'Playback',
+    replayGainMode: 'Normalization mode', replayGainModeSub: 'Album keeps the volume differences between its songs',
+    replayGainModes: ['Per song', 'Per album'],
+    replayPreamp: 'Preamp', replayPreampSub: 'Raises or lowers everything normalized; useful if it sounds quiet',
+    queueEnd: 'When the queue ends', queueEndSub: 'What to do when there are no songs left',
+    queueEndModes: ['Stop', 'Keep playing random songs'],
+    autoplayStart: 'Play on launch', autoplayStartSub: 'Keeps playing where you left off',
+    fadePause: 'Fade on pause', fadePauseSub: 'Smooths the cut when pausing and resuming',
     themeAuto: 'Automatic', themeDark: 'Dark', themeLight: 'Light',
-    musicFolders: 'Music folders',
+    musicFolders: 'Music folders', foldersEmpty: 'No music folders added yet',
     queue: 'Queue', songs_count: n => `${n} song${n !== 1 ? 's' : ''}`,
     albumType: 'Album', artistType: 'Artist',
     shuffleAll: 'Shuffle all',
@@ -276,8 +315,16 @@ const TRADUCCIONES = {
     historyEmptySub: "You haven't listened to anything yet",
     favEmptyTitle: 'No favorites yet',
     favEmptySub: 'Tap the heart on a song to save it here',
+    albumsEmptyTitle: 'No albums yet',
+    albumsEmptySub: 'Add a music folder to see your albums',
+    artistsEmptyTitle: 'No artists yet',
+    artistsEmptySub: 'Add a music folder to see your artists',
+    folderScanError: (n, name) => n === 1 ? `Could not open folder “${name}”` : `Could not open ${n} music folders`,
     queueTitle: 'Queue', queueNext: 'Up next', queueMoved: 'Song moved in the queue', queueRemoved: 'Song removed from the queue', lyricsFollow: 'Follow lyrics', queueEmpty: 'Nothing queued',
     importFiles: 'Import songs',
+    dropImported: n => `${n} song${n !== 1 ? 's' : ''} imported`,
+    dropFolders: n => `${n} folder${n !== 1 ? 's' : ''} added`,
+    dropNothing: 'No supported audio files found',
     rescan: 'Refresh library', rescanDone: n => n ? `Library refreshed: ${n} new song${n !== 1 ? 's' : ''}` : 'Library refreshed: nothing new',
     m3uExport: 'Export as M3U', m3uImport: 'Import M3U playlist', m3uExported: n => `Playlist exported with ${n} song${n !== 1 ? 's' : ''}`,
     m3uImported: (n, missing) => `${n} song${n !== 1 ? 's' : ''} imported` + (missing ? ` · ${missing} not found` : ''),
@@ -286,6 +333,9 @@ const TRADUCCIONES = {
     trackFailed: 'Couldn’t play', noAlbum: 'Loose tracks', favOn: 'Added to Liked', favOff: 'Removed from Liked',
     changeCover: 'Change',
     editPlaylist: 'Customize playlist', customize: 'Customize', save: 'Save',
+    editTags: 'Edit tags', tagAlbumArtist: 'Album artist', tagYear: 'Year',
+    tagTrack: 'Track #', tagGenre: 'Genre', tagSaved: 'Tags saved',
+    tagSaveError: 'Could not save tags', saving: 'Saving…',
     fieldColor: 'Playlist color', fieldCover: 'Cover',
     colorMain: 'Main color', colorSecond: 'Second color',
     useGradient: 'Gradient', angle: 'Angle',
@@ -328,6 +378,13 @@ const TRADUCCIONES = {
     youtubeTransfers: (active, queued) => `${active} in progress${queued ? ` · ${queued} queued` : ''}`,
     downloads: 'Downloads', downloadsSubtitle: 'Your music, ready to listen offline.',
     downloadsClear: 'Clear history', downloadsOpen: 'View downloads', downloadsActive: 'In progress',
+    mobileLink: 'BookOS Player on your phone', mobileLinkBtn: 'Link phone',
+    mobileLinkHelp: 'Scan a code to take your session and downloaded songs with you',
+    mobileLinkSteps: 'Open your phone camera and scan the code, or type the code in BookOS Player › Settings › Computer. The phone must be on the same network.',
+    mobileLinkQr: 'QR code to link your phone', mobileLinkRenew: 'Unlink phones', mobileLinkClose: 'Done',
+    mobileLinkAddress: (ip, puerto) => `This computer: ${ip}:${puerto}`, mobileLinkNoNetwork: 'Not connected to a local network',
+    mobileLinkError: 'Port 47833 could not be opened. Is another copy of BookOS Player open?',
+    mobileLinkRenewed: 'New code. Linked phones will have to scan it again.',
     downloadsQueued: 'Queued', downloadsHistory: 'Recent', downloadsEmpty: 'All caught up',
     downloadsEmptyDetail: 'Songs you download will appear here.', downloadsIdle: 'No downloads in progress',
     downloadsDone: 'Downloaded', downloadsFailed: 'Couldn’t download',
@@ -335,7 +392,7 @@ const TRADUCCIONES = {
     settingsPlayback: 'Playback', settingsLibrary: 'Library', artistPhotos: 'Online artist photos',
     explicitBadge: 'Mark explicit content', explicitBadgeHelp: 'Shows an E next to songs YouTube Music marks as explicit.', explicit: 'Explicit',
     songNotifications: 'Notify on song change', songNotificationsHelp: 'Shows a Windows notification with the new song when the app isn’t in front.',
-    settingsYoutubeHelp: 'Account, sync and downloads', settingsPlaybackHelp: 'Appearance, volume and crossfade',
+    settingsYoutubeHelp: 'Account, sync and downloads', settingsPlaybackHelp: 'Volume, fades and queue',
     settingsLibraryHelp: 'Folders and artist photos',
     storage: 'Storage', storageHelp: 'Space used by downloads and cached photos',
     storageTotal: 'Total downloaded', storageRefresh: 'Refresh', storageAudio: 'Songs',
@@ -371,7 +428,13 @@ const TRADUCCIONES = {
       descarga: 'Some songs are still pending. Check that yt-dlp and FFmpeg are up to date.',
       disco: 'Could not save the audio. Check disk space and permissions.',
     },
-    smartRecent: 'Added this week', smartUnplayed: 'Unplayed', clearFilter: 'Clear filter',
+    smartRecent: 'Added this week', smartUnplayed: 'Unplayed',
+    smartTopMonth: 'Most played this month', homeStats: 'Your stats',
+    smartDuplicates: 'Duplicate songs', duplicatesView: 'View', duplicatesWhere: 'Location',
+    duplicatesFound: (copias, grupos) => `${copias} repeated songs in ${grupos} ${grupos === 1 ? 'group' : 'groups'}`,
+    duplicatesNone: 'No repeated songs in your library',
+    smartTopEmptyHelp: 'Listen to some music to fill this automatic mix.',
+    clearFilter: 'Clear filter',
     replayGain: 'Normalize volume', replayGainSub: 'Uses the ReplayGain tags of each file',
     lyrics: 'Lyrics', lyricsLoading: 'Loading lyrics…', lyricsError: 'Could not read the lyrics.',
     lyricsEmpty: 'No synced lyrics saved.', lyricsDownload: 'Download lyrics',
@@ -386,6 +449,7 @@ const TRADUCCIONES = {
     navLabel: 'Navigation', minimize: 'Minimize', maximize: 'Maximize or restore',
     previous: 'Previous', next: 'Next', pause: 'Pause', shuffle: 'Shuffle',
     repeatState: { none: 'Repeat off', all: 'Repeat all', one: 'Repeat one' }, mute: 'Mute or restore volume', position: 'Playback position',
+    volume: 'Volume', duration: 'Duration',
     updates: 'Updates', updatesHelp: 'Installed version and updates',
     updateInstalledVersion: 'Installed version', updateCheckBtn: 'Check for updates',
     updateChecking: 'Checking for updates…', updateUpToDate: 'You already have the latest version.',
@@ -417,6 +481,7 @@ let state = {
   favorites: [], history: [],
   imported_tracks: [],
   added_at: {}, played_at: {}, replay_gain: false, playback_position: 0,
+  replay_gain_mode: 'track', replay_preamp: 0, queue_end: 'stop', autoplay_start: false, fade_pause: false,
   youtube_sync: true, youtube_auto_download: false, youtube_quality: 'original', online_artist_art: true, explicit_badge: true, auto_check_updates: true,
   song_notifications: false,
 };
@@ -457,12 +522,14 @@ let activePlaylistId = null;
 let contextoPista = null;
 let modalCb = null;
 let modalCancelCb = null;
+let modalReturnFocus = null;
 let searchQuery = '';
 // Barra de progreso que se está arrastrando, o null. Mientras dura el arrastre
 // solo se pinta la vista previa: saltar en cada 'input' pedía decenas de
 // búsquedas al audio y al vídeo, y el timeupdate movía la barra bajo el dedo.
 let arrastreProgreso = null;
 let smartFilter = null;
+let smartOrdenRanking = false;
 let cancionesVisibles = [];
 let savedPlayback;
 let playbackLoaded = false;
@@ -492,10 +559,20 @@ function setLevel(el, v) {
   el.volume = Math.max(0, Math.min(1, v));
 }
 
+// En modo álbum manda la ganancia del álbum, que conserva las diferencias de
+// volumen entre sus pistas; si el archivo no la trae, se usa la de la pista.
+function gananciaReplay(track) {
+  const deAlbum = state.replay_gain_mode === 'album' && Number.isFinite(track?.album_gain);
+  const db = deAlbum ? track.album_gain : track?.replay_gain;
+  if (!Number.isFinite(db)) return null;
+  return { db: db + state.replay_preamp, pico: deAlbum ? track.album_peak : track.replay_peak };
+}
+
 function playbackLevel(track, volume = state.volume) {
-  if (!state.replay_gain || !Number.isFinite(track?.replay_gain)) return volume;
-  const gain = 10 ** (track.replay_gain / 20);
-  const peakLimit = track.replay_peak > 0 ? 1 / track.replay_peak : Infinity;
+  const ganancia = state.replay_gain ? gananciaReplay(track) : null;
+  if (!ganancia) return volume;
+  const gain = 10 ** (ganancia.db / 20);
+  const peakLimit = ganancia.pico > 0 ? 1 / ganancia.pico : Infinity;
   return Math.min(1, volume * Math.min(gain, peakLimit));
 }
 
@@ -729,7 +806,7 @@ function flushState() {
 async function loadState() {
   const s = await invoke('load_state').catch(() => ({}));
   ['theme', 'playlists', 'music_folders', 'volume', 'crossfade', 'shuffle', 'repeat', 'favorites', 'history', 'imported_tracks',
-    'added_at', 'played_at', 'replay_gain', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'online_artist_art', 'explicit_badge', 'auto_check_updates', 'song_notifications'].forEach(k => {
+    'added_at', 'played_at', 'replay_gain', 'replay_gain_mode', 'replay_preamp', 'queue_end', 'autoplay_start', 'fade_pause', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'online_artist_art', 'explicit_badge', 'auto_check_updates', 'song_notifications'].forEach(k => {
     if (s[k] !== undefined) state[k] = s[k];
   });
   // Migración de listas creadas antes de la personalización
@@ -744,8 +821,13 @@ async function loadState() {
 async function scanAll() {
   // Las carpetas se escanean a la vez: en serie, la última no empezaba hasta
   // que terminaba la anterior.
+  const fallidas = [];
   const perFolder = await Promise.all(
-    state.music_folders.map(f => invoke('scan_folder', { folder: f }).catch(() => []))
+    state.music_folders.map(f => invoke('scan_folder', { folder: f }).catch(err => {
+      fallidas.push(f);
+      console.warn('No se pudo escanear carpeta:', f, err);
+      return [];
+    }))
   );
   // Al volver a escanear se conservan las carátulas ya leídas: sin esto
   // loadCovers() las pedía todas otra vez.
@@ -777,6 +859,11 @@ async function scanAll() {
   if (currentView === 'playlist') showPlaylistView(activePlaylistId);
   updatePlaylistNav();
   loadCovers();
+  if (fallidas.length) {
+    const nombre = fallidas[0].split(/[/\\]/).filter(Boolean).pop() || fallidas[0];
+    mostrarAvisoCtx(T.folderScanError(fallidas.length, nombre));
+  }
+  pintarDuplicados();
 }
 
 // Las carátulas llegan después de que la lista ya esté a la vista. Se piden por
@@ -910,6 +997,7 @@ function marcarDestino(boton, activo) {
 function showView(name) {
   const abreAjustes = name === 'settings' && currentView !== 'settings';
   if (abreAjustes) {
+    pintarDuplicados();
     sidebarAntesDeAjustes = !$('sidebar').classList.contains('collapsed');
     mostrarSidebar(false);
   }
@@ -958,9 +1046,12 @@ function toggleFavorite(path, btnEl) {
   const nowFav = i === -1;
   if (nowFav) state.favorites.push(path); else state.favorites.splice(i, 1);
   saveState();
+  const etiqueta = nowFav ? T.removeFavorite : T.like;
   document.querySelectorAll(`.tr[data-path="${cssEscape(path)}"] .tr-like`).forEach(btn => {
     // Contorno o relleno lo decide la clase (winui.css), no el fill del SVG.
     btn.classList.toggle('active', nowFav);
+    btn.title = etiqueta;
+    btn.setAttribute('aria-label', etiqueta);
     if (nowFav) {
       // quitar → rAF → poner reinicia el keyframe; el animationend limpia la
       // clase para que la próxima vez vuelva a dispararse desde cero.
@@ -1010,7 +1101,9 @@ function makeRow(track, index, tracks, cols = '4col', opts = null) {
   const dur = fmt(track.duration);
   const coverHtml = miniaturaFila(track);
 
-  const likeHtml = `<button class="tr-like${isFavorite(track.path) ? ' active' : ''}" title="${T.removeFavorite}" aria-label="${T.removeFavorite}">
+  const fav = isFavorite(track.path);
+  const favLabel = fav ? T.removeFavorite : T.like;
+  const likeHtml = `<button class="tr-like${fav ? ' active' : ''}" title="${favLabel}" aria-label="${favLabel}">
       <svg class="ico-reg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.8199 5.57912L11.9992 6.40163L11.1759 5.57838C9.07688 3.47931 5.67361 3.47931 3.57455 5.57838C1.47548 7.67744 1.47548 11.0807 3.57455 13.1798L11.4699 21.0751C11.7628 21.368 12.2377 21.368 12.5306 21.0751L20.432 13.1783C22.5264 11.0723 22.53 7.67857 20.4306 5.57912C18.3277 3.47623 14.9228 3.47623 12.8199 5.57912ZM19.3684 12.1206L12.0002 19.4842L4.63521 12.1191C3.12192 10.6058 3.12192 8.15232 4.63521 6.63904C6.14849 5.12575 8.602 5.12575 10.1153 6.63904L11.4727 7.99648C11.7706 8.29435 12.2553 8.28854 12.5459 7.98363L13.8806 6.63978C15.3977 5.12268 17.8528 5.12268 19.3699 6.63978C20.8836 8.15343 20.881 10.5997 19.3684 12.1206Z"/></svg><svg class="ico-fill" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.8199 5.57912L11.9992 6.40163L11.1759 5.57838C9.07688 3.47931 5.67361 3.47931 3.57455 5.57838C1.47548 7.67744 1.47548 11.0807 3.57455 13.1798L11.4699 21.0751C11.7628 21.368 12.2377 21.368 12.5306 21.0751L20.432 13.1783C22.5264 11.0723 22.53 7.67857 20.4306 5.57912C18.3277 3.47623 14.9228 3.47623 12.8199 5.57912Z"/></svg>
     </button>`;
   const menuHtml = `<button class="tr-menu" type="button" aria-label="${T.ctxMore}">${$('qpMenuIcon').innerHTML}</button>`;
@@ -1139,6 +1232,7 @@ function paintSortHead(headEl, view) {
     const active = st.key === th.dataset.sort;
     th.classList.toggle('sorted', active);
     th.classList.toggle('desc', active && st.dir === 'desc');
+    th.setAttribute('aria-sort', active ? (st.dir === 'desc' ? 'descending' : 'ascending') : 'none');
   });
 }
 
@@ -1147,13 +1241,19 @@ function wireSortHead(headId, view, rerender) {
   if (!headEl) return;
   headEl.querySelectorAll('[data-sort]').forEach(th => {
     th.classList.add('sortable');
-    th.addEventListener('click', () => {
+    th.tabIndex = 0;
+    th.setAttribute('role', 'button');
+    const activar = () => {
       const st = sortState[view];
       const key = th.dataset.sort;
       if (st.key === key) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
       else { st.key = key; st.dir = 'asc'; }
       paintSortHead(headEl, view);
       rerender();
+    };
+    th.addEventListener('click', activar);
+    th.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activar(); }
     });
   });
   // Refleja el criterio inicial ya al arrancar (p.ej. Canciones viene
@@ -1166,6 +1266,70 @@ function wireSortHead(headId, view, rerender) {
 // Render por lotes: con bibliotecas grandes construir miles de filas de golpe
 // congela la UI. Pinta 250, cede el hilo y sigue; una búsqueda nueva cancela
 // el lote pendiente (token de generación).
+// ── Duplicados ─────────────────────────────────────────────────────────────
+// Lo que YouTube añade al título y no forma parte de la canción.
+const EXTRA_TITULO = /\s*[([][^)\]]*\b(official|oficial|video|vídeo|audio|lyrics?|letra|visualizer|mv|hd|4k)\b[^)\]]*[)\]]/gi;
+
+// Mismo título y mismo artista principal: «A, B» y «A feat. B» son la misma
+// canción, pero no se compara el álbum porque lo bajado de YouTube no lo trae.
+function claveDuplicado(pista) {
+  const titulo = plegar((pista.title || '').replace(EXTRA_TITULO, '')).replace(/\s+/g, ' ').trim();
+  const artista = plegar((pista.artist || '').split(/,|&| feat\.?| ft\.?| x /i)[0]).trim();
+  return titulo && `${titulo}\u0001${artista}`;
+}
+
+// Grupos de dos o más. Dentro de un mismo nombre se separa por duración: más
+// de 3 s de diferencia suele ser otra versión (en directo, remix sin marcar,
+// vídeo con intro) y no una copia.
+function gruposDuplicados() {
+  const porClave = new Map();
+  for (const pista of library) {
+    const clave = claveDuplicado(pista);
+    if (!clave) continue;
+    if (!porClave.has(clave)) porClave.set(clave, []);
+    porClave.get(clave).push(pista);
+  }
+  const grupos = [];
+  for (const pistas of porClave.values()) {
+    if (pistas.length < 2) continue;
+    pistas.sort((a, b) => (a.duration || 0) - (b.duration || 0));
+    let grupo = [pistas[0]];
+    for (const pista of pistas.slice(1)) {
+      if (Math.abs((pista.duration || 0) - (grupo.at(-1).duration || 0)) <= 3) {
+        grupo.push(pista);
+        continue;
+      }
+      if (grupo.length > 1) grupos.push(grupo);
+      grupo = [pista];
+    }
+    if (grupo.length > 1) grupos.push(grupo);
+  }
+  return grupos.sort((a, b) => (a[0].title || '').localeCompare(b[0].title || ''));
+}
+
+// Lo que distingue dos copias iguales en la lista: carpeta y formato.
+function origenPista(pista) {
+  const partes = pista.path.split(/[/\\]/);
+  const formato = (partes.at(-1).split('.').pop() || '').toUpperCase();
+  const carpeta = /[/\\]bookos-player[/\\]youtube[/\\]/i.test(pista.path) ? 'YouTube' : partes.at(-2) || '';
+  return [carpeta, formato].filter(Boolean).join(' · ');
+}
+
+function pintarDuplicados() {
+  const grupos = gruposDuplicados();
+  const copias = grupos.reduce((suma, grupo) => suma + grupo.length, 0);
+  $('duplicatesHelp').textContent = grupos.length ? T.duplicatesFound(copias, grupos.length) : T.duplicatesNone;
+  $('duplicatesBtn').disabled = !grupos.length;
+}
+
+$('duplicatesBtn').addEventListener('click', () => {
+  smartFilter = 'smartDuplicates';
+  smartOrdenRanking = true;
+  searchQuery = '';
+  $('searchInput').value = '';
+  showView('songs');
+});
+
 let _songsRenderGen = 0;
 function renderSongs() {
   const tbl = $('trackTable');
@@ -1173,27 +1337,47 @@ function renderSongs() {
   tbl.innerHTML = '';
   const gen = ++_songsRenderGen;
 
+  const esDuplicados = smartFilter === 'smartDuplicates';
+  const grupos = esDuplicados ? gruposDuplicados() : [];
+  const origen = smartFilter === 'smartTopMonth' ? rutasMasEscuchadas('mes')
+    : esDuplicados ? grupos.flat()
+      : library;
+  // Primera pista de cada grupo, para marcar dónde empieza.
+  const inicioGrupo = new Set(grupos.slice(1).map(grupo => grupo[0].path));
+  $('songsHead').querySelector('.th-album').textContent = esDuplicados ? T.duplicatesWhere : T.album;
+
   // Cada palabra puede estar en cualquier campo: "queen bohemian" encuentra
   // la canción aunque cada palabra venga de un campo distinto.
   const palabras = searchQuery.split(/\s+/).filter(Boolean);
   let searched = palabras.length
-    ? library.filter(t => {
+    ? origen.filter(t => {
       const texto = plegar([t.title, t.artist, t.album].join(' '));
       return palabras.every(p => texto.includes(p));
     })
-    : library;
+    : origen;
   if (smartFilter === 'smartRecent') {
     const desde = Date.now() - 7 * 24 * 60 * 60_000;
     searched = searched.filter(pista => state.added_at[pista.path] >= desde);
   } else if (smartFilter === 'smartUnplayed') {
     searched = searched.filter(pista => !state.played_at[pista.path]);
   }
+  const esListaStats = smartFilter === 'smartTopMonth';
   $('emptyTitle').textContent = smartFilter || searchQuery ? T.noResults : T.emptyTitle;
   // Sin resultados también se explica qué hacer: un «Sin resultados» suelto
   // parecía un fallo de la biblioteca.
-  $('emptySub').textContent = smartFilter || searchQuery ? T.noResultsHelp : T.emptySub;
+  $('emptySub').textContent = esDuplicados && !searchQuery
+    ? T.duplicatesNone
+    : esListaStats && !searchQuery
+    ? T.smartTopEmptyHelp
+    : smartFilter || searchQuery
+      ? T.noResultsHelp
+      : T.emptySub;
   $('emptyAddBtn').hidden = !!(smartFilter || searchQuery);
-  const filtered = cancionesVisibles = sortTracks(searched, 'songs');
+  // Los duplicados conservan su orden por grupos hasta que se ordena por
+  // otra columna, igual que el ranking de las más escuchadas.
+  const filtered = cancionesVisibles = (esListaStats || esDuplicados) && smartOrdenRanking
+    ? searched
+    : sortTracks(searched, 'songs');
 
   if (!filtered.length) { empty.classList.add('show'); tbl.style.display = 'none'; return; }
   empty.classList.remove('show'); tbl.style.display = '';
@@ -1204,7 +1388,14 @@ function renderSongs() {
     if (gen !== _songsRenderGen) return;            // llegó un render más nuevo
     const frag = document.createDocumentFragment();
     const end = Math.min(i + CHUNK, filtered.length);
-    for (; i < end; i++) frag.appendChild(makeRow(filtered[i], i, filtered));
+    for (; i < end; i++) {
+      const fila = makeRow(filtered[i], i, filtered);
+      if (esDuplicados) {
+        fila.querySelector('.tr-album').textContent = origenPista(filtered[i]);
+        fila.classList.toggle('dup-inicio', smartOrdenRanking && inicioGrupo.has(filtered[i].path));
+      }
+      frag.appendChild(fila);
+    }
     tbl.appendChild(frag);
     if (i < filtered.length) requestAnimationFrame(renderChunk);
     else highlightRows();
@@ -1215,6 +1406,7 @@ function renderSongs() {
 // ── Albums view ────────────────────────────────────────────────────────────
 function renderAlbums() {
   const grid = $('albumGrid'); grid.innerHTML = '';
+  const empty = $('albumsEmpty');
   const albums = {};
   library.forEach(t => {
     const key = (t.album || '—') + '|||' + (t.album_artist || t.artist || '—');
@@ -1229,7 +1421,10 @@ function renderAlbums() {
     albums[key].cover ||= portadaPista(t);
     albums[key].tracks.push(t);
   });
-  Object.values(albums).sort((a, b) => !!a.sinAlbum - !!b.sinAlbum || a.name.localeCompare(b.name)).forEach(alb => {
+  const lista = Object.values(albums).sort((a, b) => !!a.sinAlbum - !!b.sinAlbum || a.name.localeCompare(b.name));
+  if (!lista.length) { empty.classList.add('show'); grid.style.display = 'none'; return; }
+  empty.classList.remove('show'); grid.style.display = '';
+  lista.forEach(alb => {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'album-card';
@@ -1285,6 +1480,7 @@ async function showAlbumDetail(alb) {
 function renderArtists() {
   observarFotosArtistas.disconnect();
   const grid = $('artistGrid'); grid.innerHTML = '';
+  const empty = $('artistsEmpty');
   const artists = {};
   library.forEach(t => {
     const key = t.artist || '—';
@@ -1292,7 +1488,10 @@ function renderArtists() {
     artists[key].count++;
     artists[key].tracks.push(t);
   });
-  Object.values(artists).sort((a, b) => a.name.localeCompare(b.name)).forEach(art => {
+  const lista = Object.values(artists).sort((a, b) => a.name.localeCompare(b.name));
+  if (!lista.length) { empty.classList.add('show'); grid.style.display = 'none'; return; }
+  empty.classList.remove('show'); grid.style.display = '';
+  lista.forEach(art => {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'artist-card';
@@ -1353,17 +1552,28 @@ function renderHome() {
     card.style.display = '';
     $('resumeTitle').textContent = resumeTrack.title || resumeTrack.path.split(/[/\\]/).pop();
     $('resumeArtist').textContent = resumeTrack.artist || '—';
-    mostrarPortada($('resumeArtImg'), $('resumeArtPh'), portadaPista(resumeTrack));
+    const portada = portadaPista(resumeTrack);
+    mostrarPortada($('resumeArtImg'), $('resumeArtPh'), portada);
+    $('resumeFondo').hidden = !portada;
+    if (portada) $('resumeFondo').src = portada;
   } else {
     card.style.display = 'none';
   }
+
+  const semana = Date.now() - 7 * 24 * 60 * 60_000;
+  $('smartRecentCount').textContent = T.songs_count(library.filter(pista => state.added_at[pista.path] >= semana).length);
+  $('smartUnplayedCount').textContent = T.songs_count(library.filter(pista => !state.played_at[pista.path]).length);
+  $('smartTopMonthCount').textContent = T.songs_count(rutasMasEscuchadas('mes').length);
+  $('homeStatsCount').textContent = resumenEstadisticasMes();
 
   const tbl = $('historyTrackTable'); const empty = $('historyEmpty');
   tbl.innerHTML = '';
   if (!state.history.length) { empty.classList.add('show'); tbl.style.display = 'none'; return; }
   empty.classList.remove('show'); tbl.style.display = '';
-  const tracks = state.history.map(h => library.find(t => t.path === h.path) || h);
-  tracks.forEach((t, i) => tbl.appendChild(makeRow(t, i, tracks, '2col')));
+  // Doce portadas llenan dos filas en una ventana de escritorio; las treinta
+  // del historial empujaban todo lo demás fuera de la vista.
+  const tracks = state.history.slice(0, 12).map(h => library.find(t => t.path === h.path) || h);
+  tracks.forEach((t, i) => tbl.appendChild(makeRow(t, i, tracks, '3col-artist')));
   highlightRows();
 }
 
@@ -1376,9 +1586,14 @@ $('resumePlayBtn').addEventListener('click', () => {
   playTracklist([full], 0);
 });
 
-for (const [id, filtro] of [['smartRecentBtn', 'smartRecent'], ['smartUnplayedBtn', 'smartUnplayed']]) {
+for (const [id, filtro] of [
+  ['smartRecentBtn', 'smartRecent'],
+  ['smartUnplayedBtn', 'smartUnplayed'],
+  ['smartTopMonthBtn', 'smartTopMonth'],
+]) {
   $(id).addEventListener('click', () => {
     smartFilter = filtro;
+    smartOrdenRanking = filtro === 'smartTopMonth';
     searchQuery = '';
     $('searchInput').value = '';
     showView('songs');
@@ -1386,14 +1601,11 @@ for (const [id, filtro] of [['smartRecentBtn', 'smartRecent'], ['smartUnplayedBt
 }
 $('clearSmartBtn').addEventListener('click', () => {
   smartFilter = null;
+  smartOrdenRanking = false;
   showView('songs');
 });
 
-$('homeShuffleBtn').addEventListener('click', () => {
-  if (!library.length) return;
-  state.shuffle = true; syncShuffleRepeatUI();
-  playTracklist(library, Math.floor(Math.random() * library.length));
-});
+$('homeStatsBtn').addEventListener('click', () => showView('stats'));
 
 // ── Playlists ──────────────────────────────────────────────────────────────
 const iconoLista = `<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7.75 9.25C8.30228 9.25 8.75 8.80228 8.75 8.25C8.75 7.69772 8.30228 7.25 7.75 7.25C7.19772 7.25 6.75 7.69772 6.75 8.25C6.75 8.80228 7.19772 9.25 7.75 9.25ZM11.25 7.5C10.8358 7.5 10.5 7.83579 10.5 8.25C10.5 8.66421 10.8358 9 11.25 9H16.75C17.1642 9 17.5 8.66421 17.5 8.25C17.5 7.83579 17.1642 7.5 16.75 7.5H11.25ZM11.2501 11.25C10.8358 11.25 10.5001 11.5858 10.5001 12C10.5001 12.4142 10.8358 12.75 11.2501 12.75H16.7499C17.1642 12.75 17.4999 12.4142 17.4999 12C17.4999 11.5858 17.1642 11.25 16.7499 11.25H11.2501ZM10.5001 15.75C10.5001 15.3358 10.8358 15 11.2501 15H16.7499C17.1642 15 17.4999 15.3358 17.4999 15.75C17.4999 16.1642 17.1642 16.5 16.7499 16.5H11.2501C10.8358 16.5 10.5001 16.1642 10.5001 15.75ZM8.75 12C8.75 12.5523 8.30228 13 7.75 13C7.19772 13 6.75 12.5523 6.75 12C6.75 11.4477 7.19772 11 7.75 11C8.30228 11 8.75 11.4477 8.75 12ZM7.75 16.75C8.30228 16.75 8.75 16.3023 8.75 15.75C8.75 15.1977 8.30228 14.75 7.75 14.75C7.19772 14.75 6.75 15.1977 6.75 15.75C6.75 16.3023 7.19772 16.75 7.75 16.75ZM6.25 3C4.45507 3 3 4.45507 3 6.25V17.75C3 19.5449 4.45507 21 6.25 21H17.75C19.5449 21 21 19.5449 21 17.75V6.25C21 4.45507 19.5449 3 17.75 3H6.25ZM4.5 6.25C4.5 5.2835 5.2835 4.5 6.25 4.5H17.75C18.7165 4.5 19.5 5.2835 19.5 6.25V17.75C19.5 18.7165 18.7165 19.5 17.75 19.5H6.25C5.2835 19.5 4.5 18.7165 4.5 17.75V6.25Z"/></svg>`;
@@ -1405,8 +1617,8 @@ function abrirLista(id) {
 }
 
 function renderListasBiblioteca() {
-  const consulta = $('libraryPlaylistSearch').value.trim().toLocaleLowerCase(LANG);
-  const listas = state.playlists.filter(lista => lista.name.toLocaleLowerCase(LANG).includes(consulta));
+  const consulta = plegar($('libraryPlaylistSearch').value.trim());
+  const listas = state.playlists.filter(lista => plegar(lista.name).includes(consulta));
   const rejilla = $('libraryPlaylistGrid');
   rejilla.replaceChildren();
   for (const lista of listas) {
@@ -1457,6 +1669,7 @@ function updatePlaylistNav() {
     btn.dataset.id = pl.id;
     // Con el panel plegado en carril solo queda la portada: el nombre, al señalar.
     btn.title = pl.name;
+    btn.setAttribute('aria-label', pl.name);
     btn.style.setProperty('--pl-item-accent', playlistAccent(pl));
     const portada = portadaLista(pl);
     const iconHtml = portada
@@ -1569,9 +1782,9 @@ function showPlaylistView(id) {
     ? pl.youtube.entries.map(pista => porRuta.get(pista.path) || { ...pista, path: null })
     : pl.tracks.map(ruta => porRuta.get(ruta)).filter(Boolean);
   $('plCount').textContent = T.songs_count(allTracks.length);
-  const q = plFilterQuery.trim().toLowerCase();
+  const q = plegar(plFilterQuery.trim());
   const tracks = q
-    ? allTracks.filter(t => [t.title, t.artist, t.album].some(s => (s || '').toLowerCase().includes(q)))
+    ? allTracks.filter(t => plegar([t.title, t.artist, t.album].join(' ')).includes(q))
     : allTracks;
   const reproducibles = tracks.filter(pista => pista.path);
   const reproducir = aleatorio => {
@@ -2038,18 +2251,67 @@ function playIndex(idx) {
   loadAndPlay(idx); saveState();
 }
 
+// Fundido corto al pausar y al reanudar: sin él, el corte seco suena a golpe
+// en mitad de una nota. 200 ms quitan el chasquido sin que la pausa parezca
+// lenta en responder.
+const FUNDIDO_PAUSA_MS = 200;
+let pausaConFundido = null;
+
+function cancelarPausaConFundido() {
+  clearTimeout(pausaConFundido);
+  pausaConFundido = null;
+}
+
+function pausarReproduccion() {
+  if (audio.paused || pausaConFundido) return;
+  if (!state.fade_pause || crossfading) { audio.pause(); return; }
+  const el = audio;
+  rampVolume(el, el.volume, 0, FUNDIDO_PAUSA_MS);
+  pausaConFundido = setTimeout(() => {
+    pausaConFundido = null;
+    cancelRamp(el);
+    el.pause();
+    // El nivel no se restaura aquí: con el elemento en pausa WebKitGTK no lo
+    // aplica. Lo pone reproducirCola() al volver a sonar.
+  }, FUNDIDO_PAUSA_MS);
+}
+
 function reproducirCola() {
+  const nivel = () => playbackLevel(state.queue[state.current_index]);
+  // Play durante el fundido de pausa: se deshace y vuelve a subir.
+  if (pausaConFundido) {
+    cancelarPausaConFundido();
+    rampVolume(audio, audio.volume, nivel(), FUNDIDO_PAUSA_MS);
+    return;
+  }
   if (_loading || !audio.paused) return;
   if (playbackLoaded) {
-    audio.play().catch(error => console.warn('No se pudo reanudar la reproducción', error));
+    const conFundido = state.fade_pause && !crossfading;
+    // El nivel se fija ya sonando: WebKitGTK no aplica el volumen que se pone
+    // con el elemento en pausa (medido: tras una pausa con fundido el.volume
+    // seguía en 0,03 y la reanudación sonaba casi muda). Esto también cubre
+    // las pausas que dejan el volumen bajo, como la del temporizador. El 0
+    // del fundido va justo después de play(), cuando el elemento ya no está
+    // en pausa y sí lo aplica.
+    const reproduccion = audio.play();
+    if (conFundido) setLevel(audio, 0);
+    reproduccion
+      .then(() => {
+        if (conFundido) rampVolume(audio, 0, nivel(), FUNDIDO_PAUSA_MS);
+        else setLevel(audio, nivel());
+      })
+      .catch(error => {
+        setLevel(audio, nivel());
+        console.warn('No se pudo reanudar la reproducción', error);
+      });
   } else if (state.queue.length) {
     playIndex(Math.max(0, state.current_index));
   }
 }
 
 function alternarReproduccion() {
-  if (audio.paused) reproducirCola();
-  else audio.pause();
+  if (audio.paused || pausaConFundido) reproducirCola();
+  else pausarReproduccion();
 }
 
 // Fija audio.src y espera a canplay/error. Devuelve true si quedó listo
@@ -2120,9 +2382,12 @@ async function fallbackToBlobAndResume() {
     _usingAsset = false;
     const ok = await trySrc(url);
     if (myGen !== _loadGen) return;
-    if (ok) { audio.currentTime = resumeAt; await audio.play(); }
+    if (ok) { audio.currentTime = resumeAt; await audio.play(); return; }
   } catch (err) {
     console.error('fallback playback failed:', err);
+  }
+  if (myGen === _loadGen) {
+    mostrarAvisoCtx(`${T.trackFailed}: ${t.title || t.path.split(/[/\\]/).pop()}`);
   }
 }
 // Solo el elemento activo dispara la recuperación: el que se está apagando en
@@ -2327,6 +2592,7 @@ async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
   renderQueuePanel();
   // Un cambio de pista manual manda sobre cualquier fundido en curso.
   cancelCrossfade();
+  cancelarPausaConFundido();
   audio.pause();
   if (!t.title || !Object.hasOwn(t, 'replay_gain')) {
     t = await invoke('read_track_meta', { path: t.path }).catch(() => t);
@@ -2401,7 +2667,7 @@ async function restaurarReproduccion() {
     return;
   }
   state.current_index = pistas.slice(0, index).filter(Boolean).length;
-  await loadAndPlay(state.current_index, { enPausa: true, posicion: position });
+  await loadAndPlay(state.current_index, { enPausa: !state.autoplay_start, posicion: position });
 }
 
 let generacionCodec = 0;
@@ -2430,9 +2696,9 @@ function pintarDetallesAudio() {
   $('audioDepth').textContent = calidad?.bit_depth ? `${calidad.bit_depth} bit` : '';
   $('audioBitrateRow').hidden = !calidad?.bitrate;
   $('audioBitrate').textContent = calidad?.bitrate ? `${calidad.bitrate} kb/s` : '';
-  const ganancia = pista?.replay_gain;
+  const ganancia = gananciaReplay(pista);
   $('audioGain').textContent = !state.replay_gain ? T.off
-    : Number.isFinite(ganancia) ? `${ganancia.toLocaleString(LANG, { signDisplay: 'exceptZero' })} dB` : T.audioNoGain;
+    : ganancia ? `${ganancia.db.toLocaleString(LANG, { signDisplay: 'exceptZero', maximumFractionDigits: 2 })} dB` : T.audioNoGain;
   $('audioFade').textContent = state.crossfade ? `${state.crossfade} s` : T.off;
 }
 
@@ -2488,9 +2754,7 @@ function ponerTitulo(donde, texto, explicita) {
   titulo.prepend(marca);
 }
 
-function updateNowPlaying(t) {
-  actualizarVideoInmersivo(t);
-  syncImmFavorite();
+function refrescarTituloEnBarra(t) {
   const title = t.title || t.path.split(/[/\\]/).pop();
   const artist = t.artist || '—';
   // player bar
@@ -2499,12 +2763,18 @@ function updateNowPlaying(t) {
   // En ventanas estrechas el título se corta pronto: el completo, al señalar.
   $('pbTitle').title = title;
   $('pbArtist').title = artist;
-  const portada = portadaPista(t);
-  $('pbArt').classList.toggle('pb-art-video', t.tipo_youtube === 'video');
-  mostrarPortada($('pbArtImg'), $('pbArtPh'), portada);
   // immersive
   ponerTitulo('imm', title, t.explicit);
   $('immArtist').textContent = artist;
+}
+
+function updateNowPlaying(t) {
+  actualizarVideoInmersivo(t);
+  syncImmFavorite();
+  refrescarTituloEnBarra(t);
+  const portada = portadaPista(t);
+  $('pbArt').classList.toggle('pb-art-video', t.tipo_youtube === 'video');
+  mostrarPortada($('pbArtImg'), $('pbArtPh'), portada);
   const insignia = $('immCodec');
   const generacion = ++generacionCodec;
   calidadActual = null;
@@ -2703,8 +2973,27 @@ function playNext() {
   bounceCtrl($('nextBtn'), 'next'); bounceCtrl($('immNext'), 'next');
   if (!state.queue.length) return;
   let n = state.current_index + 1;
-  if (n >= state.queue.length) { if (state.repeat === 'all') n = 0; else return; }
+  if (n >= state.queue.length) {
+    if (state.repeat === 'all') n = 0;
+    else if (state.queue_end !== 'random' || !seguirConAleatorias()) return;
+  }
   playIndex(n);
+}
+
+// Al acabarse la cola sigue con canciones de la biblioteca que no estaban en
+// ella. Veinte de golpe: con una sola, la cola se recalculaba a cada canción
+// y el panel de la cola no enseñaba lo que venía después.
+function seguirConAleatorias() {
+  const enCola = new Set(state.queue.map(pista => pista.path));
+  const candidatas = library.filter(pista => !enCola.has(pista.path));
+  if (!candidatas.length) return false;
+  for (let i = candidatas.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidatas[i], candidatas[j]] = [candidatas[j], candidatas[i]];
+  }
+  state.queue.push(...candidatas.slice(0, 20));
+  renderQueuePanel();
+  return true;
 }
 function playPrev() {
   bounceCtrl($('prevBtn'), 'prev'); bounceCtrl($('immPrev'), 'prev');
@@ -2818,6 +3107,11 @@ function setVolume(v) {
     const vertical = el.closest('.js-vol-track')?.classList.contains('vertical');
     el.style[vertical ? 'height' : 'width'] = (v * 100) + '%';
   });
+  const pct = Math.round(v * 100);
+  document.querySelectorAll('.js-vol-track').forEach(track => {
+    track.setAttribute('aria-valuenow', String(pct));
+    track.setAttribute('aria-valuetext', `${pct}%`);
+  });
   // sync mute icon to actual volume
   const muted = v === 0;
   document.querySelectorAll('.js-mute-btn').forEach(btn => {
@@ -2892,8 +3186,14 @@ function volFromPointer(track, clientX, clientY) {
 }
 
 document.querySelectorAll('.js-vol-track').forEach(track => {
+  track.tabIndex = 0;
+  track.setAttribute('role', 'slider');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', '100');
+  track.setAttribute('aria-valuenow', String(Math.round(state.volume * 100)));
   track.addEventListener('pointerdown', e => {
     e.preventDefault();
+    track.focus({ preventScroll: true });
     track.classList.add('dragging');
     track.setPointerCapture(e.pointerId);
     volFromPointer(track, e.clientX, e.clientY);
@@ -2910,6 +3210,18 @@ document.querySelectorAll('.js-vol-track').forEach(track => {
     setVolume(state.volume + (e.deltaY < 0 ? .05 : -.05));
     saveState();
   }, { passive: false });
+  track.addEventListener('keydown', e => {
+    const pasos = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .1, PageDown: -.1 };
+    let nuevo;
+    if (e.key in pasos) nuevo = state.volume + pasos[e.key];
+    else if (e.key === 'Home') nuevo = 0;
+    else if (e.key === 'End') nuevo = 1;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    setVolume(nuevo);
+    saveState();
+  });
 });
 
 // ── Mute toggle ────────────────────────────────────────────────────────────
@@ -3079,6 +3391,10 @@ function closeImmersive() {
   cerrarLetra();
   for (const hermano of app.children) if (hermano !== vista) hermano.inert = false;
   app.appendChild($('queuePanel'));
+  $('sidebar').inert = $('sidebar').classList.contains('collapsed');
+  $('queuePanel').inert = !$('queuePanel').classList.contains('active');
+  $('modalBack').inert = !$('modalBack').classList.contains('active');
+  ctx.inert = !contextoPista;
   $('playerBar').focus({ preventScroll: true });
 }
 
@@ -3104,6 +3420,9 @@ function syncImmFavorite() {
   const on = !!t && isFavorite(t.path);
   btn.classList.toggle('active', on);
   btn.setAttribute('aria-pressed', String(on));
+  const etiqueta = on ? T.removeFavorite : T.like;
+  btn.title = etiqueta;
+  btn.setAttribute('aria-label', etiqueta);
 }
 $('immFav').addEventListener('click', () => {
   const t = state.queue[state.current_index];
@@ -3281,7 +3600,7 @@ $('searchInput').addEventListener('input', e => {
   searchQuery = plegar(e.target.value.trim());
   clearTimeout(_searchDebounce);
   _searchDebounce = setTimeout(() => {
-    if (currentView !== 'songs') { smartFilter = null; showView('songs'); }
+    if (currentView !== 'songs') { smartFilter = null; smartOrdenRanking = false; showView('songs'); }
     else renderSongs();
   }, 120);
 });
@@ -3289,7 +3608,7 @@ $('searchInput').addEventListener('input', e => {
 // ── Sidebar nav ────────────────────────────────────────────────────────────
 document.querySelectorAll('.sb-item[data-view]').forEach(btn => {
   btn.addEventListener('click', () => {
-    if (btn.dataset.view === 'songs') smartFilter = null;
+    if (btn.dataset.view === 'songs') { smartFilter = null; smartOrdenRanking = false; }
     showView(btn.dataset.view);
     if (btn.dataset.view !== 'settings' && ventanaCompacta.matches) mostrarSidebar(false);
   });
@@ -3303,7 +3622,7 @@ async function addFolder() {
   renderFolders(); await flushState(); await scanAll();
 }
 $('addFolderBtn').addEventListener('click', addFolder);
-$('emptyAddBtn').addEventListener('click', addFolder);
+document.querySelectorAll('.js-add-folder-btn').forEach(btn => btn.addEventListener('click', addFolder));
 $('settingsAddFolderBtn').addEventListener('click', addFolder);
 
 // ── Import individual files (into the library, or straight into a playlist) ─
@@ -3318,15 +3637,8 @@ function registrarPistaImportada(pista) {
   state.added_at[pista.path] ??= Date.now();
 }
 
-async function importFiles(playlistId) {
-  const picked = await elegirRuta('open', {
-    multiple: true, directory: false,
-    filters: [{ name: 'Audio', extensions: AUDIO_FILTER_EXTS }],
-  }).catch(() => null);
-  if (!picked) return;
-  const paths = Array.isArray(picked) ? picked : [picked];
-  if (!paths.length) return;
-
+async function importarRutas(paths, playlistId = null) {
+  if (!paths?.length) return [];
   const byPath = new Map(library.map(t => [t.path, t]));
   const added = [];
   for (const p of paths) {
@@ -3348,9 +3660,89 @@ async function importFiles(playlistId) {
   renderSongs(); renderAlbums(); renderArtists(); renderFavorites(); renderHome();
   if (playlistId) showPlaylistView(playlistId);
   await flushState();
+  return added;
+}
+
+async function importFiles(playlistId) {
+  const picked = await elegirRuta('open', {
+    multiple: true, directory: false,
+    filters: [{ name: 'Audio', extensions: AUDIO_FILTER_EXTS }],
+  }).catch(() => null);
+  if (!picked) return;
+  const paths = Array.isArray(picked) ? picked : [picked];
+  await importarRutas(paths, playlistId);
 }
 
 $('importFilesBtn').addEventListener('click', () => importFiles(null));
+
+async function registrarCarpetasNuevas(rutas) {
+  let agregadas = 0;
+  for (const r of rutas) {
+    if (!state.music_folders.includes(r)) {
+      state.music_folders.push(r);
+      agregadas++;
+    }
+  }
+  if (agregadas) {
+    renderFolders();
+    await flushState();
+  }
+  return agregadas;
+}
+
+async function procesarRutasSoltadas(paths) {
+  const clasificadas = await invoke('clasificar_rutas', { paths }).catch(() => []);
+  if (!clasificadas.length) {
+    mostrarAvisoCtx(T.dropNothing);
+    return;
+  }
+  const carpetas = clasificadas.filter(r => r.is_dir).map(r => r.path);
+  const archivos = clasificadas.filter(r => !r.is_dir).map(r => r.path);
+  const nuevasCarpetas = carpetas.length ? await registrarCarpetasNuevas(carpetas) : 0;
+  if (nuevasCarpetas) await scanAll();
+
+  let destinoPlaylist = null;
+  if (currentView === 'playlist' && activePlaylistId) {
+    const pl = state.playlists.find(p => p.id === activePlaylistId);
+    if (pl && !pl.youtube) destinoPlaylist = pl.id;
+  }
+  const importadas = archivos.length ? await importarRutas(archivos, destinoPlaylist) : [];
+  if (importadas.length) {
+    mostrarAvisoCtx(T.dropImported(importadas.length));
+  } else if (nuevasCarpetas) {
+    mostrarAvisoCtx(T.dropFolders(nuevasCarpetas));
+  }
+}
+
+if (typeof appWindow.onDragDropEvent === 'function') {
+  appWindow.onDragDropEvent(({ payload }) => {
+    if (payload.type === 'enter' || payload.type === 'over') {
+      app.classList.add('drag-hover');
+    } else if (payload.type === 'leave') {
+      app.classList.remove('drag-hover');
+    } else if (payload.type === 'drop') {
+      app.classList.remove('drag-hover');
+      if (payload.paths?.length) procesarRutasSoltadas(payload.paths);
+    }
+  });
+} else if (typeof appWindow.listen === 'function') {
+  appWindow.listen('tauri://drag-drop', ({ payload }) => {
+    app.classList.remove('drag-hover');
+    if (payload?.paths?.length) procesarRutasSoltadas(payload.paths);
+  });
+}
+
+// Abrir archivos desde el explorador con la app ya abierta: la segunda
+// instancia se cierra y sus rutas llegan aquí. Se reproducen, como al abrirlos
+// con la app cerrada; soltarlos en la ventana, en cambio, solo los añade.
+window.__TAURI__.event.listen('bookos://abrir-rutas', async ({ payload }) => {
+  const carpetas = payload.filter(r => r.is_dir).map(r => r.path);
+  if (carpetas.length && await registrarCarpetasNuevas(carpetas)) await scanAll();
+  const archivos = payload.filter(r => !r.is_dir).map(r => r.path);
+  const agregadas = archivos.length ? await importarRutas(archivos) : [];
+  if (agregadas.length) await playTracklist(agregadas, 0);
+  else if (carpetas.length) mostrarAvisoCtx(T.dropFolders(carpetas.length));
+});
 
 // Lo que se copia o se descarga fuera de la app no aparecía hasta reiniciar:
 // el escaneo solo corría al arrancar y al cambiar de carpetas.
@@ -3400,26 +3792,27 @@ $('libraryImportM3uBtn').addEventListener('click', async () => {
     mostrarAvisoCtx(T.m3uError);
     return;
   }
-  if (!leida.pistas.length) { mostrarAvisoCtx(T.m3uNothing); return; }
-  const porRuta = new Map(library.map(pista => [pista.path, pista]));
-  for (const path of leida.pistas) {
-    if (porRuta.has(path)) continue;
-    const pista = await invoke('read_track_meta', { path }).catch(() => ({ path }));
-    if (pista.cover) pista.cover = await makeThumb(pista.cover);
-    porRuta.set(path, pista);
-    registrarPistaImportada(pista);
-  }
-  const lista = normalizePlaylist({ id: uid(), name: leida.nombre || T.m3uUntitled, tracks: [...new Set(leida.pistas)] });
+  const rutas = [...new Set(leida.pistas)];
+  if (!rutas.length) { mostrarAvisoCtx(T.m3uNothing); return; }
+  await importarRutas(rutas);
+  const lista = normalizePlaylist({ id: uid(), name: leida.nombre || T.m3uUntitled, tracks: rutas });
   state.playlists.push(lista);
   updatePlaylistNav();
   await flushState();
   abrirLista(lista.id);
-  mostrarAvisoCtx(T.m3uImported(leida.pistas.length, leida.perdidas));
+  mostrarAvisoCtx(T.m3uImported(rutas.length, leida.perdidas));
 });
 $('plImportBtn').addEventListener('click', () => importFiles(activePlaylistId));
 
 function renderFolders() {
   const list = $('foldersList'); list.innerHTML = '';
+  if (!state.music_folders.length) {
+    const empty = document.createElement('p');
+    empty.className = 'folders-empty';
+    empty.textContent = T.foldersEmpty;
+    list.appendChild(empty);
+    return;
+  }
   state.music_folders.forEach(f => {
     const row = document.createElement('div');
     row.className = 'folder-row';
@@ -3587,6 +3980,49 @@ function setCrossfade(v, persist) {
 $('crossfadeRange').addEventListener('input', e => setCrossfade(e.target.value, false));
 $('crossfadeRange').addEventListener('change', e => setCrossfade(e.target.value, true));
 
+// Modo y preamplificación solo cuentan con ReplayGain activado; apagados se
+// ven deshabilitados en vez de desaparecer, para que se sepa que existen.
+function sincronizarAjustesReplay() {
+  $('replayGainMode').disabled = !state.replay_gain;
+  $('replayPreampRange').disabled = !state.replay_gain;
+}
+
+function paintPreamp() {
+  const r = $('replayPreampRange');
+  const v = Number(r.value) || 0;
+  r.style.setProperty('--pct', ((v - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100 + '%');
+  $('replayPreampVal').textContent = `${v.toLocaleString(LANG, { signDisplay: 'exceptZero' })} dB`;
+}
+
+function aplicarNivelActual() {
+  if (!crossfading) setLevel(audio, playbackLevel(state.queue[state.current_index]));
+}
+
+$('replayGainMode').addEventListener('change', evento => {
+  state.replay_gain_mode = evento.target.value;
+  aplicarNivelActual();
+  saveState();
+});
+// Igual que el crossfade: se aplica al arrastrar y se guarda al soltar.
+$('replayPreampRange').addEventListener('input', evento => {
+  state.replay_preamp = Number(evento.target.value) || 0;
+  paintPreamp();
+  aplicarNivelActual();
+});
+$('replayPreampRange').addEventListener('change', () => saveState());
+$('queueEndSelect').addEventListener('change', evento => {
+  state.queue_end = evento.target.value;
+  saveState();
+});
+$('autoplayStartToggle').addEventListener('change', evento => {
+  state.autoplay_start = evento.target.checked;
+  saveState();
+});
+$('fadePauseToggle').addEventListener('change', evento => {
+  state.fade_pause = evento.target.checked;
+  saveState();
+});
+
 // ── Context menu ───────────────────────────────────────────────────────────
 const ctx = $('ctx');
 
@@ -3712,6 +4148,7 @@ function showCtx(x, y, ancla, contexto) {
     $('ctxQueueEnd').hidden = enCola;
     $('ctxAddTo').setAttribute('aria-expanded', 'false');
     $('ctxPls').hidden = true;
+    $('ctxEditTags').hidden = !contexto.pista?.path;
   }
   ctx.classList.add('active');
   ctx.scrollTop = 0;
@@ -3722,6 +4159,7 @@ function showCtx(x, y, ancla, contexto) {
 function hideCtx(devolverFoco = true) {
   if (!contextoPista) return;
   ctx.classList.remove('active');
+  ctx.inert = true;
   contextoPista = null;
   if (ctx.parentElement !== app) app.appendChild(ctx);
   if (devolverFoco && anclaCtx?.isConnected) anclaCtx.focus({ preventScroll: true });
@@ -3827,6 +4265,7 @@ ejecutarCtx('ctxFavorite', contexto => asegurarPistaCtx(contexto, pista => {
   syncImmFavorite();
 }));
 ejecutarCtx('ctxEditPlaylist', ({ lista }) => openPlaylistEditor(lista.id));
+ejecutarCtx('ctxEditTags', contexto => { if (contexto.pista?.path) openTagEditor(contexto.pista); });
 ejecutarCtx('ctxPinPlaylist', ({ lista }, origen) => {
   if (!state.playlists.includes(lista)) return;
   lista.pinned = !lista.pinned;
@@ -3876,6 +4315,7 @@ ejecutarCtx('ctxQueueEnd', contexto => asegurarPistaCtx(contexto, pista => {
 // el formulario de personalizar lista. openModal() queda como envoltorio para
 // no tocar a quien ya lo usaba.
 function openFormModal({ title, okLabel, nameValue = '', namePlaceholder, fieldsHtml = '', onReady, onSubmit, onCancel }) {
+  modalReturnFocus = document.activeElement;
   modalCancelCb = onCancel;
   $('modalTitle').textContent = title;
   $('modalInput').value = nameValue;
@@ -3884,8 +4324,11 @@ function openFormModal({ title, okLabel, nameValue = '', namePlaceholder, fields
   $('modalFields').innerHTML = fieldsHtml;
   $('modalBox').classList.toggle('modal-form', !!fieldsHtml);
   modalCb = onSubmit;
-  $('modalBack').classList.remove('closing');
-  $('modalBack').classList.add('active');
+  const back = $('modalBack');
+  back.inert = false;
+  back.setAttribute('aria-hidden', 'false');
+  back.classList.remove('closing');
+  back.classList.add('active');
   onReady?.();
   $('modalInput').focus();
   $('modalInput').select();
@@ -3899,10 +4342,15 @@ function closeModal({ cancelled = true } = {}) {
   const back = $('modalBack');
   if (!back.classList.contains('active') || back.classList.contains('closing')) return;
   const cancel = modalCancelCb;
+  const retorno = modalReturnFocus;
   modalCb = null;
   modalCancelCb = null;
+  modalReturnFocus = null;
   // Cerrar sin aceptar deshace lo que se estuviera previsualizando en vivo.
   if (cancelled) cancel?.();
+  back.inert = true;
+  back.setAttribute('aria-hidden', 'true');
+  if (retorno?.isConnected) retorno.focus({ preventScroll: true });
   // La salida se anima (140ms) y sólo después se oculta; antes desaparecía
   // de golpe. Más rápida que la entrada: el sistema responde, no delibera.
   back.classList.add('closing');
@@ -3927,13 +4375,121 @@ $('modalCancel').addEventListener('click', () => closeModal());
 $('modalOk').addEventListener('click', submitModal);
 $('modalInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') submitModal();
-  if (e.key === 'Escape') closeModal();
+});
+$('modalBack').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
+  if (e.key !== 'Tab') return;
+  const controles = [...$('modalBox').querySelectorAll('input, button, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && !el.closest('[hidden]') && el.getClientRects().length);
+  if (!controles.length) return;
+  const extremo = e.shiftKey ? controles[0] : controles.at(-1);
+  if (document.activeElement !== extremo && $('modalBox').contains(document.activeElement)) return;
+  e.preventDefault();
+  (e.shiftKey ? controles.at(-1) : controles[0]).focus();
 });
 $('modalBack').addEventListener('click', e => { if (e.target === $('modalBack')) closeModal(); });
 
+// ── Editor de etiquetas ────────────────────────────────────────────────────
+let pistaEnEdicionTags = null;
+
+function openTagEditor(pista) {
+  const dialogo = $('tagEditor');
+  if (!pista?.path || dialogo.open) return;
+  pistaEnEdicionTags = pista;
+  $('tagTitle').value = pista.title || '';
+  $('tagArtist').value = pista.artist || '';
+  $('tagAlbum').value = pista.album || '';
+  $('tagAlbumArtist').value = pista.album_artist || '';
+  $('tagYear').value = pista.year || '';
+  $('tagTrack').value = pista.track_number || '';
+  $('tagGenre').value = pista.genre || '';
+  $('tagEditorStatus').hidden = true;
+  $('tagEditorStatus').textContent = '';
+  $('tagEditorSave').disabled = false;
+  $('tagEditorSave').textContent = T.save;
+  dialogo.showModal();
+  $('tagTitle').focus();
+  $('tagTitle').select();
+}
+
+function aplicarMetaEditada(actualizada) {
+  const campos = ['title', 'artist', 'album', 'album_artist', 'year', 'track_number', 'genre'];
+  const copiar = destino => {
+    if (!destino || destino.path !== actualizada.path) return;
+    for (const c of campos) destino[c] = actualizada[c];
+  };
+  library.forEach(copiar);
+  state.queue.forEach(copiar);
+  state.history.forEach(copiar);
+  state.imported_tracks.forEach(copiar);
+  for (const pl of state.playlists) pl.youtube?.entries?.forEach(copiar);
+
+  const actual = state.queue[state.current_index];
+  if (actual?.path === actualizada.path) {
+    refrescarTituloEnBarra(actual);
+    window.bookosMprisPublish?.();
+  }
+  renderSongs(); renderAlbums(); renderArtists(); renderFavorites(); renderHome(); renderQueuePanel();
+  if (currentView === 'playlist' && activePlaylistId) showPlaylistView(activePlaylistId);
+  if (currentView === 'album-detail' && currentAlbum) {
+    const pistas = library.filter(t => (t.album || '—') === currentAlbum.name);
+    if (pistas.length) showAlbumDetail({ ...currentAlbum, tracks: pistas });
+  }
+  if (currentView === 'artist-detail' && currentArtist) {
+    const pistas = library.filter(t => (t.artist || '—') === currentArtist.name);
+    if (pistas.length) showArtistDetail({ ...currentArtist, count: pistas.length, tracks: pistas });
+  }
+  saveState();
+}
+
+$('tagEditorCancel').addEventListener('click', () => $('tagEditor').close());
+$('tagEditor').addEventListener('close', () => { pistaEnEdicionTags = null; });
+$('tagEditorForm').addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (!pistaEnEdicionTags) return;
+  const boton = $('tagEditorSave');
+  const estado = $('tagEditorStatus');
+  boton.disabled = true;
+  boton.textContent = T.saving;
+  estado.hidden = true;
+  const entero = id => {
+    const n = parseInt($(id).value, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const texto = id => {
+    const v = $(id).value.trim();
+    return v ? v : null;
+  };
+  try {
+    const actualizada = await invoke('save_track_meta', {
+      meta: {
+        path: pistaEnEdicionTags.path,
+        title: texto('tagTitle'),
+        artist: texto('tagArtist'),
+        album: texto('tagAlbum'),
+        album_artist: texto('tagAlbumArtist'),
+        year: entero('tagYear'),
+        track_number: entero('tagTrack'),
+        genre: texto('tagGenre'),
+      },
+    });
+    aplicarMetaEditada(actualizada);
+    $('tagEditor').close();
+    mostrarAvisoCtx(T.tagSaved);
+  } catch (err) {
+    estado.textContent = T.tagSaveError;
+    estado.hidden = false;
+    console.warn('Error al guardar etiquetas:', err);
+  } finally {
+    boton.disabled = false;
+    boton.textContent = T.save;
+  }
+});
+
 // ── Keyboard ───────────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
-  if (e.defaultPrevented || $('playlistEditor').open || $('playlistLink').open || $('audioDetails').open || $('updateDialog')?.open) return;
+  if (e.defaultPrevented || $('playlistEditor').open || $('playlistLink').open || $('audioDetails').open
+      || $('tagEditor').open || $('updateDialog')?.open || $('storageConfirm').open || $('mobileLink').open || $('modalBack').classList.contains('active')) return;
   if (e.altKey && e.code === 'ArrowLeft') return;
   if (videoAmpliado() && e.code === 'Escape') { volverDelVideo(); return; }
   if (videoAmpliado() && !e.target.closest('input, select')) {
@@ -3976,7 +4532,7 @@ document.addEventListener('keydown', e => {
     $('immersive').classList.contains('active') ? closeImmersive() : openImmersive();
     return;
   }
-  if (e.target.closest('input, button, select, textarea, a, [contenteditable]')) return;
+  if (e.target.closest('input, button, select, textarea, a, [contenteditable], [role="slider"]')) return;
   if (['Space', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.code)) markKbAction();
   if (e.code === 'Space') { e.preventDefault(); alternarReproduccion(); }
   if (e.code === 'ArrowRight' && e.shiftKey) audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10);
@@ -3984,14 +4540,24 @@ document.addEventListener('keydown', e => {
   if (e.code === 'ArrowLeft' && e.shiftKey) audio.currentTime = Math.max(0, audio.currentTime - 10);
   else if (e.code === 'ArrowLeft') playPrev();
   if (e.code === 'KeyM' && !e.ctrlKey && !e.altKey && !e.metaKey) document.querySelector('.js-mute-btn')?.click();
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat) {
+    if (e.code === 'KeyS') { markKbAction(); $('shuffleBtn').click(); return; }
+    if (e.code === 'KeyR') { markKbAction(); $('repeatBtn').click(); return; }
+    if (e.code === 'KeyQ') { document.querySelector('.js-queue-btn')?.click(); return; }
+    if (/^Digit[0-9]$/.test(e.code) && playbackLoaded && Number.isFinite(audio.duration) && audio.duration > 0) {
+      markKbAction();
+      audio.currentTime = (Number(e.code.slice(5)) / 10) * audio.duration;
+      return;
+    }
+  }
   if (e.code === 'KeyL' && !e.ctrlKey && !e.altKey && !e.metaKey && state.queue[state.current_index]) {
     const { path } = state.queue[state.current_index];
     toggleFavorite(path);
     syncImmFavorite();
     mostrarAvisoCtx(isFavorite(path) ? T.favOn : T.favOff);
   }
-  if (e.code === 'ArrowUp') setVolume(state.volume + .05);
-  if (e.code === 'ArrowDown') setVolume(state.volume - .05);
+  if (e.code === 'ArrowUp') { setVolume(state.volume + .05); saveState(); }
+  if (e.code === 'ArrowDown') { setVolume(state.volume - .05); saveState(); }
   if (e.code === 'Escape') { closeImmersive(); closeModal(); }
 });
 
@@ -4032,14 +4598,18 @@ function applyTranslations() {
   // El click en la portada abre el editor completo, no sólo el selector de imagen
   $('plCoverEditLabel').textContent = T.customize;
   $('plEditLabel').textContent = T.customize;
-  $('immFav').title = T.like;
+  syncImmFavorite();
   $('plViewListBtn').title = T.viewList;
   $('plViewGridBtn').title = T.viewGrid;
   $('plDensityBtn').title = T.density;
   $('plEmptySub').textContent = T.noResults;
-  $('emptyAddBtn').textContent = T.addFolder;
+  document.querySelectorAll('.js-add-folder-btn').forEach(btn => { btn.textContent = T.addFolder; });
   $('emptyState').querySelector('.empty-title').textContent = T.emptyTitle;
   $('emptyState').querySelector('.empty-sub').textContent = T.emptySub;
+  $('albumsEmptyTitle').textContent = T.albumsEmptyTitle;
+  $('albumsEmptySub').textContent = T.albumsEmptySub;
+  $('artistsEmptyTitle').textContent = T.artistsEmptyTitle;
+  $('artistsEmptySub').textContent = T.artistsEmptySub;
   ponerTitulo('pb', T.noPlayback, false);
   ponerTitulo('imm', T.noPlayback, false);
   $('deletePlBtn').textContent = T.deletePlaylist;
@@ -4048,7 +4618,10 @@ function applyTranslations() {
     libraryLinkBtn: 'linkPlaylists', playlistLinkBtn: 'linkPlaylists', playlistLinkSync: 'youtubeSync',
     playlistLinkTitle: 'linkPlaylists', playlistLinkHelp: 'linkHelp', playlistLinkLocalLabel: 'linkLocal',
     playlistUnlink: 'unlinkPlaylist', playlistLinkCancel: 'cancel', playlistLinkSave: 'linkSave',
-    newPlaylistBtn: 'newPlaylist', ctxEditPlaylist: 'editPlaylist',
+    newPlaylistBtn: 'newPlaylist', ctxEditPlaylist: 'editPlaylist', ctxEditTags: 'editTags',
+    tagEditorTitle: 'editTags', tagTitleLabel: 'title', tagArtistLabel: 'artist', tagAlbumLabel: 'album',
+    tagAlbumArtistLabel: 'tagAlbumArtist', tagYearLabel: 'tagYear', tagTrackLabel: 'tagTrack', tagGenreLabel: 'tagGenre',
+    tagEditorCancel: 'cancel', tagEditorSave: 'save',
     immCoverMode: 'coverMode', immVideoMode: 'videoMode', immVideoRetry: 'videoRetry', immVideoAuto: 'videoAuto',
     playlistEditorTitle: 'editPlaylist', playlistPreviewLabel: 'playlistPreview', playlistNameLabel: 'playlistName',
     playlistDescriptionLabel: 'playlistDescription', playlistCoverLabel: 'fieldCover', playlistColorLabel: 'fieldColor',
@@ -4077,11 +4650,22 @@ function applyTranslations() {
     artistPhotosLabel: 'artistPhotos', artistPhotosHelp: 'artistPhotosHelp',
     explicitLabel: 'explicitBadge', explicitHelp: 'explicitBadgeHelp',
     songNotificationsLabel: 'songNotifications', songNotificationsHelp: 'songNotificationsHelp',
-    smartRecentBtn: 'smartRecent', smartUnplayedBtn: 'smartUnplayed', clearSmartBtn: 'clearFilter',
-    replayGainTitle: 'replayGain', replayGainSub: 'replayGainSub', lyricsTitle: 'lyrics', lyricsDownload: 'lyricsDownload', lyricsFollow: 'lyricsFollow', plPlayLabel: 'ctxPlay',
+    smartRecentLabel: 'smartRecent', smartUnplayedLabel: 'smartUnplayed',
+    smartTopMonthLabel: 'smartTopMonth', homeStatsLabel: 'homeStats', clearSmartBtn: 'clearFilter',
+    duplicatesLabel: 'smartDuplicates', duplicatesBtn: 'duplicatesView',
+    replayGainTitle: 'replayGain', replayGainSub: 'replayGainSub',
+    replayGainModeTitle: 'replayGainMode', replayGainModeSub: 'replayGainModeSub',
+    replayPreampTitle: 'replayPreamp', replayPreampSub: 'replayPreampSub',
+    queueEndTitle: 'queueEnd', queueEndSub: 'queueEndSub', autoplayStartTitle: 'autoplayStart',
+    autoplayStartSub: 'autoplayStartSub', fadePauseTitle: 'fadePause', fadePauseSub: 'fadePauseSub', lyricsTitle: 'lyrics', lyricsDownload: 'lyricsDownload', lyricsFollow: 'lyricsFollow', plPlayLabel: 'ctxPlay',
   };
   for (const [id, clave] of Object.entries(etiquetas)) $(id).textContent = T[clave];
   for (const boton of document.querySelectorAll('[data-storage-delete]')) boton.textContent = T.storageDelete;
+  $('shuffleBtn').setAttribute('aria-keyshortcuts', 's');
+  $('immShuffleBtn').setAttribute('aria-keyshortcuts', 's');
+  $('repeatBtn').setAttribute('aria-keyshortcuts', 'r');
+  $('immRepeatBtn').setAttribute('aria-keyshortcuts', 'r');
+  document.querySelectorAll('.js-queue-btn').forEach(b => b.setAttribute('aria-keyshortcuts', 'q'));
   for (const [id, clave] of Object.entries({
     pbArt: 'immersive', immClose: 'close', immLyricsBtn: 'lyrics', immCodec: 'audioDetails', qpClose: 'close',
     plPlayBtn: 'ctxPlay', plShuffleBtn: 'shuffle',
@@ -4115,6 +4699,8 @@ function applyTranslations() {
   actualizarCalidadVideo();
   $('settingsAddFolderLabel').textContent = T.addFolder;
   [...$('youtubeQuality').options].forEach((opcion, i) => { opcion.textContent = T.youtubeQualities[i]; });
+  [...$('replayGainMode').options].forEach((opcion, i) => { opcion.textContent = T.replayGainModes[i]; });
+  [...$('queueEndSelect').options].forEach((opcion, i) => { opcion.textContent = T.queueEndModes[i]; });
   $('crossfadeTitle').textContent = T.crossfade;
   $('crossfadeSub').textContent = T.crossfadeSub;
   paintCrossfade();
@@ -4122,6 +4708,11 @@ function applyTranslations() {
   document.querySelectorAll('.th-title').forEach(el => el.textContent = T.title);
   document.querySelectorAll('.th-artist').forEach(el => el.textContent = T.artist);
   document.querySelectorAll('.th-album').forEach(el => el.textContent = T.album);
+  document.querySelectorAll('.th-dur[data-sort]').forEach(el => {
+    el.setAttribute('aria-label', T.duration);
+    el.title = T.duration;
+  });
+  document.querySelectorAll('.js-vol-track').forEach(track => track.setAttribute('aria-label', T.volume));
   // Views titles
   document.querySelector('#view-songs .view-title').textContent = T.songs;
   document.querySelector('#view-albums .view-title').textContent = T.albums;
@@ -4137,7 +4728,6 @@ function applyTranslations() {
   $('resumeLabel').textContent = T.resumeLabel;
   $('historyTitle').textContent = T.historyTitle;
   $('historyEmptySub').textContent = T.historyEmptySub;
-  $('homeShuffleLabel').textContent = T.shuffleAll;
   $('qpTitle').textContent = T.queueTitle;
   $('qpEmpty').textContent = T.queueEmpty;
   for (const boton of document.querySelectorAll('.js-queue-btn')) {
@@ -4162,13 +4752,14 @@ function applyTranslations() {
   $('modalCancel').textContent = T.cancel;
   $('modalOk').textContent = T.create;
   traducirDescargas();
+  traducirMovil();
   traducirEstadisticas();
   traducirTemporizador();
   traducirActualizador();
 }
 
 // Cabeceras ordenables de cada vista
-wireSortHead('songsHead', 'songs', () => renderSongs());
+wireSortHead('songsHead', 'songs', () => { smartOrdenRanking = false; renderSongs(); });
 wireSortHead('favHead', 'favorites', () => renderFavorites());
 wireSortHead('plHead', 'playlist', () => { if (activePlaylistId) showPlaylistView(activePlaylistId); });
 wireSortHead('adHead', 'album', () => { if (currentAlbum) showAlbumDetail(currentAlbum); });
@@ -4186,6 +4777,13 @@ async function init() {
 
   $('crossfadeRange').value = state.crossfade || 0;
   $('replayGainToggle').checked = state.replay_gain;
+  $('replayGainMode').value = state.replay_gain_mode;
+  $('replayPreampRange').value = state.replay_preamp;
+  paintPreamp();
+  sincronizarAjustesReplay();
+  $('queueEndSelect').value = state.queue_end;
+  $('autoplayStartToggle').checked = state.autoplay_start;
+  $('fadePauseToggle').checked = state.fade_pause;
   $('artistPhotosToggle').checked = state.online_artist_art;
   $('explicitToggle').checked = state.explicit_badge;
   aplicarMarcaExplicita();
@@ -4207,8 +4805,19 @@ async function init() {
   iniciarYoutube();
   iniciarActualizador();
 
+  const iniciales = await invoke('rutas_iniciales').catch(() => []);
+  const carpetasIniciales = iniciales.filter(r => r.is_dir).map(r => r.path);
+  if (carpetasIniciales.length) await registrarCarpetasNuevas(carpetasIniciales);
+
   if (state.music_folders.length || state.imported_tracks.length) {
     await scanAll();
+  }
+
+  const archivosIniciales = iniciales.filter(r => !r.is_dir).map(r => r.path);
+  const agregadas = archivosIniciales.length ? await importarRutas(archivosIniciales) : [];
+  if (agregadas.length) {
+    await playTracklist(agregadas, 0);
+  } else if (state.music_folders.length || state.imported_tracks.length) {
     restaurarReproduccion();
   } else {
     $('emptyState').classList.add('show');
@@ -4218,6 +4827,7 @@ async function init() {
 
 $('replayGainToggle').addEventListener('change', evento => {
   state.replay_gain = evento.target.checked;
+  sincronizarAjustesReplay();
   setVolume(state.volume);
   saveState();
 });

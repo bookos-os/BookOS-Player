@@ -2,6 +2,7 @@ let versos = [];
 let versoActivo = -1;
 let generacionLetra = 0;
 let seguirLetra = true;
+let letraSincronizada = false;
 let fotogramaLetra = 0;
 
 const MARCA = /<(\d+):(\d{2})(?:[.:](\d{1,3}))?>/g;
@@ -34,7 +35,15 @@ function parsearLetra(contenido) {
     verso.fin = resultado[i + 1]?.segundo ?? Infinity;
     if (verso.palabras[0] && Math.abs(verso.palabras[0].segundo - verso.segundo) > 1) verso.palabras = [];
   });
-  return conPausas(resultado);
+  if (resultado.length) return conPausas(resultado);
+
+  // Letra sin marcas de tiempo (USLT plano o archivo de texto): se muestra legible sin karaoke.
+  const cabeceraLrc = /^\[(?:ti|ar|al|au|by|offset|re|ve|length):[^\]]*\]$/i;
+  return contenido
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l && !cabeceraLrc.test(l))
+    .map(texto => ({ segundo: 0, fin: Infinity, texto, palabras: [], plana: true }));
 }
 
 // Los tramos sin voz se marcan con tres puntos que se van encendiendo: la
@@ -86,7 +95,7 @@ function avanceVerso(verso, segundo) {
 }
 
 function actualizarLetra(segundo, centrar = false) {
-  if (!$('lyricsPanel').classList.contains('active')) return;
+  if (!letraSincronizada || !$('lyricsPanel').classList.contains('active')) return;
   const indice = versos.findLastIndex(verso => verso.segundo <= segundo);
   const filas = $('lyricsList').children;
   const fila = filas[indice];
@@ -123,7 +132,7 @@ function seguirVersos() {
 }
 
 function explorarLetra() {
-  if (!versos.length || !seguirLetra) return;
+  if (!letraSincronizada || !versos.length || !seguirLetra) return;
   seguirLetra = false;
   $('lyricsList').classList.add('explorando');
   for (const fila of $('lyricsList').children) fila.inert = false;
@@ -133,8 +142,21 @@ function explorarLetra() {
 
 function relojLetra() {
   cancelAnimationFrame(fotogramaLetra);
-  if (!audio.paused && versos.length) actualizarLetra(audio.currentTime);
-  fotogramaLetra = requestAnimationFrame(relojLetra);
+  fotogramaLetra = 0;
+  if (!letraSincronizada || !$('lyricsPanel').classList.contains('active')) return;
+  if (versos.length) actualizarLetra(audio.currentTime);
+  if (!audio.paused) fotogramaLetra = requestAnimationFrame(relojLetra);
+}
+
+for (const el of [audioA, audioB]) {
+  el.addEventListener('play', () => {
+    if (el === audio) relojLetra();
+  });
+  el.addEventListener('seeked', () => {
+    if (el === audio && letraSincronizada && $('lyricsPanel').classList.contains('active')) {
+      actualizarLetra(el.currentTime, seguirLetra);
+    }
+  });
 }
 
 async function cargarLetra(pista) {
@@ -164,16 +186,22 @@ async function cargarLetra(pista) {
 function pintarLetra(contenido, vacio) {
   const contenedor = $('lyricsList');
   versos = contenido ? parsearLetra(contenido) : [];
+  letraSincronizada = versos.some(verso => !verso.plana);
   if (!versos.some(verso => verso.texto)) {
     versos = [];
+    letraSincronizada = false;
     $('lyricsStatus').textContent = vacio;
     return false;
   }
   $('lyricsStatus').textContent = '';
   versoActivo = -1;
   contenedor.replaceChildren(...versos.map(verso => {
-    const fila = document.createElement(verso.texto ? 'button' : 'span');
-    fila.className = verso.pausa ? 'lyric-line lyric-pausa' : 'lyric-line';
+    const fila = document.createElement(verso.plana ? 'p' : verso.texto ? 'button' : 'span');
+    fila.className = verso.pausa
+      ? 'lyric-line lyric-pausa'
+      : verso.plana
+        ? 'lyric-line lyric-plain'
+        : 'lyric-line';
     if (verso.pausa) {
       fila.setAttribute('aria-hidden', 'true');
       fila.append(...[0, 1, 2].map(i => {
@@ -188,17 +216,26 @@ function pintarLetra(contenido, vacio) {
     const texto = document.createElement('span');
     texto.textContent = verso.texto;
     fila.append(texto);
-    if (verso.texto) {
+    if (verso.texto && !verso.plana) {
       fila.type = 'button';
       fila.addEventListener('click', () => {
         if (!playbackLoaded || !Number.isFinite(audio.duration)) return;
         audio.currentTime = Math.max(0, Math.min(audio.duration, verso.segundo));
         seguirVersos();
       });
-    } else fila.setAttribute('aria-hidden', 'true');
+    } else if (!verso.plana) fila.setAttribute('aria-hidden', 'true');
     return fila;
   }));
-  seguirVersos();
+  if (letraSincronizada) {
+    seguirVersos();
+    relojLetra();
+  } else {
+    cancelAnimationFrame(fotogramaLetra);
+    fotogramaLetra = 0;
+    $('lyricsFollow').hidden = true;
+    contenedor.classList.remove('explorando');
+    contenedor.scrollTop = 0;
+  }
   return true;
 }
 
@@ -254,5 +291,4 @@ $('immLyricsBtn').addEventListener('click', () => {
   $('immLyricsBtn').setAttribute('aria-pressed', 'true');
   $('immLyricsBtn').classList.add('active');
   cargarLetra(state.queue[state.current_index]);
-  relojLetra();
 });

@@ -27,11 +27,12 @@ package() {
 	Name=Player
 	Name[es]=Reproductor
 	Comment=BookOS Player
-	Exec=bookos-player
+	Exec=bookos-player %F
 	Icon=bookos-player
 	Terminal=false
 	Type=Application
 	Categories=AudioVideo;Audio;Player;
+	MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/aac;audio/wav;audio/x-wav;audio/x-wavpack;audio/x-ape;audio/x-musepack;
 	StartupWMClass=bookos-player
 	EOF
 }

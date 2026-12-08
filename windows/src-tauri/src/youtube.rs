@@ -79,7 +79,7 @@ pub(crate) struct ListaCuenta {
     entries: Option<Vec<Entrada>>,
 }
 
-fn ruta_sesion() -> PathBuf {
+pub(crate) fn ruta_sesion() -> PathBuf {
     crate::config_path().with_file_name("youtube-session.json")
 }
 
@@ -521,7 +521,7 @@ fn archivo_publicado(base: &std::path::Path) -> Option<PathBuf> {
         })
 }
 
-fn carpeta_audio() -> Result<PathBuf, Fallo> {
+pub(crate) fn carpeta_audio() -> Result<PathBuf, Fallo> {
     dirs::data_local_dir()
         .map(|p| p.join("bookos-player").join("youtube"))
         .ok_or(Fallo::Disco)
@@ -877,7 +877,7 @@ fn mapa_videoclip(cancion: &Path, id_video: &str, temporal: &Path) -> Result<Vec
 
 const EXTENSIONES_PORTADA: [&str; 3] = ["jpg", "webp", "png"];
 
-fn archivo_de_portada(base: &Path) -> Option<PathBuf> {
+pub(crate) fn archivo_de_portada(base: &Path) -> Option<PathBuf> {
     EXTENSIONES_PORTADA
         .iter()
         .map(|ext| base.with_extension(ext))

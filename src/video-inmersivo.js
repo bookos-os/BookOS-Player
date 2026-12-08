@@ -182,7 +182,7 @@ function actualizarVideoInmersivo(pista) {
       // Si el vídeo anterior seguía cargando, el modo 'cargando' bloquearía la
       // nueva petición; su resultado ya lo descarta el turno.
       marcoVideo.dataset.modo = 'portada';
-      $('immVideoTitle').textContent = pista.title || pista.path.split('/').pop();
+      $('immVideoTitle').textContent = pista.title || pista.path.split(/[/\\]/).pop();
       $('immVideoArtist').textContent = pista.artist || '';
     } else {
       calidadVideo.value = '0';

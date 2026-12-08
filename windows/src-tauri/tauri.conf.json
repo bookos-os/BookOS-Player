@@ -3,7 +3,7 @@
   "identifier": "com.bookos.player",
   "productName": "BookOS Player",
   "mainBinaryName": "bookos-player",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "",
@@ -52,6 +52,98 @@
     ],
     "publisher": "BookOS",
     "category": "Music",
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3"
+        ],
+        "name": "MP3",
+        "description": "Audio MP3",
+        "role": "Viewer",
+        "mimeType": "audio/mpeg"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "FLAC",
+        "description": "Audio FLAC",
+        "role": "Viewer",
+        "mimeType": "audio/flac"
+      },
+      {
+        "ext": [
+          "ogg"
+        ],
+        "name": "OGG",
+        "description": "Audio Ogg Vorbis",
+        "role": "Viewer",
+        "mimeType": "audio/ogg"
+      },
+      {
+        "ext": [
+          "opus"
+        ],
+        "name": "OPUS",
+        "description": "Audio Opus",
+        "role": "Viewer",
+        "mimeType": "audio/opus"
+      },
+      {
+        "ext": [
+          "m4a"
+        ],
+        "name": "M4A",
+        "description": "Audio M4A",
+        "role": "Viewer",
+        "mimeType": "audio/mp4"
+      },
+      {
+        "ext": [
+          "aac"
+        ],
+        "name": "AAC",
+        "description": "Audio AAC",
+        "role": "Viewer",
+        "mimeType": "audio/aac"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "WAV",
+        "description": "Audio WAV",
+        "role": "Viewer",
+        "mimeType": "audio/wav"
+      },
+      {
+        "ext": [
+          "wv"
+        ],
+        "name": "WV",
+        "description": "Audio WavPack",
+        "role": "Viewer",
+        "mimeType": "audio/x-wavpack"
+      },
+      {
+        "ext": [
+          "ape"
+        ],
+        "name": "APE",
+        "description": "Audio Monkey's Audio",
+        "role": "Viewer",
+        "mimeType": "audio/x-ape"
+      },
+      {
+        "ext": [
+          "mpc"
+        ],
+        "name": "MPC",
+        "description": "Audio Musepack",
+        "role": "Viewer",
+        "mimeType": "audio/x-musepack"
+      }
+    ],
     "resources": [
       "bin/*",
       "python/**/*"
