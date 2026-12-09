@@ -24,8 +24,10 @@ android {
         applicationId = "com.bookos.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 800
-        versionName = "0.8.0"
+        versionCode = 802
+        versionName = "0.8.2"
+        // Permite probar el aviso con el código actual sin rebajar el código de instalación.
+        providers.gradleProperty("versionPrueba").orNull?.let { versionName = it }
     }
 
     signingConfigs {
@@ -91,5 +93,12 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.coroutines.android)
     implementation(libs.profileinstaller)
+    // Escáner del QR de vínculo: muchas cámaras (la de LineageOS incluida) leen
+    // el QR pero no abren enlaces bookosplayer://. ZXing solo el núcleo, sin
+    // su actividad; CameraX porque la API de Camera2 a pelo son cientos de líneas.
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }

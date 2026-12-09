@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -116,6 +117,52 @@ const val LADO_LISTA = 144
 const val LADO_REJILLA = 384
 const val LADO_GRANDE = 768
 
+/**
+ * La foto del artista si el ordenador la consiguió; si no, la carátula de una
+ * de sus canciones, que es lo que se veía antes y nunca queda vacío.
+ */
+@Composable
+fun FotoArtista(nombre: String, muestra: Cancion, lado: Int, forma: Shape, modifier: Modifier = Modifier) {
+    val app = LocalContext.current.app
+    val ajustes by app.estado.ajustes.collectAsStateWithLifecycle()
+    val llegadas by app.fotosArtistas.llegadas.collectAsStateWithLifecycle()
+    val archivo = remember(nombre, llegadas, ajustes.fotosArtistas) { if (ajustes.fotosArtistas) app.fotosArtistas.de(nombre) else null }
+    if (archivo == null) {
+        Caratula(muestra.albumId, muestra.id, modifier, lado, forma)
+        return
+    }
+    var imagen by remember(archivo, lado) { mutableStateOf(app.caratulas.enCache(archivo, lado)?.asImageBitmap()) }
+    LaunchedEffect(archivo, lado) { if (imagen == null) imagen = app.caratulas.cargar(archivo, lado)?.asImageBitmap() }
+    Box(modifier.clip(forma).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        imagen?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** La «E» de contenido explícito, como en YouTube Music y en escritorio. */
+@Composable
+fun MarcaExplicita(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "E",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.surface,
+        )
+    }
+}
+
+/** Si a esta canción le toca la «E»: lo dice el ordenador al sincronizar, y se puede ocultar en Ajustes. */
+@Composable
+fun esExplicita(c: Cancion): Boolean {
+    val estado = LocalContext.current.app.estado
+    val ajustes by estado.ajustes.collectAsStateWithLifecycle()
+    val explicitas by estado.explicitas.collectAsStateWithLifecycle()
+    return ajustes.marcarExplicitas && c.ruta in explicitas
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FilaCancion(
@@ -133,9 +180,12 @@ fun FilaCancion(
     Row(
         modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (activa) colores.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = alPulsar, onLongClick = { menu = true })
-            .padding(start = 16.dp, end = 4.dp)
-            .height(64.dp),
+            .heightIn(min = 72.dp)
+            .padding(start = 8.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (numero != null) {
@@ -155,18 +205,34 @@ fun FilaCancion(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (activa) FontWeight.SemiBold else null,
                 color = if (activa) colores.primary else colores.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (secundaria.isNotEmpty()) {
-                Text(
-                    secundaria,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colores.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val explicita = esExplicita(c)
+            if (secundaria.isNotEmpty() || explicita) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (explicita) {
+                        MarcaExplicita()
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        secundaria,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colores.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+        if (activa) {
+            val reproduccion by LocalInterfaz.current.reproductor.estado.collectAsStateWithLifecycle()
+            Icono(
+                if (reproduccion.reproduciendo) R.drawable.ic_bar_chart else R.drawable.ic_pause_relleno,
+                stringResource(if (reproduccion.reproduciendo) R.string.sonando_ahora else R.string.en_pausa),
+                Modifier.padding(horizontal = 8.dp).size(20.dp),
+                colores.primary,
+            )
         }
         if (final != null) final()
         Box {
@@ -205,6 +271,7 @@ fun MenuCancion(c: Cancion, abierto: Boolean, alCerrar: () -> Unit, extras: List
         if (c.album.isNotBlank()) ItemMenu(R.drawable.ic_album, stringResource(R.string.ir_al_album), alCerrar) { ui.ir(Pantalla.Album(c.albumId)) }
         if (c.artista.isNotBlank()) ItemMenu(R.drawable.ic_person, stringResource(R.string.ir_al_artista), alCerrar) { ui.ir(Pantalla.Artista(c.artista)) }
         extras.forEach { ItemMenu(it.icono, it.texto, alCerrar, it.accion) }
+        ItemMenu(R.drawable.ic_edit, stringResource(R.string.editar_detalles), alCerrar) { ui.editar = c }
         ItemMenu(R.drawable.ic_info, stringResource(R.string.detalles), alCerrar) { ui.detalles = c }
     }
 }

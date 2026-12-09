@@ -64,11 +64,11 @@ class Biblioteca(private val contexto: Context, private val ambito: CoroutineSco
         recarga?.cancel()
         recarga = ambito.launch(Dispatchers.IO) {
             delay(esperaMs)
-            _estado.value = leer(estado.ajustes.value.carpetasExcluidas)
+            _estado.value = leer(estado.ajustes.value.carpetasExcluidas, estado.ediciones.value)
         }
     }
 
-    private fun leer(excluidas: Set<String>): EstadoBiblioteca.Lista {
+    private fun leer(excluidas: Set<String>, ediciones: Map<String, Edicion>): EstadoBiblioteca.Lista {
         val columnas = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.DATA,
@@ -101,7 +101,7 @@ class Biblioteca(private val contexto: Context, private val ambito: CoroutineSco
                 carpetas += carpeta
                 if (excluidas.any { carpeta == it || carpeta.startsWith("$it/") }) continue
                 val artista = c.getString(3)?.takeUnless { it == desconocido }.orEmpty()
-                canciones += Cancion(
+                val leida = Cancion(
                     id = c.getLong(0),
                     ruta = ruta,
                     titulo = c.getString(2)?.ifBlank { null } ?: ruta.substringAfterLast('/').substringBeforeLast('.'),
@@ -116,6 +116,15 @@ class Biblioteca(private val contexto: Context, private val ambito: CoroutineSco
                     anadidaSeg = c.getLong(10),
                     mime = c.getString(11).orEmpty(),
                 )
+                canciones += ediciones[ruta]?.let { e ->
+                    leida.copy(
+                        titulo = e.titulo ?: leida.titulo,
+                        artista = e.artista ?: leida.artista,
+                        album = e.album ?: leida.album,
+                        artistaAlbum = e.artistaAlbum ?: leida.artistaAlbum,
+                        anio = e.anio ?: leida.anio,
+                    )
+                } ?: leida
             }
         }
         val comparador = compareBy<Cancion, String>(Texto.ORDEN) { it.titulo }

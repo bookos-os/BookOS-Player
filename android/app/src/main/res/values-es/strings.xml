@@ -52,7 +52,6 @@
     <string name="cola_vacia">No hay nada más en la cola</string>
     <string name="color_dinamico">Color dinámico</string>
     <string name="color_dinamico_detalle">Colores a partir del fondo de pantalla</string>
-    <string name="continuar_escuchando">Continuar escuchando</string>
     <string name="dar_permiso">Permitir acceso</string>
     <string name="desactivado">Desactivado</string>
     <string name="desfijar">Desfijar</string>
@@ -76,7 +75,6 @@
     <string name="habito_dia">Tu día con más actividad fue el %1$s, con %2$s de música.</string>
     <string name="habito_horas">Sueles escuchar sobre todo entre las %1$s y las %2$s.</string>
     <string name="habito_racha">Llevas %1$d días seguidos escuchando música.</string>
-    <string name="historial_vacio">Aquí aparecerán las canciones que escuches.</string>
     <string name="igualar_volumen">Igualar volumen</string>
     <string name="igualar_volumen_detalle">Usa las etiquetas ReplayGain</string>
     <string name="inicio">Inicio</string>
@@ -224,8 +222,12 @@
     </plurals>
     <string name="ordenador">Ordenador</string>
     <string name="vincular_ordenador">Vincular con el ordenador</string>
-    <string name="vincular_ordenador_detalle">En BookOS Player del ordenador, abre Ajustes › YouTube Music › Vincular móvil y escanea el código con la cámara. O escribe el código aquí.</string>
+    <string name="vincular_ordenador_detalle">En BookOS Player del ordenador, abre Ajustes › YouTube Music › Vincular móvil. Luego escanea el QR desde aquí o escribe el código.</string>
     <string name="escribir_codigo">Escribir código</string>
+    <string name="escanear_qr">Escanear QR</string>
+    <string name="escanear_qr_ayuda">Apunta al código que sale en el ordenador</string>
+    <string name="qr_ajeno">Ese QR no es de BookOS Player</string>
+    <string name="falta_permiso_camara">Para escanear hace falta la cámara. También puedes escribir el código.</string>
     <string name="codigo_detalle">El código de 16 caracteres que aparece en el ordenador. Los dos tienen que estar en la misma red.</string>
     <string name="vincular">Vincular</string>
     <string name="vinculado_con">Vinculado con %1$s</string>
@@ -260,4 +262,66 @@
         <item quantity="many">%1$d de %2$d en el móvil</item>
         <item quantity="other">%1$d de %2$d en el móvil</item>
     </plurals>
+    <string name="exportar_m3u">Exportar como M3U</string>
+    <string name="importar_m3u">Importar M3U</string>
+    <string name="lista_exportada">Lista exportada</string>
+    <string name="error_m3u">No se pudo leer esa lista</string>
+    <string name="error_exportar">No se pudo guardar la lista</string>
+    <string name="m3u_sin_canciones">Ninguna canción de esa lista está en este móvil</string>
+    <plurals name="m3u_importada">
+        <item quantity="one">%1$d canción importada</item>
+        <item quantity="many">%1$d canciones importadas</item>
+        <item quantity="other">%1$d canciones importadas</item>
+    </plurals>
+    <plurals name="m3u_sin_encontrar">
+        <item quantity="one">%1$d sin encontrar</item>
+        <item quantity="many">%1$d sin encontrar</item>
+        <item quantity="other">%1$d sin encontrar</item>
+    </plurals>
+    <string name="editar_detalles">Editar detalles</string>
+    <string name="artista_album">Artista del álbum</string>
+    <string name="restaurar_originales">Restaurar originales</string>
+    <string name="edicion_nota">Los cambios se guardan en BookOS Player. El archivo no se modifica.</string>
+    <string name="detalles_guardados">Detalles guardados</string>
+    <string name="videoclip">Videoclip</string>
+    <string name="pantalla_completa">Pantalla completa</string>
+    <string name="fundido_cruzado">Fundido cruzado</string>
+    <string name="n_segundos">%1$d s</string>
+    <string name="copiar_videoclips">Copiar también los videoclips</string>
+    <string name="copiar_videoclips_detalle">Los vídeos descargados en el ordenador, para verlos en el reproductor. Ocupan bastante más.</string>
+    <string name="fotos_artistas">Fotos de artistas</string>
+    <string name="fotos_artistas_detalle">Las busca el ordenador en YouTube Music al sincronizar</string>
+    <string name="marcar_explicitas">Marcar canciones explícitas</string>
+    <string name="marcar_explicitas_detalle">Una «E» junto a las que YouTube Music marca como explícitas</string>
+    <string name="video_no_compatible">Este móvil no puede reproducir el vídeo</string>
+    <string name="actualizacion_titulo">Nueva versión disponible</string>
+    <string name="novedades">Novedades</string>
+    <string name="mas_tarde">Más tarde</string>
+    <string name="ocultar">Ocultar</string>
+    <string name="descargar_e_instalar">Descargar e instalar</string>
+    <string name="actualizacion_progreso">%1$d %%</string>
+    <string name="falta_permiso_red_local">BookOS Player necesita acceso a los dispositivos de tu red local para llegar al ordenador</string>
+    <string name="vinculado_con_sesion">Vinculado con %1$s. Sesión de YouTube Music iniciada</string>
+    <string name="vinculado_sin_sesion">Vinculado con %1$s. En el ordenador no hay sesión de YouTube Music que traer</string>
+    <string name="barra_navegacion">Barra de navegación</string>
+    <string name="barra_navegacion_ayuda">Elige hasta %1$d pestañas. Salen en el orden en que las marcas.</string>
+    <string name="barra_navegacion_detalle">Qué pestañas salen y en qué orden</string>
+    <string name="pestana_fija">Siempre la primera: tiene Buscar y Ajustes</string>
+    <string name="restablecer">Restablecer</string>
+    <string name="publicada_el">Publicada el %1$s</string>
+    <string name="novedades_version">Novedades de la %1$s</string>
+    <string name="version_sin_publicar">Esta versión aún no está publicada en GitHub.</string>
+    <string name="todas_las_versiones">Todas las versiones</string>
+    <string name="todas_las_versiones_detalle">Cada versión y sus notas en GitHub</string>
+    <string name="codigo_fuente">Código fuente</string>
+    <string name="informar_fallo">Informar de un fallo</string>
+    <string name="informar_fallo_detalle">Abre una incidencia nueva en GitHub</string>
+    <string name="albumes_recientes">Álbumes recientes</string>
+    <string name="en_pausa">En pausa</string>
+    <string name="anadidas">Añadidas</string>
+    <string name="mas_escuchadas">Más escuchadas</string>
+    <string name="actualizar">Actualizar</string>
+    <string name="ver_novedades">Ver novedades</string>
+    <string name="descargando_actualizacion">Descargando…</string>
+    <string name="actualizacion_bytes">%1$s de %2$s</string>
 </resources>

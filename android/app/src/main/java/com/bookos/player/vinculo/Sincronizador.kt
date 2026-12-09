@@ -3,6 +3,7 @@ package com.bookos.player.vinculo
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -30,6 +31,15 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** [tramos]: [segundo de la canción, desfase del vídeo desde ahí], como en escritorio. */
+data class Videoclip(val archivo: File, val tramos: List<Pair<Double, Double>>) {
+    /** Dónde va el vídeo para ese punto de la canción: el desfase del último tramo ya empezado. */
+    fun tiempoVideoMs(audioMs: Long): Long {
+        val desfase = tramos.lastOrNull { (desde, _) -> desde * 1000 <= audioMs }?.second ?: 0.0
+        return (audioMs + desfase * 1000).toLong().coerceAtLeast(0)
+    }
+}
+
 sealed interface EstadoSincronizacion {
     data object Inactiva : EstadoSincronizacion
     data object Conectando : EstadoSincronizacion
@@ -56,13 +66,21 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         CARPETA,
     )
     private val portadas = File(contexto.filesDir, "portadas")
+    // Fuera de Música: un videoclip no es una canción, no debe salir en la
+    // galería ni en otros reproductores, y se borra con la app.
+    private val videoclips = contexto.getExternalFilesDir("videoclips") ?: File(contexto.filesDir, "videoclips")
 
     fun sincronizar() {
         if (trabajo?.isActive == true) return
         trabajo = ambito.launch(Dispatchers.IO) {
             _estado.value = EstadoSincronizacion.Conectando
             _estado.value = try {
-                copiar()
+                copiar().also { hecha ->
+                    _estado.value = hecha
+                    // Las fotos van después y en silencio: la música ya está, y
+                    // con muchos artistas el ordenador tarda en buscarlas.
+                    if (contexto.app.estado.ajustes.value.fotosArtistas) traerFotos()
+                }
             } catch (e: CancellationException) {
                 _estado.value = EstadoSincronizacion.Inactiva
                 throw e
@@ -79,12 +97,27 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         trabajo?.cancel()
     }
 
-    /** La sesión de YouTube Music del ordenador; si allí no hay, se deja la que hubiera aquí. */
-    suspend fun traerSesion() {
+    /** La sesión de YouTube Music del ordenador; si allí no hay, se deja la que hubiera aquí. Dice si la trajo. */
+    suspend fun traerSesion(): Boolean {
         val sesion = contexto.app.vinculo.pedir("sesion")
-        if (sesion != "null") JSONObject(sesion).let { s ->
-            contexto.app.youtube.guardarSesion(s.getString("cookie"), s.optString("authuser", "0"))
-        }
+        if (sesion == "null") return false
+        JSONObject(sesion).let { s -> contexto.app.youtube.guardarSesion(s.getString("cookie"), s.optString("authuser", "0")) }
+        return true
+    }
+
+    /** El videoclip copiado de una canción que vino del ordenador, si lo hay. */
+    fun videoclipDe(ruta: String): Videoclip? {
+        val archivo = File(ruta)
+        if (archivo.parentFile?.name != CARPETA) return null
+        val id = archivo.nameWithoutExtension
+        val video = EXTENSIONES_VIDEO.map { File(videoclips, "$id.$it") }.firstOrNull { it.isFile } ?: return null
+        val tramos = File(videoclips, "$id.tramos.json").takeIf { it.isFile }?.let { f ->
+            runCatching {
+                val arr = JSONArray(f.readText())
+                (0 until arr.length()).map { i -> arr.getJSONArray(i).let { it.getDouble(0) to it.getDouble(1) } }
+            }.getOrNull()
+        }.orEmpty()
+        return Videoclip(video, tramos)
     }
 
     /** Dónde estaría en el móvil la canción de YouTube con ese id si se copió del ordenador. */
@@ -113,12 +146,40 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && pendientes.isNotEmpty() &&
             ContextCompat.checkSelfPermission(contexto, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) throw SecurityException("Falta el permiso de almacenamiento")
+        val videos = if (!app.estado.ajustes.value.copiarVideoclips) emptyList()
+        else pistas.filter { p -> p.texto("video")?.let { destinoVideo(p, it).length() != p.optLong("videoBytes") } == true }
 
+        val total = pendientes.size + videos.size
         pendientes.forEachIndexed { i, p ->
-            _estado.value = EstadoSincronizacion.Copiando(i, pendientes.size)
-            notificar(i, pendientes.size)
+            _estado.value = EstadoSincronizacion.Copiando(i, total)
+            notificar(i, total)
             copiarAudio(p.getString("archivo"))
         }
+        videos.forEachIndexed { i, p ->
+            _estado.value = EstadoSincronizacion.Copiando(pendientes.size + i, total)
+            notificar(pendientes.size + i, total)
+            val nombre = p.getString("video")
+            val destino = destinoVideo(p, nombre)
+            val temporal = File(videoclips, ".${destino.name}.parcial")
+            try {
+                videoclips.mkdirs()
+                vinculo.descargar(nombre) { entrada -> temporal.outputStream().use { entrada.copyTo(it) } }
+                if (!temporal.renameTo(destino)) throw IOException("No se pudo guardar $nombre")
+            } finally {
+                temporal.delete()
+            }
+        }
+        // El mapa de tramos pesa unos bytes y cambia si el escritorio rehace
+        // la alineación: se reescribe siempre que haya vídeo aquí.
+        for (p in pistas) {
+            val tramos = p.optJSONArray("tramos") ?: continue
+            val id = p.getString("archivo").substringBeforeLast('.')
+            if (EXTENSIONES_VIDEO.any { File(videoclips, "$id.$it").isFile }) File(videoclips, "$id.tramos.json").writeText(tramos.toString())
+        }
+        app.estado.ponerExplicitas(
+            pistas.map { local(it.getString("archivo")).absolutePath },
+            pistas.filter { it.optBoolean("explicita") }.mapTo(HashSet()) { local(it.getString("archivo")).absolutePath },
+        )
         // Carátulas y letras también para lo que ya estaba: pudieron llegar
         // al ordenador después que el audio. Si una falla, se sigue: la
         // canción ya está y la carátula se intentará la próxima vez.
@@ -163,27 +224,59 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         return EstadoSincronizacion.Hecha(pendientes.size, hechas)
     }
 
+    /** El vídeo se guarda con el id de la canción, no con el nombre del ordenador («id.video-480.mp4»). */
+    private fun destinoVideo(p: JSONObject, nombre: String) =
+        File(videoclips, p.getString("archivo").substringBeforeLast('.') + "." + nombre.substringAfterLast('.'))
+
+    private suspend fun traerFotos() {
+        val app = contexto.app
+        val biblioteca = app.biblioteca.flujo.value as? com.bookos.player.datos.EstadoBiblioteca.Lista ?: return
+        try {
+            app.fotosArtistas.traer(biblioteca.artistas.map { it.nombre }, app.vinculo, java.util.Locale.getDefault().language)
+        } catch (e: IOException) {
+            Log.w(TAG, "Fotos de artistas a medias", e)
+        } catch (e: FalloVinculo) {
+            // La música ya se copió: que el ordenador se apague ahora no es un fallo de la sincronización.
+            Log.w(TAG, "El ordenador dejó de contestar durante las fotos", e)
+        }
+    }
+
     private suspend fun copiarAudio(nombre: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = contexto.contentResolver
-            // Sin MIME: MediaStore lo deduce de la extensión (.opus, .m4a) y
-            // así no cambia el nombre del archivo por su cuenta.
-            val valores = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, nombre)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$CARPETA")
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), valores)
-                ?: throw IOException("MediaStore no creó $nombre")
+            // Descargar antes de abrir el destino evita truncar la canción si se corta la red.
+            val temporal = File.createTempFile("sincronizacion-", ".parcial", contexto.cacheDir)
             try {
-                vinculo().descargar(nombre) { entrada ->
-                    val salida = resolver.openOutputStream(uri) ?: throw IOException("Sin salida para $nombre")
-                    salida.use { entrada.copyTo(it) }
+                vinculo().descargar(nombre) { entrada -> temporal.outputStream().use { entrada.copyTo(it) } }
+                val resolver = contexto.contentResolver
+                val coleccion = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val ruta = "${Environment.DIRECTORY_MUSIC}/$CARPETA/"
+                val existente = resolver.query(
+                    coleccion, arrayOf(MediaStore.Audio.Media._ID),
+                    "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?",
+                    arrayOf(nombre, ruta), null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) ContentUris.withAppendedId(coleccion, cursor.getLong(0)) else null
                 }
-                resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-            } catch (e: Throwable) {
-                resolver.delete(uri, null, null)
-                throw e
+                // Reutilizar la fila conserva la ruta, los favoritos y las referencias de las listas.
+                val valores = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, nombre)
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, ruta)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val uri = existente ?: resolver.insert(coleccion, valores)
+                    ?: throw IOException("MediaStore no creó $nombre")
+                try {
+                    if (existente != null) resolver.update(uri, valores, null, null)
+                    val salida = resolver.openOutputStream(uri, "wt") ?: throw IOException("Sin salida para $nombre")
+                    salida.use { temporal.inputStream().use { entrada -> entrada.copyTo(it) } }
+                } catch (e: Throwable) {
+                    if (existente == null) resolver.delete(uri, null, null)
+                    throw e
+                } finally {
+                    resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+                }
+            } finally {
+                temporal.delete()
             }
         } else {
             carpeta.mkdirs()
@@ -267,6 +360,7 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         private const val CANAL = "sincronizacion"
         private const val ID_NOTIFICACION = 31
         private val EXTENSIONES_PORTADA = listOf("jpg", "webp", "png")
+        private val EXTENSIONES_VIDEO = listOf("mp4", "webm")
 
         /**
          * Las miniaturas de YouTube Music llevan el tamaño al final («=w120-h120…»).

@@ -53,7 +53,6 @@
     <string name="cola_vacia">Nothing else in the queue</string>
     <string name="color_dinamico">Dynamic color</string>
     <string name="color_dinamico_detalle">Colors from your wallpaper</string>
-    <string name="continuar_escuchando">Continue listening</string>
     <string name="dar_permiso">Allow access</string>
     <string name="desactivado">Off</string>
     <string name="desfijar">Unpin</string>
@@ -77,7 +76,6 @@
     <string name="habito_dia">Your most active day was %1$s, with %2$s of music.</string>
     <string name="habito_horas">You mostly listen between %1$s and %2$s.</string>
     <string name="habito_racha">You have listened %1$d days in a row.</string>
-    <string name="historial_vacio">The songs you play will show up here.</string>
     <string name="igualar_volumen">Normalize volume</string>
     <string name="igualar_volumen_detalle">Uses ReplayGain tags</string>
     <string name="inicio">Home</string>
@@ -218,8 +216,12 @@
     </plurals>
     <string name="ordenador">Computer</string>
     <string name="vincular_ordenador">Link your computer</string>
-    <string name="vincular_ordenador_detalle">In BookOS Player on your computer, open Settings › YouTube Music › Link phone and scan the code with your camera. Or type the code here.</string>
+    <string name="vincular_ordenador_detalle">In BookOS Player on your computer, open Settings › YouTube Music › Link phone. Then scan the QR code from here or type the code.</string>
     <string name="escribir_codigo">Type code</string>
+    <string name="escanear_qr">Scan QR code</string>
+    <string name="escanear_qr_ayuda">Point at the code on your computer</string>
+    <string name="qr_ajeno">That QR code isn’t from BookOS Player</string>
+    <string name="falta_permiso_camara">Scanning needs camera access. You can type the code instead.</string>
     <string name="codigo_detalle">The 16-character code shown on your computer. Both devices must be on the same network.</string>
     <string name="vincular">Link</string>
     <string name="vinculado_con">Linked with %1$s</string>
@@ -252,4 +254,64 @@
         <item quantity="one">%1$d of %2$d on this phone</item>
         <item quantity="other">%1$d of %2$d on this phone</item>
     </plurals>
+    <string name="exportar_m3u">Export as M3U</string>
+    <string name="importar_m3u">Import M3U</string>
+    <string name="lista_exportada">Playlist exported</string>
+    <string name="error_m3u">Couldn’t read that playlist</string>
+    <string name="error_exportar">Couldn’t save the playlist</string>
+    <string name="m3u_sin_canciones">None of the songs in that playlist are on this phone</string>
+    <plurals name="m3u_importada">
+        <item quantity="one">%1$d song imported</item>
+        <item quantity="other">%1$d songs imported</item>
+    </plurals>
+    <plurals name="m3u_sin_encontrar">
+        <item quantity="one">%1$d not found</item>
+        <item quantity="other">%1$d not found</item>
+    </plurals>
+    <string name="editar_detalles">Edit details</string>
+    <string name="artista_album">Album artist</string>
+    <string name="restaurar_originales">Restore original</string>
+    <string name="edicion_nota">Changes are kept in BookOS Player. The file itself isn’t modified.</string>
+    <string name="detalles_guardados">Details saved</string>
+    <string name="videoclip">Music video</string>
+    <string name="pantalla_completa">Full screen</string>
+    <string name="fundido_cruzado">Crossfade</string>
+    <string name="n_segundos">%1$d s</string>
+    <string name="copiar_videoclips">Copy music videos too</string>
+    <string name="copiar_videoclips_detalle">Videos downloaded on the computer, to watch them in the player. They take up a lot more space.</string>
+    <string name="fotos_artistas">Artist photos</string>
+    <string name="fotos_artistas_detalle">Fetched by the computer from YouTube Music when syncing</string>
+    <string name="marcar_explicitas">Mark explicit songs</string>
+    <string name="marcar_explicitas_detalle">An “E” next to songs that YouTube Music marks as explicit</string>
+    <string name="video_no_compatible">This phone can’t play this video</string>
+    <string name="actualizacion_titulo">New version available</string>
+    <string name="novedades">What’s new</string>
+    <string name="mas_tarde">Later</string>
+    <string name="ocultar">Hide</string>
+    <string name="descargar_e_instalar">Download and install</string>
+    <string name="actualizacion_progreso">%1$d %%</string>
+    <string name="falta_permiso_red_local">BookOS Player needs access to devices on your local network to reach your computer</string>
+    <string name="vinculado_con_sesion">Linked with %1$s. You are signed in to YouTube Music</string>
+    <string name="vinculado_sin_sesion">Linked with %1$s. YouTube Music isn’t signed in on the computer, so there is no session to bring</string>
+    <string name="barra_navegacion">Navigation bar</string>
+    <string name="barra_navegacion_ayuda">Choose up to %1$d tabs. They appear in the order you tick them.</string>
+    <string name="barra_navegacion_detalle">Choose the tabs and their order</string>
+    <string name="pestana_fija">Always first: it has Search and Settings</string>
+    <string name="restablecer">Reset</string>
+    <string name="publicada_el">Released on %1$s</string>
+    <string name="novedades_version">What’s new in %1$s</string>
+    <string name="version_sin_publicar">This version isn’t published on GitHub yet.</string>
+    <string name="todas_las_versiones">All versions</string>
+    <string name="todas_las_versiones_detalle">Every release and its notes on GitHub</string>
+    <string name="codigo_fuente">Source code</string>
+    <string name="informar_fallo">Report a problem</string>
+    <string name="informar_fallo_detalle">Opens a new issue on GitHub</string>
+    <string name="albumes_recientes">Recent albums</string>
+    <string name="en_pausa">Paused</string>
+    <string name="anadidas">Added</string>
+    <string name="mas_escuchadas">Most played</string>
+    <string name="actualizar">Update</string>
+    <string name="ver_novedades">View release notes</string>
+    <string name="descargando_actualizacion">Downloading…</string>
+    <string name="actualizacion_bytes">%1$s of %2$s</string>
 </resources>

@@ -13,6 +13,7 @@ import android.util.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.bookos.player.app
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -68,6 +69,17 @@ class Caratulas(private val contexto: Context) {
                 ?: run { sinPortada += clave; null }
         }
     }
+
+    /** Fotos de artista guardadas en la app. La fecha va en la clave: una foto nueva no sale de la caché vieja. */
+    suspend fun cargar(archivo: File, lado: Int): Bitmap? {
+        val clave = "${archivo.path}@${archivo.lastModified()}@$lado"
+        cache.get(clave)?.let { return it }
+        return withContext(decodificador) {
+            reducida(lado) { BitmapFactory.decodeFile(archivo.path, it) }?.also { cache.put(clave, it) }
+        }
+    }
+
+    fun enCache(archivo: File, lado: Int): Bitmap? = cache.get("${archivo.path}@${archivo.lastModified()}@$lado")
 
     suspend fun cargar(albumId: Long, cancionId: Long, lado: Int): Bitmap? {
         val clave = clave(albumId, lado)

@@ -1,0 +1,12 @@
+- Scan the QR code from inside the app: Settings › Computer › Scan QR code. Some camera apps read the code but don't open BookOS Player
+- Redesigned Settings: grouped sections with colored icons
+- Smoother navigation: pages slide forward and back, tabs cross-fade, and the back gesture previews the previous page on Android 14 and later
+- Tap the current tab again to scroll back to the top
+- The app no longer jumps back to Home when you rotate the phone or change the theme
+- Crossfade between songs, from 1 to 12 seconds: Settings › Playback
+- Music videos: turn on Settings › Computer › Copy music videos too, then tap the camera button in the player. The video follows the song, also in full screen
+- Artist photos, fetched by the computer when syncing
+- An "E" next to explicit songs (can be turned off in Settings › Library)
+- Edit a song's title, artist, album and year from its menu. Changes stay in the app; the file isn't modified
+- Import and export M3U playlists: export from a playlist's menu, import from the + button in Library
+- Artist photos, music videos and the "E" need the latest BookOS Player on the computer

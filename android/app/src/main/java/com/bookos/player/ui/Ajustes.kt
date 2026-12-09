@@ -4,6 +4,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,143 +80,180 @@ fun PantallaAjustes() {
     fun cambiar(cambio: (Ajustes) -> Ajustes) = estado.ajustar(cambio)
 
     PantallaBase(titulo = stringResource(R.string.ajustes)) { relleno ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = relleno.calculateTopPadding(), bottom = 32.dp)) {
-            item { Grupo(stringResource(R.string.apariencia)) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding() + 32.dp)) {
             item {
-                Opcion(
-                    R.drawable.ic_dark_mode, stringResource(R.string.tema),
-                    stringResource(when (a.tema) {
-                        Tema.SISTEMA -> R.string.tema_sistema
-                        Tema.CLARO -> R.string.tema_claro
-                        Tema.OSCURO -> R.string.tema_oscuro
-                    }),
-                ) { dialogo = "tema" }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                item {
-                    Interruptor(R.drawable.ic_palette, stringResource(R.string.color_dinamico), stringResource(R.string.color_dinamico_detalle), a.colorDinamico) {
-                        cambiar { x -> x.copy(colorDinamico = it) }
+                Seccion(stringResource(R.string.apariencia), Tono.PRIMARIO) {
+                    fila {
+                        Opcion(
+                            R.drawable.ic_dark_mode, stringResource(R.string.tema),
+                            stringResource(when (a.tema) {
+                                Tema.SISTEMA -> R.string.tema_sistema
+                                Tema.CLARO -> R.string.tema_claro
+                                Tema.OSCURO -> R.string.tema_oscuro
+                            }),
+                        ) { dialogo = "tema" }
                     }
-                }
-            }
-
-            item { Grupo(stringResource(R.string.reproduccion)) }
-            item {
-                Opcion(
-                    R.drawable.ic_equalizer, stringResource(R.string.igualar_volumen),
-                    stringResource(when (a.ganancia) {
-                        ModoGanancia.NO -> R.string.desactivado
-                        ModoGanancia.PISTA -> R.string.por_cancion
-                        ModoGanancia.ALBUM -> R.string.por_album
-                    }) + " · " + stringResource(R.string.igualar_volumen_detalle),
-                ) { dialogo = "ganancia" }
-            }
-            if (a.ganancia != ModoGanancia.NO) {
-                item {
-                    Column(Modifier.padding(start = 72.dp, end = 24.dp)) {
-                        Text(stringResource(R.string.preamplificacion, a.preampDb), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.preamplificacion_detalle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val deslizador = rememberSliderState(a.preampDb.toFloat(), steps = 11, trackRange = -6f..6f)
-                        Slider(
-                            state = deslizador,
-                            onValueChange = { v ->
-                                deslizador.value = v
-                                cambiar { it.copy(preampDb = v.roundToInt()) }
-                            },
-                        )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) fila {
+                        Interruptor(R.drawable.ic_palette, stringResource(R.string.color_dinamico), stringResource(R.string.color_dinamico_detalle), a.colorDinamico) {
+                            cambiar { x -> x.copy(colorDinamico = it) }
+                        }
+                    }
+                    fila {
+                        Opcion(R.drawable.ic_drag_handle, stringResource(R.string.barra_navegacion), stringResource(R.string.barra_navegacion_detalle), navega = true) {
+                            dialogo = "barra"
+                        }
                     }
                 }
             }
             item {
-                Interruptor(R.drawable.ic_tune, stringResource(R.string.fundido_pausa), stringResource(R.string.fundido_pausa_detalle), a.fundidoPausa) {
-                    cambiar { x -> x.copy(fundidoPausa = it) }
+                Seccion(stringResource(R.string.reproduccion), Tono.TERCIARIO) {
+                    fila {
+                        Column {
+                            Opcion(
+                                R.drawable.ic_equalizer, stringResource(R.string.igualar_volumen),
+                                stringResource(when (a.ganancia) {
+                                    ModoGanancia.NO -> R.string.desactivado
+                                    ModoGanancia.PISTA -> R.string.por_cancion
+                                    ModoGanancia.ALBUM -> R.string.por_album
+                                }) + " · " + stringResource(R.string.igualar_volumen_detalle),
+                            ) { dialogo = "ganancia" }
+                            // Dentro de la misma fila para que se despliegue con ella
+                            // y no aparezca de golpe un bloque nuevo.
+                            AnimatedVisibility(a.ganancia != ModoGanancia.NO) {
+                                Column(Modifier.padding(start = 72.dp, end = 20.dp, bottom = 12.dp)) {
+                                    Text(stringResource(R.string.preamplificacion, a.preampDb), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        stringResource(R.string.preamplificacion_detalle),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    val deslizador = rememberSliderState(a.preampDb.toFloat(), steps = 11, trackRange = -6f..6f)
+                                    Slider(
+                                        state = deslizador,
+                                        onValueChange = { v ->
+                                            deslizador.value = v
+                                            cambiar { it.copy(preampDb = v.roundToInt()) }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_tune, stringResource(R.string.fundido_pausa), stringResource(R.string.fundido_pausa_detalle), a.fundidoPausa) {
+                            cambiar { x -> x.copy(fundidoPausa = it) }
+                        }
+                    }
+                    fila { FundidoCruzado(a.fundidoCruzadoSeg) { seg -> cambiar { it.copy(fundidoCruzadoSeg = seg) } } }
+                    fila {
+                        Interruptor(R.drawable.ic_play_arrow, stringResource(R.string.reproducir_al_abrir), stringResource(R.string.reproducir_al_abrir_detalle), a.reproducirAlAbrir) {
+                            cambiar { x -> x.copy(reproducirAlAbrir = it) }
+                        }
+                    }
+                    fila {
+                        Opcion(
+                            R.drawable.ic_queue_music, stringResource(R.string.fin_cola),
+                            stringResource(if (a.finCola == FinCola.PARAR) R.string.fin_cola_parar else R.string.fin_cola_aleatorio),
+                        ) { dialogo = "finCola" }
+                    }
                 }
             }
             item {
-                Interruptor(R.drawable.ic_play_arrow, stringResource(R.string.reproducir_al_abrir), stringResource(R.string.reproducir_al_abrir_detalle), a.reproducirAlAbrir) {
-                    cambiar { x -> x.copy(reproducirAlAbrir = it) }
+                Seccion(stringResource(R.string.ordenador), Tono.SECUNDARIO) {
+                    fila { TarjetaOrdenador() }
+                    fila {
+                        val conectado by ui.app.youtube.conectado.collectAsStateWithLifecycle()
+                        Opcion(
+                            R.drawable.ic_cloud_download, stringResource(R.string.youtube_music),
+                            stringResource(if (conectado) R.string.youtube_conectado else R.string.youtube_sin_sesion),
+                            navega = true,
+                        ) { ui.ir(Pantalla.YouTube) }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_videocam, stringResource(R.string.copiar_videoclips), stringResource(R.string.copiar_videoclips_detalle), a.copiarVideoclips) {
+                            cambiar { x -> x.copy(copiarVideoclips = it) }
+                        }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_person, stringResource(R.string.fotos_artistas), stringResource(R.string.fotos_artistas_detalle), a.fotosArtistas) {
+                            cambiar { x -> x.copy(fotosArtistas = it) }
+                        }
+                    }
                 }
             }
             item {
-                Opcion(
-                    R.drawable.ic_queue_music, stringResource(R.string.fin_cola),
-                    stringResource(if (a.finCola == FinCola.PARAR) R.string.fin_cola_parar else R.string.fin_cola_aleatorio),
-                ) { dialogo = "finCola" }
-            }
-
-            item { Grupo(stringResource(R.string.ordenador)) }
-            item { TarjetaOrdenador(alPedirCodigo = { dialogo = "codigo" }) }
-            item {
-                val conectado by ui.app.youtube.conectado.collectAsStateWithLifecycle()
-                Opcion(
-                    R.drawable.ic_cloud_download, stringResource(R.string.youtube_music),
-                    stringResource(if (conectado) R.string.youtube_conectado else R.string.youtube_sin_sesion),
-                ) { ui.ir(Pantalla.YouTube) }
-            }
-
-            item { Grupo(stringResource(R.string.biblioteca)) }
-            val lista = bib as? EstadoBiblioteca.Lista
-            item {
-                val n = lista?.carpetas?.size ?: 0
-                val excluidas = a.carpetasExcluidas.size
-                Opcion(
-                    R.drawable.ic_folder, stringResource(R.string.carpetas),
-                    pluralStringResource(R.plurals.n_carpetas, n, n) +
-                        if (excluidas > 0) " · " + pluralStringResource(R.plurals.n_ocultas, excluidas, excluidas) else "",
-                ) { dialogo = "carpetas" }
-            }
-            item {
-                val grupos = remember(lista) { lista?.let { Texto.gruposDuplicados(it.canciones) }.orEmpty() }
-                val n = grupos.sumOf { it.size }
-                Opcion(
-                    R.drawable.ic_content_copy, stringResource(R.string.duplicadas),
-                    if (n == 0) stringResource(R.string.sin_duplicadas)
-                    // El plural va por grupos: canciones duplicadas siempre son dos o más.
-                    else pluralStringResource(R.plurals.n_duplicadas, grupos.size, n, grupos.size),
-                ) { if (n > 0) ui.ir(Pantalla.Canciones(Filtro.DUPLICADOS)) }
-            }
-            item {
-                Opcion(R.drawable.ic_refresh, stringResource(R.string.volver_a_leer), stringResource(R.string.volver_a_leer_detalle)) {
-                    ui.app.biblioteca.recargar()
-                    ui.avisar(ui.app.getString(R.string.leyendo_biblioteca))
-                }
-            }
-
-            item { Grupo(stringResource(R.string.letras)) }
-            item {
-                Interruptor(R.drawable.ic_lyrics, stringResource(R.string.letras_en_linea), stringResource(R.string.letras_en_linea_detalle), a.letrasEnLinea) {
-                    cambiar { x -> x.copy(letrasEnLinea = it) }
+                val lista = bib as? EstadoBiblioteca.Lista
+                Seccion(stringResource(R.string.biblioteca), Tono.PRIMARIO) {
+                    fila {
+                        val n = lista?.carpetas?.size ?: 0
+                        val excluidas = a.carpetasExcluidas.size
+                        Opcion(
+                            R.drawable.ic_folder, stringResource(R.string.carpetas),
+                            pluralStringResource(R.plurals.n_carpetas, n, n) +
+                                if (excluidas > 0) " · " + pluralStringResource(R.plurals.n_ocultas, excluidas, excluidas) else "",
+                        ) { dialogo = "carpetas" }
+                    }
+                    fila {
+                        val grupos = remember(lista) { lista?.let { Texto.gruposDuplicados(it.canciones) }.orEmpty() }
+                        val n = grupos.sumOf { it.size }
+                        Opcion(
+                            R.drawable.ic_content_copy, stringResource(R.string.duplicadas),
+                            if (n == 0) stringResource(R.string.sin_duplicadas)
+                            // El plural va por grupos: canciones duplicadas siempre son dos o más.
+                            else pluralStringResource(R.plurals.n_duplicadas, grupos.size, n, grupos.size),
+                            navega = n > 0,
+                        ) { if (n > 0) ui.ir(Pantalla.Canciones(Filtro.DUPLICADOS)) }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_info, stringResource(R.string.marcar_explicitas), stringResource(R.string.marcar_explicitas_detalle), a.marcarExplicitas) {
+                            cambiar { x -> x.copy(marcarExplicitas = it) }
+                        }
+                    }
+                    fila {
+                        Opcion(R.drawable.ic_refresh, stringResource(R.string.volver_a_leer), stringResource(R.string.volver_a_leer_detalle)) {
+                            ui.app.biblioteca.recargar()
+                            ui.avisar(ui.app.getString(R.string.leyendo_biblioteca))
+                        }
+                    }
                 }
             }
             item {
-                var ocupado by remember { mutableLongStateOf(-1L) }
-                LaunchedEffect(Unit) { ocupado = withContext(Dispatchers.IO) { ui.app.letras.ocupado() } }
-                Opcion(
-                    R.drawable.ic_delete, stringResource(R.string.borrar_letras),
-                    if (ocupado < 0) "…" else android.text.format.Formatter.formatShortFileSize(LocalContext.current, ocupado),
-                ) {
-                    ui.app.letras.borrarCache()
-                    ocupado = 0
+                Seccion(stringResource(R.string.letras), Tono.TERCIARIO) {
+                    fila {
+                        Interruptor(R.drawable.ic_lyrics, stringResource(R.string.letras_en_linea), stringResource(R.string.letras_en_linea_detalle), a.letrasEnLinea) {
+                            cambiar { x -> x.copy(letrasEnLinea = it) }
+                        }
+                    }
+                    fila {
+                        var ocupado by remember { mutableLongStateOf(-1L) }
+                        LaunchedEffect(Unit) { ocupado = withContext(Dispatchers.IO) { ui.app.letras.ocupado() } }
+                        Opcion(
+                            R.drawable.ic_delete, stringResource(R.string.borrar_letras),
+                            if (ocupado < 0) "…" else android.text.format.Formatter.formatShortFileSize(LocalContext.current, ocupado),
+                        ) {
+                            ui.app.letras.borrarCache()
+                            ocupado = 0
+                        }
+                    }
                 }
             }
-
-            item { Grupo(stringResource(R.string.actualizaciones)) }
             item {
-                Interruptor(R.drawable.ic_new_releases, stringResource(R.string.buscar_actualizaciones), stringResource(R.string.buscar_actualizaciones_detalle), a.buscarActualizaciones) {
-                    cambiar { x -> x.copy(buscarActualizaciones = it) }
+                Seccion(stringResource(R.string.actualizaciones), Tono.SECUNDARIO) {
+                    fila {
+                        Interruptor(R.drawable.ic_new_releases, stringResource(R.string.buscar_actualizaciones), stringResource(R.string.buscar_actualizaciones_detalle), a.buscarActualizaciones) {
+                            cambiar { x -> x.copy(buscarActualizaciones = it) }
+                        }
+                    }
+                    fila { TarjetaActualizacion() }
                 }
             }
-            item { TarjetaActualizacion() }
-
-            item { Grupo(stringResource(R.string.acerca_de)) }
             item {
-                val contexto = LocalContext.current
-                Opcion(R.drawable.ic_info, stringResource(R.string.app_name), stringResource(R.string.version, BuildConfig.VERSION_NAME)) {
-                    contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Actualizador.REPO}")))
+                Seccion(stringResource(R.string.acerca_de), Tono.PRIMARIO) {
+                    fila {
+                        Opcion(R.drawable.ic_info, stringResource(R.string.app_name), stringResource(R.string.version, BuildConfig.VERSION_NAME), navega = true) {
+                            ui.ir(Pantalla.AcercaDe)
+                        }
+                    }
                 }
             }
         }
@@ -243,7 +287,7 @@ fun PantallaAjustes() {
             a.finCola,
             { v -> cambiar { it.copy(finCola = v) } },
         ) { dialogo = null }
-        "codigo" -> DialogoCodigo { dialogo = null }
+        "barra" -> HojaBarra { dialogo = null }
         "carpetas" -> DialogoCarpetas((bib as? EstadoBiblioteca.Lista)?.carpetas.orEmpty(), a.carpetasExcluidas) { dialogo = null }
     }
 }
@@ -253,77 +297,149 @@ fun PantallaAjustes() {
 private fun TarjetaActualizacion() {
     val ui = LocalInterfaz.current
     val estado by ui.app.actualizador.estado.collectAsStateWithLifecycle()
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (val e = estado) {
-                EstadoActualizacion.Inactivo -> Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
-                EstadoActualizacion.Buscando -> {
-                    Text(stringResource(R.string.buscando_actualizacion))
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                }
-                EstadoActualizacion.AlDia -> Text(stringResource(R.string.al_dia, BuildConfig.VERSION_NAME))
-                is EstadoActualizacion.Disponible -> {
-                    Text(stringResource(R.string.actualizacion_disponible, e.info.version), style = MaterialTheme.typography.titleMedium)
-                    if (e.info.notas.isNotBlank()) {
-                        Text(e.info.notas, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                is EstadoActualizacion.Descargando -> {
-                    Text(stringResource(R.string.actualizacion_descargando, e.info.version))
-                    LinearWavyProgressIndicator(progress = { e.fraccion }, modifier = Modifier.fillMaxWidth())
-                }
-                EstadoActualizacion.Instalando -> {
-                    Text(stringResource(R.string.instalando))
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                }
-                is EstadoActualizacion.Error -> Text(
-                    stringResource(R.string.error_actualizacion, e.mensaje),
-                    color = MaterialTheme.colorScheme.error,
-                )
+    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (val e = estado) {
+            EstadoActualizacion.Inactivo -> Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
+            EstadoActualizacion.Buscando -> {
+                Text(stringResource(R.string.buscando_actualizacion))
+                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val disponible = estado as? EstadoActualizacion.Disponible
-                if (disponible != null) {
-                    Button(onClick = { ui.app.actualizador.descargarEInstalar(disponible.info) }) { Text(stringResource(R.string.instalar)) }
+            EstadoActualizacion.AlDia -> Text(stringResource(R.string.al_dia, BuildConfig.VERSION_NAME))
+            is EstadoActualizacion.Disponible -> {
+                Text(stringResource(R.string.actualizacion_disponible, e.info.version), style = MaterialTheme.typography.titleMedium)
+                if (e.info.notas.isNotBlank()) {
+                    Text(e.info.notas, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(
-                    onClick = { ui.app.actualizador.comprobar() },
-                    enabled = estado !is EstadoActualizacion.Buscando && estado !is EstadoActualizacion.Descargando &&
-                        estado != EstadoActualizacion.Instalando,
-                ) { Text(stringResource(R.string.buscar_ahora)) }
+            }
+            is EstadoActualizacion.Descargando -> {
+                Text(stringResource(R.string.actualizacion_descargando, e.info.version))
+                LinearWavyProgressIndicator(progress = { e.fraccion }, modifier = Modifier.fillMaxWidth())
+            }
+            EstadoActualizacion.Instalando -> {
+                Text(stringResource(R.string.instalando))
+                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            }
+            is EstadoActualizacion.Error -> Text(
+                stringResource(R.string.error_actualizacion, e.mensaje),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val disponible = estado as? EstadoActualizacion.Disponible
+            if (disponible != null) {
+                Button(onClick = { ui.app.actualizador.mostrarAviso(disponible.info) }) { Text(stringResource(R.string.instalar)) }
+            }
+            OutlinedButton(
+                onClick = { ui.app.actualizador.comprobar() },
+                enabled = estado !is EstadoActualizacion.Buscando && estado !is EstadoActualizacion.Descargando &&
+                    estado != EstadoActualizacion.Instalando,
+            ) { Text(stringResource(R.string.buscar_ahora)) }
+        }
+    }
+}
+
+/** Color de los círculos de icono: uno por sección para distinguirlas de un vistazo. */
+private enum class Tono { PRIMARIO, SECUNDARIO, TERCIARIO }
+
+private val LocalTono = staticCompositionLocalOf { Tono.PRIMARIO }
+
+private class FilasSeccion {
+    val filas = mutableListOf<@Composable () -> Unit>()
+    fun fila(contenido: @Composable () -> Unit) {
+        filas += contenido
+    }
+}
+
+/**
+ * Título y filas en un bloque redondeado, cada fila con su propia superficie:
+ * esquinas de 24 dp por fuera, 4 dp entre filas y 2 dp de hueco, como la lista
+ * segmentada de Material 3 Expressive que usan los ajustes de Android 16.
+ */
+@Composable
+private fun Seccion(titulo: String, tono: Tono, contenido: FilasSeccion.() -> Unit) {
+    val filas = FilasSeccion().apply(contenido).filas
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            titulo,
+            Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CompositionLocalProvider(LocalTono provides tono) {
+                filas.forEachIndexed { i, fila ->
+                    val forma = RoundedCornerShape(
+                        topStart = if (i == 0) 24.dp else 4.dp, topEnd = if (i == 0) 24.dp else 4.dp,
+                        bottomStart = if (i == filas.lastIndex) 24.dp else 4.dp, bottomEnd = if (i == filas.lastIndex) 24.dp else 4.dp,
+                    )
+                    Surface(Modifier.fillMaxWidth(), shape = forma, color = MaterialTheme.colorScheme.surfaceContainer) { fila() }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Grupo(titulo: String) {
-    Text(
-        titulo,
-        Modifier.padding(start = 72.dp, top = 24.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
+private fun IconoAjuste(icono: Int) {
+    val c = MaterialTheme.colorScheme
+    val (fondo, tinta) = when (LocalTono.current) {
+        Tono.PRIMARIO -> c.primaryContainer to c.onPrimaryContainer
+        Tono.SECUNDARIO -> c.secondaryContainer to c.onSecondaryContainer
+        Tono.TERCIARIO -> c.tertiaryContainer to c.onTertiaryContainer
+    }
+    Box(Modifier.size(40.dp).background(fondo, CircleShape), contentAlignment = Alignment.Center) {
+        Icono(icono, null, Modifier.size(22.dp), tinta)
+    }
 }
 
+/** [navega]: lleva a otra pantalla o fuera de la app, y lo dice con un chevrón. */
 @Composable
-private fun Opcion(icono: Int, titulo: String, detalle: String?, alPulsar: () -> Unit) {
+internal fun Opcion(icono: Int, titulo: String, detalle: String?, navega: Boolean = false, alPulsar: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = alPulsar).padding(horizontal = 24.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().clickable(onClick = alPulsar).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icono(icono, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(24.dp))
+        IconoAjuste(icono)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(titulo, style = MaterialTheme.typography.bodyLarge)
             if (!detalle.isNullOrEmpty()) {
                 Text(detalle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (navega) {
+            Spacer(Modifier.width(8.dp))
+            Icono(R.drawable.ic_chevron_right, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Deslizador de 0 a 12 s como en escritorio; en 0 no hay fundido y lo dice en vez de «0 s». */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FundidoCruzado(segundos: Int, alCambiar: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconoAjuste(R.drawable.ic_queue_play_next)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.fundido_cruzado), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (segundos == 0) stringResource(R.string.desactivado) else stringResource(R.string.n_segundos, segundos),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val deslizador = rememberSliderState(segundos.toFloat(), steps = 11, trackRange = 0f..12f)
+        Slider(
+            state = deslizador,
+            modifier = Modifier.padding(start = 56.dp, top = 4.dp),
+            onValueChange = { v ->
+                deslizador.value = v
+                alCambiar(v.roundToInt())
+            },
+        )
     }
 }
 
@@ -332,17 +448,23 @@ private fun Interruptor(icono: Int, titulo: String, detalle: String, valor: Bool
     Row(
         Modifier.fillMaxWidth()
             .toggleable(valor, role = Role.Switch, onValueChange = alCambiar)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icono(icono, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(24.dp))
+        IconoAjuste(icono)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(titulo, style = MaterialTheme.typography.bodyLarge)
             Text(detalle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(16.dp))
-        Switch(checked = valor, onCheckedChange = null)
+        Switch(
+            checked = valor,
+            onCheckedChange = null,
+            thumbContent = if (valor) {
+                { Icono(R.drawable.ic_check, null, Modifier.size(SwitchDefaults.IconSize)) }
+            } else null,
+        )
     }
 }
 

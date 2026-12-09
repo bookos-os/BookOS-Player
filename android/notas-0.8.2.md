@@ -1,0 +1,15 @@
+- Fixed linking with the computer on Android 17: the app now asks for access to devices on your local network, which Android 17 requires
+- New versions are announced when you open the app: a compact Material 3 dialog previews what's new and installs it with one tap; full release notes open separately. "Later" closes it until the next time you open the app; GitHub is checked at most once a day per installed version
+- Release notes are shown with their formatting (lists, headings, bold)
+- Link directly from YouTube Music: scan the computer's QR code or enter its code on phones without a camera. The result tells you whether a YouTube Music session was imported
+- Floating navigation bar with the mini player above it. Tabs keep their positions and visible labels, with Material 3 selection indicators and lighter surfaces. Lists leave room to reach the last item
+- Customize the navigation bar in Settings › Appearance: choose up to five tabs from ten, in the order you select them, with a live preview. Home always stays first
+- New About screen with the installed version, publication date, release notes from GitHub, project links and device details
+- Syncing a song changed on the computer now updates the existing copy instead of creating files ending in (1), (2), and so on
+- Closing the app before the library has loaded no longer overwrites the saved queue with an empty one
+- Incoming calls stop both songs during a crossfade
+- Permission requests wait for the previous request to finish, so local network access is not incorrectly reported as denied
+- Permanently denying audio access no longer opens system settings automatically each time the app starts. Settings open only when you tap the permission button
+- If an update finishes downloading while the app is in the background, its installation confirmation is saved and opens when you return to the app
+- Home puts recent albums first, with compact shortcuts and a recent songs list. The mini player has a discreet progress line, and song lists give long titles more room and mark the current track while playing or paused
+- While downloading, the compact update dialog shows only a progress bar, percentage, downloaded size and Hide; installation has its own status. Hide it while downloading and reopen the app to see the progress again

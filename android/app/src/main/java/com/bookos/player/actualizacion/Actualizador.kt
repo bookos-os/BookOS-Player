@@ -1,6 +1,7 @@
 package com.bookos.player.actualizacion
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,11 +11,13 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import com.bookos.player.MainActivity
 import com.bookos.player.BuildConfig
 import com.bookos.player.R
 import com.bookos.player.app
@@ -25,10 +28,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.time.Instant
 
 data class Actualizacion(
     val version: String,
@@ -39,12 +45,16 @@ data class Actualizacion(
     val sha256: String?,
 )
 
+data class Publicacion(val notas: String, val fecha: Instant?, val url: String)
+
 sealed interface EstadoActualizacion {
     data object Inactivo : EstadoActualizacion
     data object Buscando : EstadoActualizacion
     data object AlDia : EstadoActualizacion
     data class Disponible(val info: Actualizacion) : EstadoActualizacion
-    data class Descargando(val info: Actualizacion, val fraccion: Float) : EstadoActualizacion
+    data class Descargando(val info: Actualizacion, val bytesDescargados: Long, val bytesTotales: Long) : EstadoActualizacion {
+        val fraccion: Float get() = if (bytesTotales > 0) (bytesDescargados.toFloat() / bytesTotales).coerceIn(0f, 1f) else 0f
+    }
     data object Instalando : EstadoActualizacion
     data class Error(val mensaje: String) : EstadoActualizacion
 }
@@ -65,21 +75,108 @@ class Actualizador(private val contexto: Context, private val ambito: CoroutineS
     private val _estado = MutableStateFlow<EstadoActualizacion>(EstadoActualizacion.Inactivo)
     val estado: StateFlow<EstadoActualizacion> = _estado
     private val preferencias = contexto.getSharedPreferences("actualizacion", Context.MODE_PRIVATE)
+    private val _aviso = MutableStateFlow<Actualizacion?>(null)
+    /** La versión que la hoja de aviso enseña; null, cerrada. Aparte del estado para que Ajustes no la abra al buscar. */
+    val aviso: StateFlow<Actualizacion?> = _aviso
 
-    /** Una comprobación al día como mucho al abrir la app: la API de GitHub sin token da 60 consultas por hora. */
-    fun comprobarSiToca() {
-        val ultima = preferencias.getLong("ultima", 0)
-        if (System.currentTimeMillis() - ultima < 24 * 3600_000L) return
-        comprobar()
+    private var actividadVisible: Activity? = null
+
+    fun alReanudar(actividad: Activity) {
+        actividadVisible = actividad
+        abrirConfirmacionPendiente()
     }
 
-    fun comprobar() {
-        if (_estado.value is EstadoActualizacion.Buscando || _estado.value is EstadoActualizacion.Descargando) return
+    fun alPausar(actividad: Activity) {
+        if (actividadVisible === actividad) actividadVisible = null
+    }
+
+    internal fun confirmarInstalacion(intent: Intent) {
+        // Android impide abrir el instalador desde un receptor cuando la app está en segundo plano.
+        preferencias.edit().putString("confirmacion", intent.toUri(Intent.URI_INTENT_SCHEME)).apply()
+        _estado.value = EstadoActualizacion.Inactivo
+        val abrir = PendingIntent.getActivity(
+            contexto, 0, Intent(contexto, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            NotificationManagerCompat.from(contexto).notify(
+                ID_NOTIFICACION,
+                NotificationCompat.Builder(contexto, CANAL)
+                    .setSmallIcon(R.drawable.ic_system_update)
+                    .setContentTitle(contexto.getString(R.string.descargar_e_instalar))
+                    .setContentIntent(abrir)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+        abrirConfirmacionPendiente()
+    }
+
+    private fun abrirConfirmacionPendiente() {
+        val actividad = actividadVisible ?: return
+        val pendiente = preferencias.getString("confirmacion", null) ?: return
+        actividad.startActivity(Intent.parseUri(pendiente, Intent.URI_INTENT_SCHEME))
+        preferencias.edit().remove("confirmacion").apply()
+        NotificationManagerCompat.from(contexto).cancel(ID_NOTIFICACION)
+    }
+
+    /** El aviso reaparece al abrir; la consulta a GitHub se limita a una al día por versión instalada. */
+    fun comprobarSiToca() {
+        val descarga = _estado.value as? EstadoActualizacion.Descargando
+        if (descarga != null) {
+            mostrarAviso(descarga.info)
+            return
+        }
+        if (_estado.value is EstadoActualizacion.Buscando ||
+            _estado.value == EstadoActualizacion.Instalando || preferencias.contains("confirmacion")
+        ) return
+        val ultima = preferencias.getLong("ultima", 0)
+        val consultada = preferencias.getString("version_consultada", null)
+        if (consultada != BuildConfig.VERSION_NAME || System.currentTimeMillis() - ultima >= 24 * 3600_000L) {
+            comprobar(avisar = true)
+            return
+        }
+        // «Más tarde» cierra esta hoja, pero no descarta la versión en la siguiente apertura.
+        val version = preferencias.getString("disponible_version", null) ?: return
+        if (!esMasNueva(version, BuildConfig.VERSION_NAME)) return
+        val info = Actualizacion(
+            version,
+            preferencias.getString("disponible_notas", "").orEmpty(),
+            preferencias.getString("disponible_url", "").orEmpty(),
+            preferencias.getLong("disponible_bytes", 0),
+            preferencias.getString("disponible_sha256", null),
+        )
+        _estado.value = EstadoActualizacion.Disponible(info)
+        mostrarAviso(info)
+    }
+
+    fun mostrarAviso(info: Actualizacion) {
+        _aviso.value = info
+    }
+
+    /** «Más tarde» cierra el aviso hasta la próxima apertura de la app. */
+    fun cerrarAviso() {
+        _aviso.value = null
+    }
+
+    fun comprobar(avisar: Boolean = false) {
+        if (_estado.value is EstadoActualizacion.Buscando || _estado.value is EstadoActualizacion.Descargando ||
+            _estado.value == EstadoActualizacion.Instalando
+        ) return
         _estado.value = EstadoActualizacion.Buscando
         ambito.launch {
             _estado.value = try {
                 val info = withContext(Dispatchers.IO) { buscar() }
-                preferencias.edit().putLong("ultima", System.currentTimeMillis()).apply()
+                preferencias.edit()
+                    .putLong("ultima", System.currentTimeMillis())
+                    .putString("version_consultada", BuildConfig.VERSION_NAME)
+                    .putString("disponible_version", info?.version)
+                    .putString("disponible_notas", info?.notas)
+                    .putString("disponible_url", info?.url)
+                    .putLong("disponible_bytes", info?.bytes ?: 0)
+                    .putString("disponible_sha256", info?.sha256)
+                    .apply()
+                if (avisar && info != null) _aviso.value = info
                 if (info == null) EstadoActualizacion.AlDia else EstadoActualizacion.Disponible(info)
             } catch (e: Exception) {
                 Log.w(TAG, "No se pudo consultar GitHub", e)
@@ -120,9 +217,37 @@ class Actualizador(private val contexto: Context, private val ambito: CoroutineS
         return null
     }
 
+    /**
+     * Notas y fecha de la release de una versión concreta, para «Acerca de».
+     * null si no está publicada (una build de depuración o una sin subir).
+     */
+    suspend fun publicacion(version: String): Publicacion? = withContext(Dispatchers.IO) {
+        val conexion = URL("https://api.github.com/repos/$REPO/releases/tags/$PREFIJO$version").openConnection() as HttpURLConnection
+        conexion.setRequestProperty("Accept", "application/vnd.github+json")
+        conexion.setRequestProperty("User-Agent", "BookOS-Player-Android")
+        conexion.connectTimeout = 15_000
+        conexion.readTimeout = 15_000
+        try {
+            when (conexion.responseCode) {
+                200 -> JSONObject(conexion.inputStream.use { it.readBytes().decodeToString() }).let { r ->
+                    Publicacion(
+                        notas = r.optString("body"),
+                        fecha = r.optString("published_at").takeIf { it.isNotEmpty() }?.let(Instant::parse),
+                        url = r.optString("html_url"),
+                    )
+                }
+                404 -> null
+                else -> throw IOException("GitHub respondió ${conexion.responseCode}")
+            }
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
     fun descargarEInstalar(info: Actualizacion) {
-        if (_estado.value is EstadoActualizacion.Descargando) return
-        _estado.value = EstadoActualizacion.Descargando(info, 0f)
+        if (_estado.value is EstadoActualizacion.Descargando || _estado.value == EstadoActualizacion.Instalando) return
+        mostrarAviso(info)
+        _estado.value = EstadoActualizacion.Descargando(info, 0, info.bytes)
         ambito.launch {
             try {
                 val apk = withContext(Dispatchers.IO) { descargar(info) }
@@ -150,6 +275,9 @@ class Actualizador(private val contexto: Context, private val ambito: CoroutineS
             val total = conexion.contentLengthLong.takeIf { it > 0 } ?: info.bytes
             var leidos = 0L
             var ultimoAviso = 0f
+            var ultimoAvisoMs = SystemClock.elapsedRealtime()
+            _estado.value = EstadoActualizacion.Descargando(info, 0, total)
+            notificar(info, if (total > 0) 0f else null)
             conexion.inputStream.use { entrada ->
                 destino.outputStream().use { salida ->
                     val bufer = ByteArray(64 * 1024)
@@ -159,13 +287,16 @@ class Actualizador(private val contexto: Context, private val ambito: CoroutineS
                         salida.write(bufer, 0, n)
                         resumen.update(bufer, 0, n)
                         leidos += n
-                        val fraccion = if (total > 0) leidos.toFloat() / total else 0f
-                        // La notificación se repinta cada 2 %: con cada bloque de
-                        // 64 KB el sistema la limita y se salta avisos.
-                        if (fraccion - ultimoAviso >= 0.02f) {
-                            ultimoAviso = fraccion
-                            _estado.value = EstadoActualizacion.Descargando(info, fraccion)
-                            notificar(info, fraccion)
+                        val avance = EstadoActualizacion.Descargando(info, leidos, total)
+                        _estado.value = avance
+                        val ahora = SystemClock.elapsedRealtime()
+                        // La interfaz sigue los bytes; las notificaciones se limitan para que Android no las descarte.
+                        if ((total > 0 && (avance.fraccion - ultimoAviso >= 0.02f || leidos == total)) ||
+                            (total <= 0 && ahora - ultimoAvisoMs >= 1_000)
+                        ) {
+                            ultimoAviso = avance.fraccion
+                            ultimoAvisoMs = ahora
+                            notificar(info, avance.fraccion.takeIf { total > 0 })
                         }
                     }
                 }
@@ -262,7 +393,7 @@ class ReceptorInstalacion : BroadcastReceiver() {
         when (val estado = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                    ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    ?.let { context.app.actualizador.confirmarInstalacion(it) }
             }
             PackageInstaller.STATUS_SUCCESS -> NotificationManagerCompat.from(context).cancel(Actualizador.ID_NOTIFICACION)
             else -> context.app.actualizador.terminarConError(

@@ -5,9 +5,15 @@ import com.bookos.player.datos.Cancion
 import com.bookos.player.datos.Letra
 import com.bookos.player.datos.Letras
 import com.bookos.player.datos.Lrclib
+import com.bookos.player.datos.M3u
+import com.bookos.player.actualizacion.BloqueNotas
+import com.bookos.player.actualizacion.NotasVersion
 import com.bookos.player.datos.Texto
 import com.bookos.player.reproduccion.EtiquetasAudio
 import com.bookos.player.vinculo.Vinculo
+import com.bookos.player.vinculo.leerQr
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -117,6 +123,76 @@ class LogicaTest {
         assertEquals(
             "3fc266953dbfe737a6ed96e71a1611a5b51d1cf38349b5bc3f98ed7c885bd746",
             hex(Vinculo.clave("0123456789ABCDEF").encoded),
+        )
+    }
+
+    @Test
+    fun qr_del_escritorio_se_lee_de_un_fotograma_con_relleno_de_fila() {
+        // Mismo enlace que pinta el escritorio, en un fotograma de 640×480 como
+        // el que da CameraX para análisis, con filas de 704 bytes (relleno) y
+        // el QR pequeño y descentrado, en gris sobre gris como en una pantalla.
+        val enlace = "bookosplayer://vincular?c=GA38MYRR8HRRTQXV&p=47833&n=book5-pro&h=192.168.18.24"
+        val matriz = QRCodeWriter().encode(enlace, BarcodeFormat.QR_CODE, 0, 0)
+        val (ancho, alto, paso, modulo) = listOf(640, 480, 704, 4)
+        val fotograma = ByteArray(paso * alto) { 190.toByte() }
+        for (y in 0 until matriz.height * modulo) for (x in 0 until matriz.width * modulo) {
+            if (matriz[x / modulo, y / modulo]) fotograma[(60 + y) * paso + 300 + x] = 40
+        }
+        assertEquals(enlace, leerQr(fotograma, paso, ancho, alto))
+        assertNull(leerQr(ByteArray(paso * alto) { 190.toByte() }, paso, ancho, alto))
+    }
+
+    private fun pista(ruta: String, titulo: String, artista: String) =
+        Cancion(0, ruta, titulo, artista, "", "", 0, 200_000, 0, 0, 0, "")
+
+    @Test
+    fun m3u_del_ordenador_encuentra_por_nombre_por_base_y_por_etiqueta() {
+        val biblioteca = listOf(
+            pista("/storage/emulated/0/Music/BookOS Player/abcdefghijk.ogg", "Uno", "Ana"),
+            pista("/storage/emulated/0/Music/Disco/02 Dos.flac", "Dos", "Beto"),
+            pista("/storage/emulated/0/Music/Otra/tres.mp3", "Tres", "Cris"),
+        )
+        val texto = """
+            #EXTM3U
+            #EXTINF:200,Ana - Uno
+            /home/eve/.local/share/bookos-player/youtube/abcdefghijk.opus
+            #EXTINF:200,Beto - Dos
+            C:\Users\eve\Music\Disco\02 Dos.flac
+            #EXTINF:200,Cris - Tres
+            /no/existe/tres-renombrada.mp3
+            #EXTINF:200,Nadie - Nada
+            /no/existe/nada.mp3
+        """.trimIndent()
+        val r = M3u.importar(texto, biblioteca)
+        assertEquals(listOf("Uno", "Dos", "Tres"), r.canciones.map { it.titulo })
+        assertEquals(1, r.sinEncontrar)
+    }
+
+    @Test
+    fun m3u_exportada_se_vuelve_a_importar_igual() {
+        val biblioteca = listOf(pista("/a/b/uno.mp3", "Uno", "Ana"), pista("/a/c/dos.mp3", "Dos", ""))
+        val r = M3u.importar(M3u.exportar(biblioteca.reversed()), biblioteca)
+        assertEquals(listOf("Dos", "Uno"), r.canciones.map { it.titulo })
+        assertEquals(0, r.sinEncontrar)
+    }
+
+    @Test
+    fun notas_en_markdown_se_separan_en_bloques() {
+        val b = NotasVersion.bloques("## Novedades\n- Uno\n- Dos\n\nTexto que\nsigue\n---\n> cita\n1. Primero")
+        assertEquals(
+            listOf(
+                BloqueNotas.Titulo("Novedades"), BloqueNotas.Vineta("Uno", null), BloqueNotas.Vineta("Dos", null),
+                BloqueNotas.Parrafo("Texto que sigue"), BloqueNotas.Separador, BloqueNotas.Cita("cita"), BloqueNotas.Vineta("Primero", 1),
+            ),
+            b,
+        )
+    }
+
+    @Test
+    fun notas_antiguas_sin_marcas_se_leen_como_lista() {
+        assertEquals(
+            listOf(BloqueNotas.Vineta("Una cosa", null), BloqueNotas.Vineta("Otra", null)),
+            NotasVersion.bloques("Una cosa\n\n  Otra  \n"),
         )
     }
 }

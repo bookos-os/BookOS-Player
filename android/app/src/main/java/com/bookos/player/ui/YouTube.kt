@@ -45,16 +45,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bookos.player.R
 import com.bookos.player.youtube.ListaYouTube
 import com.bookos.player.youtube.PistaYouTube
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 
 /** Lo que tarda en llegar algo de la red: cargando, listo o el error ya traducido. */
-private sealed interface Carga<out T> {
+internal sealed interface Carga<out T> {
     data object Cargando : Carga<Nothing>
     data class Lista<T>(val valor: T) : Carga<T>
     data class Fallo(val texto: String) : Carga<Nothing>
 }
 
 @Composable
-private fun <T> rememberCarga(clave: Any, reintento: Int, cargar: suspend () -> T): Carga<T> {
+internal fun <T> rememberCarga(clave: Any, reintento: Int, cargar: suspend () -> T): Carga<T> {
     val contexto = LocalContext.current
     var carga by remember(clave) { mutableStateOf<Carga<T>>(Carga.Cargando) }
     LaunchedEffect(clave, reintento) {
@@ -81,6 +84,7 @@ private fun Context.abrirEnYouTube(idVideo: String?, idLista: String?) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PantallaYouTube() {
     val ui = LocalInterfaz.current
@@ -94,7 +98,13 @@ fun PantallaYouTube() {
                 stringResource(R.string.youtube_sin_sesion_detalle),
                 Modifier.padding(top = relleno.calculateTopPadding() + 48.dp),
             ) {
-                Button(onClick = { ui.ir(Pantalla.Ajustes) }) { Text(stringResource(R.string.vincular_ordenador)) }
+                // Vincula aquí mismo: mandar a Ajustes a buscar la sección parecía no hacer nada.
+                val conCamara = remember { ui.app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY) }
+                if (ui.vinculando) LoadingIndicator()
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (conCamara) Button(onClick = { ui.dialogoVinculo = DialogoVinculo.ESCANER }) { Text(stringResource(R.string.escanear_qr)) }
+                    OutlinedButton(onClick = { ui.dialogoVinculo = DialogoVinculo.CODIGO }) { Text(stringResource(R.string.escribir_codigo)) }
+                }
             }
             return@PantallaBase
         }

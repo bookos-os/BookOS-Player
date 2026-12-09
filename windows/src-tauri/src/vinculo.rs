@@ -326,6 +326,13 @@ fn atender(conexion: TcpStream) -> std::io::Result<()> {
     if operacion == "archivo" {
         return enviar_archivo(&mut salida, peticion["nombre"].as_str().unwrap_or_default());
     }
+    if operacion == "foto_artista" {
+        return enviar_foto_artista(
+            &mut salida,
+            peticion["nombre"].as_str().unwrap_or_default(),
+            peticion["idioma"].as_str().unwrap_or("en"),
+        );
+    }
     let respuesta = match operacion.as_str() {
         "hola" => json!({ "nombre": nombre_equipo(), "version": env!("CARGO_PKG_VERSION") }),
         "sesion" => sesion_youtube(),
@@ -371,6 +378,37 @@ fn enviar_archivo(salida: &mut TcpStream, nombre: &str) -> std::io::Result<()> {
     )?;
     std::io::copy(&mut archivo, salida)?;
     Ok(())
+}
+
+/// La misma foto que pinta el escritorio, con su caché: si ya la tiene no
+/// toca la red. Va sin cifrar, como el audio: es una imagen pública de YouTube.
+fn enviar_foto_artista(salida: &mut TcpStream, nombre: &str, idioma: &str) -> std::io::Result<()> {
+    let idioma = if idioma.len() <= 8 && idioma.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') {
+        idioma
+    } else {
+        "en"
+    };
+    let foto = crate::youtube::foto_artista(nombre, idioma, None, true)
+        .ok()
+        .flatten()
+        .and_then(|ruta| fs::read(ruta).ok());
+    match foto {
+        Some(datos) => responder(salida, "200 OK", &datos),
+        None => responder(salida, "404 Not Found", &[]),
+    }
+}
+
+/// El videoclip que el escritorio ya bajó para la vista inmersiva. Primero
+/// el de 720p, que es el que se descarga por defecto; el de 1080p pesa el
+/// doble y en una pantalla de móvil no se nota.
+fn videoclip_de(carpeta: &Path, ruta: &Path) -> Option<(String, u64)> {
+    ["mp4", "webm", "video-480.mp4", "video-480.webm", "video-1080.mp4", "video-1080.webm"]
+        .iter()
+        .map(|extension| ruta.with_extension(extension))
+        .find_map(|video| {
+            let bytes = video.metadata().ok().filter(|m| m.is_file() && m.len() > 0)?.len();
+            Some((nombre_en(carpeta, &video)?, bytes))
+        })
 }
 
 fn sesion_youtube() -> Value {
@@ -420,6 +458,11 @@ fn listas_descargadas() -> Value {
                 let letra = Some(ruta.with_extension("lrc"))
                     .filter(|p| p.is_file())
                     .and_then(|p| nombre_en(&carpeta, &p));
+                let video = videoclip_de(&carpeta, &ruta);
+                // [segundo de la canción, desfase]: sin él el vídeo se alinea desde cero.
+                let tramos = fs::read(ruta.with_extension("videoclip.json"))
+                    .ok()
+                    .and_then(|datos| serde_json::from_slice::<Value>(&datos).ok());
                 Some(json!({
                     "id": entrada["id"],
                     "titulo": entrada["title"],
@@ -432,6 +475,10 @@ fn listas_descargadas() -> Value {
                     // escritorio pinta la miniatura de YouTube guardada en la lista.
                     "miniatura": entrada["artwork"].as_str(),
                     "letra": letra,
+                    "explicita": entrada["explicit"].as_bool().unwrap_or(false),
+                    "video": video.as_ref().map(|(nombre, _)| nombre),
+                    "videoBytes": video.map(|(_, bytes)| bytes),
+                    "tramos": tramos,
                 }))
             })
             .collect();

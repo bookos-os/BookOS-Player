@@ -29,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -41,6 +40,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.animation.core.animate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +68,23 @@ import com.bookos.player.datos.Cancion
 import com.bookos.player.datos.EstadoBiblioteca
 import com.bookos.player.datos.Periodo
 import com.bookos.player.datos.Texto
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.lerp
+import com.bookos.player.datos.M3u
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 
 /**
  * Esqueleto común: barra superior grande que se pliega al desplazar, como
@@ -70,17 +95,24 @@ import com.bookos.player.datos.Texto
 fun PantallaBase(
     titulo: String,
     subtitulo: String? = null,
-    conAtras: Boolean = true,
+    // Las pestañas de la barra no llevan flecha; cuáles son lo elige el usuario.
+    conAtras: Boolean = LocalPantalla.current !in LocalInterfaz.current.raices,
     acciones: @Composable () -> Unit = {},
     fab: @Composable () -> Unit = {},
     contenido: @Composable (PaddingValues) -> Unit,
 ) {
     val ui = LocalInterfaz.current
     val plegado = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Subir la lista por código no pasa por el desplazamiento anidado, así que
+    // la barra grande seguiría plegada arriba del todo: se despliega a mano.
+    if (!conAtras) AlTocarPestanaActiva {
+        animate(plegado.state.heightOffset, 0f) { v, _ -> plegado.state.heightOffset = v }
+    }
     Scaffold(
         modifier = Modifier.nestedScroll(plegado.nestedScrollConnection),
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-        floatingActionButton = fab,
+        // Por encima de la barra flotante, que tapa el borde inferior.
+        floatingActionButton = { Box(Modifier.padding(bottom = LocalRellenoInferior.current)) { fab() } },
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -94,8 +126,34 @@ fun PantallaBase(
                 scrollBehavior = plegado,
             )
         },
-        content = contenido,
+        content = { r ->
+            val inferior = LocalRellenoInferior.current
+            contenido(PaddingValues(top = r.calculateTopPadding(), bottom = r.calculateBottomPadding() + inferior))
+        },
     )
+}
+
+/** Ejecuta [subir] cada vez que se toca la pestaña ya activa; nunca al componer. */
+@Composable
+fun AlTocarPestanaActiva(subir: suspend () -> Unit) {
+    val ui = LocalInterfaz.current
+    val subirActual by rememberUpdatedState(subir)
+    LaunchedEffect(Unit) { snapshotFlow { ui.subirArriba }.drop(1).collect { subirActual() } }
+}
+
+/** Estado de la lista de una pestaña raíz: vuelve arriba al tocar otra vez la pestaña. */
+@Composable
+fun rememberListaRaiz(): LazyListState {
+    val estado = rememberLazyListState()
+    AlTocarPestanaActiva { estado.animateScrollToItem(0) }
+    return estado
+}
+
+@Composable
+fun rememberRejillaRaiz(): LazyGridState {
+    val estado = rememberLazyGridState()
+    AlTocarPestanaActiva { estado.animateScrollToItem(0) }
+    return estado
 }
 
 @Composable
@@ -154,7 +212,7 @@ fun PantallaCanciones(filtro: Filtro?) = ConBiblioteca { bib ->
         conAtras = filtro != null,
         acciones = { if (filtro == null) BotonBuscar() },
     ) { relleno ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = relleno) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberListaRaiz(), contentPadding = relleno) {
             item(key = "cabecera") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BotonesReproducir(lista)
@@ -217,6 +275,7 @@ fun PantallaAlbumes() = ConBiblioteca { bib ->
         LazyVerticalGrid(
             GridCells.Adaptive(152.dp),
             Modifier.fillMaxSize(),
+            state = rememberRejillaRaiz(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = relleno.calculateTopPadding() + 8.dp, bottom = relleno.calculateBottomPadding() + 16.dp,
@@ -312,15 +371,14 @@ fun PantallaArtistas() = ConBiblioteca { bib ->
         conAtras = false,
         acciones = { BotonBuscar() },
     ) { relleno ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = relleno) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberListaRaiz(), contentPadding = relleno) {
             if (bib.artistas.isEmpty()) item { EstadoVacio(R.drawable.ic_person, stringResource(R.string.sin_artistas)) }
             items(bib.artistas, key = { it.nombre }) { a ->
                 Row(
                     Modifier.fillMaxWidth().clickable { ui.ir(Pantalla.Artista(a.nombre)) }.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val muestra = a.canciones.first()
-                    Caratula(muestra.albumId, muestra.id, Modifier.size(56.dp), LADO_LISTA, CircleShape)
+                    FotoArtista(a.nombre, a.canciones.first(), LADO_LISTA, CircleShape, Modifier.size(56.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(a.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -337,6 +395,7 @@ fun PantallaArtistas() = ConBiblioteca { bib ->
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PantallaArtista(nombre: String) = ConBiblioteca { bib ->
     val ui = LocalInterfaz.current
@@ -357,8 +416,7 @@ fun PantallaArtista(nombre: String) = ConBiblioteca { bib ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = relleno) {
             item(key = "cabecera") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val muestra = artista.canciones.first()
-                    Caratula(muestra.albumId, muestra.id, Modifier.size(168.dp), LADO_REJILLA, CircleShape)
+                    FotoArtista(artista.nombre, artista.canciones.first(), LADO_GRANDE, MaterialShapes.Cookie12Sided.toShape(), Modifier.size(200.dp))
                     Spacer(Modifier.height(16.dp))
                     BotonesReproducir(artista.canciones, Modifier.fillMaxWidth())
                 }
@@ -393,22 +451,52 @@ fun PantallaBiblioteca() = ConBiblioteca { bib ->
     val listas by ui.app.estado.listas.collectAsStateWithLifecycle()
     val favoritas by ui.app.estado.favoritos.collectAsStateWithLifecycle()
     var nueva by remember { mutableStateOf(false) }
+    var menuFlotante by rememberSaveable { mutableStateOf(false) }
+    BackHandler(menuFlotante) { menuFlotante = false }
+    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importarM3u(ui, uri, bib.canciones)
+    }
     val ordenadas = remember(listas) { listas.sortedWith(compareByDescending<com.bookos.player.datos.ListaReproduccion> { it.fijada }.thenBy(Texto.ORDEN) { it.nombre }) }
     PantallaBase(
         titulo = stringResource(R.string.biblioteca),
         conAtras = false,
         acciones = { BotonBuscar() },
         fab = {
-            ExtendedFloatingActionButton(
-                onClick = { nueva = true },
-                icon = { Icono(R.drawable.ic_add, null) },
-                text = { Text(stringResource(R.string.nueva_lista)) },
-            )
+            FloatingActionButtonMenu(
+                expanded = menuFlotante,
+                button = {
+                    ToggleFloatingActionButton(checked = menuFlotante, onCheckedChange = { menuFlotante = it }) {
+                        val c = MaterialTheme.colorScheme
+                        // El «+» gira hasta ser una «×»: el mismo botón abre y cierra.
+                        Icono(
+                            R.drawable.ic_add, stringResource(R.string.mas_opciones),
+                            Modifier.rotate(checkedProgress * 45f),
+                            lerp(c.onPrimaryContainer, c.onPrimary, checkedProgress),
+                        )
+                    }
+                },
+            ) {
+                FloatingActionButtonMenuItem(
+                    onClick = { menuFlotante = false; nueva = true },
+                    text = { Text(stringResource(R.string.nueva_lista)) },
+                    icon = { Icono(R.drawable.ic_playlist_add, null) },
+                )
+                FloatingActionButtonMenuItem(
+                    onClick = {
+                        menuFlotante = false
+                        // Cada gestor de archivos etiqueta las M3U a su manera; con */* al final se ven todas.
+                        importar.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl", "*/*"))
+                    },
+                    text = { Text(stringResource(R.string.importar_m3u)) },
+                    icon = { Icono(R.drawable.ic_download, null) },
+                )
+            }
         },
     ) { relleno ->
         LazyVerticalGrid(
             GridCells.Adaptive(152.dp),
             Modifier.fillMaxSize(),
+            state = rememberRejillaRaiz(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = relleno.calculateTopPadding() + 8.dp, bottom = relleno.calculateBottomPadding() + 96.dp,
@@ -489,6 +577,37 @@ fun PantallaBiblioteca() = ConBiblioteca { bib ->
 }
 
 /** Portada de lista: las cuatro primeras portadas distintas, o una si no hay más. */
+/** Crea una lista con lo que se encuentre de la M3U y la abre. */
+private fun importarM3u(ui: Interfaz, uri: Uri, canciones: List<Cancion>) {
+    val app = ui.app
+    app.ambito.launch(Dispatchers.IO) {
+        val texto = try {
+            app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        } catch (_: IOException) {
+            null
+        }
+        if (texto == null) {
+            ui.avisar(app.getString(R.string.error_m3u))
+            return@launch
+        }
+        val r = M3u.importar(texto, canciones)
+        if (r.canciones.isEmpty()) {
+            ui.avisar(app.getString(R.string.m3u_sin_canciones))
+            return@launch
+        }
+        val nombre = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?.substringBeforeLast('.')?.ifBlank { null } ?: "M3U"
+        val id = app.estado.crearLista(nombre, r.canciones.map { it.ruta })
+        withContext(Dispatchers.Main) { ui.ir(Pantalla.Lista(id)) }
+        val n = r.canciones.size
+        ui.avisar(
+            app.resources.getQuantityString(R.plurals.m3u_importada, n, n) +
+                if (r.sinEncontrar > 0) " · " + app.resources.getQuantityString(R.plurals.m3u_sin_encontrar, r.sinEncontrar, r.sinEncontrar) else "",
+        )
+    }
+}
+
 @Composable
 fun Mosaico(canciones: List<Cancion>, modifier: Modifier = Modifier) {
     val distintas = remember(canciones) { canciones.distinctBy { it.albumId }.take(4) }
@@ -548,6 +667,18 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
     var renombrar by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
     val quitar = stringResource(R.string.quitar_de_lista)
+    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val texto = M3u.exportar(canciones)
+        ui.app.ambito.launch(Dispatchers.IO) {
+            val guardada = try {
+                ui.app.contentResolver.openOutputStream(uri)?.use { it.write(texto.toByteArray()) } != null
+            } catch (_: IOException) {
+                false
+            }
+            ui.avisar(ui.app.getString(if (guardada) R.string.lista_exportada else R.string.error_exportar))
+        }
+    }
     PantallaBase(
         titulo = lista.nombre,
         subtitulo = pluralStringResource(R.plurals.n_canciones, canciones.size, canciones.size) +
@@ -560,6 +691,7 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
                     ItemMenu(R.drawable.ic_push_pin, stringResource(if (lista.fijada) R.string.desfijar else R.string.fijar), { menu = false }) {
                         ui.app.estado.editarLista(id) { it.copy(fijada = !it.fijada) }
                     }
+                    ItemMenu(R.drawable.ic_upload, stringResource(R.string.exportar_m3u), { menu = false }) { exportar.launch("${lista.nombre}.m3u") }
                     ItemMenu(R.drawable.ic_delete, stringResource(R.string.borrar_lista), { menu = false }) { borrar = true }
                 }
             }

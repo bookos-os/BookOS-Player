@@ -4,6 +4,7 @@ import android.app.Application
 import com.bookos.player.actualizacion.Actualizador
 import com.bookos.player.datos.Biblioteca
 import com.bookos.player.datos.Caratulas
+import com.bookos.player.datos.FotosArtistas
 import com.bookos.player.datos.Estadisticas
 import com.bookos.player.datos.Estado
 import com.bookos.player.datos.Letras
@@ -29,6 +30,7 @@ class BookOSApp : Application() {
     val biblioteca by lazy { Biblioteca(this, ambito, estado) }
     val estadisticas by lazy { Estadisticas(this, ambito) }
     val caratulas by lazy { Caratulas(this) }
+    val fotosArtistas by lazy { FotosArtistas(this) }
     val letras by lazy { Letras(this) }
     val temporizador by lazy { Temporizador(this) }
     val actualizador by lazy { Actualizador(this, ambito) }

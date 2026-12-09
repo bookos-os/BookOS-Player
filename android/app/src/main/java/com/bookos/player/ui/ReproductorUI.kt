@@ -33,11 +33,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -99,6 +100,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import com.bookos.player.vinculo.Videoclip
 
 /** Posición de reproducción mientras el componente está en pantalla. */
 @Composable
@@ -135,7 +139,6 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
             .graphicsLayer { translationX = desplazamiento; alpha = 1f - (abs(desplazamiento) / (umbral * 4)).coerceAtMost(0.5f) }
             // Deslizar a los lados cambia de canción, hacia arriba abre el reproductor.
             .pointerInput(Unit) {
@@ -153,46 +156,47 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
                 detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total < -umbral / 2) ui.reproductorAbierto = true }) { _, dy -> total += dy }
             },
         onClick = { ui.reproductorAbierto = true },
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 2.dp,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Caratula(c.albumId, c.id, Modifier.size(48.dp), LADO_LISTA, RoundedCornerShape(12.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(c.titulo, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    c.artista,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                // Leer la posición dentro de la lambda la deja en la fase de
-                // dibujo: el resto de la barra no se recompone cuatro veces por segundo.
-                CircularWavyProgressIndicator(
-                    progress = { if (estado.duracionMs > 0) (posicion.value.toFloat() / estado.duracionMs).coerceIn(0f, 1f) else 0f },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                IconButton(onClick = { ui.reproductor.alternar() }) {
+        Box {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Caratula(c.albumId, c.id, Modifier.size(40.dp), LADO_LISTA, RoundedCornerShape(12.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(c.titulo, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        c.artista,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FilledTonalIconButton(onClick = { ui.reproductor.alternar() }) {
                     Icono(
                         if (estado.reproduciendo) R.drawable.ic_pause_relleno else R.drawable.ic_play_arrow_relleno,
                         stringResource(if (estado.reproduciendo) R.string.pausa else R.string.reproducir),
                     )
                 }
+                IconButton(onClick = { ui.reproductor.siguiente() }) {
+                    Icono(R.drawable.ic_skip_next_relleno, stringResource(R.string.siguiente))
+                }
             }
-            IconButton(onClick = { ui.reproductor.siguiente() }) {
-                Icono(R.drawable.ic_skip_next_relleno, stringResource(R.string.siguiente))
-            }
+            LinearProgressIndicator(
+                progress = { if (estado.duracionMs > 0) (posicion.value.toFloat() / estado.duracionMs).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 4.dp).height(2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
         }
     }
 }
 
 // ── Reproductor a pantalla completa ─────────────────────────────────────────
-private enum class Panel { PORTADA, LETRA }
+private enum class Panel { PORTADA, LETRA, VIDEO }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -206,7 +210,19 @@ fun ReproductorCompleto() {
     var cola by remember { mutableStateOf(false) }
     var menuTemporizador by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var videoAmpliado by remember { mutableStateOf(false) }
     val esquema = MaterialTheme.colorScheme
+    val clip by produceState<Videoclip?>(null, c?.ruta) {
+        value = c?.ruta?.let { withContext(Dispatchers.IO) { ui.app.sincronizador.videoclipDe(it) } }
+    }
+    // La siguiente canción puede no tener vídeo: se vuelve a la carátula.
+    LaunchedEffect(clip, c?.ruta) {
+        if (clip == null && panel == Panel.VIDEO) {
+            panel = Panel.PORTADA
+            videoAmpliado = false
+        }
+    }
+    val video = clip?.takeIf { panel == Panel.VIDEO }?.let { rememberVideo(it, estado.reproduciendo) }
 
     // Tinte de la carátula, como el --dyn de escritorio. Se mezcla mucho con la
     // superficie para que el texto mantenga el contraste del tema.
@@ -262,10 +278,21 @@ fun ReproductorCompleto() {
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                AnimatedContent(panel, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "panel") { p ->
+                val movimiento = MaterialTheme.motionScheme
+                AnimatedContent(
+                    panel,
+                    transitionSpec = {
+                        // La carátula y el vídeo comparten sitio: el que entra crece desde
+                        // un poco más pequeño, como si uno se transformara en el otro.
+                        (fadeIn(movimiento.defaultEffectsSpec()) + scaleIn(movimiento.defaultSpatialSpec(), 0.92f)) togetherWith
+                            fadeOut(movimiento.fastEffectsSpec())
+                    },
+                    label = "panel",
+                ) { p ->
                     when {
                         c == null -> EstadoVacio(R.drawable.ic_music_note, stringResource(R.string.nada_sonando))
                         p == Panel.LETRA -> VistaLetra(c, estado.reproduciendo)
+                        p == Panel.VIDEO && video != null -> if (videoAmpliado) Box(Modifier.fillMaxSize()) else PanelVideo(video, c) { videoAmpliado = true }
                         else -> {
                             // La portada se encoge un poco en pausa: se ve de un vistazo
                             // si suena sin buscar el botón.
@@ -285,13 +312,19 @@ fun ReproductorCompleto() {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        c?.titulo ?: "—",
-                        Modifier.basicMarquee(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            c?.titulo ?: "—",
+                            Modifier.weight(1f, fill = false).basicMarquee(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        if (c != null && esExplicita(c)) {
+                            Spacer(Modifier.width(8.dp))
+                            MarcaExplicita()
+                        }
+                    }
                     Text(
                         c?.artista.orEmpty(),
                         Modifier.basicMarquee().clickable(enabled = !c?.artista.isNullOrBlank()) {
@@ -375,6 +408,16 @@ fun ReproductorCompleto() {
                     enabled = c != null,
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) { Icono(R.drawable.ic_lyrics, stringResource(R.string.letra)) }
+                AnimatedVisibility(clip != null) {
+                    IconToggleButton(
+                        checked = panel == Panel.VIDEO,
+                        onCheckedChange = {
+                            panel = if (it) Panel.VIDEO else Panel.PORTADA
+                            videoAmpliado = false
+                        },
+                        shapes = IconButtonDefaults.toggleableShapes(),
+                    ) { Icono(R.drawable.ic_videocam, stringResource(R.string.videoclip)) }
+                }
                 val etiquetaTemporizador = when (val t = temporizador) {
                     is ModoTemporizador.Minutos -> {
                         val ahora by produceState(System.currentTimeMillis(), t) {
@@ -401,6 +444,7 @@ fun ReproductorCompleto() {
 
     if (cola) HojaCola { cola = false }
     if (menuTemporizador) HojaTemporizador { menuTemporizador = false }
+    if (videoAmpliado && video != null && !video.fallo) VideoPantallaCompleta(video) { videoAmpliado = false }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

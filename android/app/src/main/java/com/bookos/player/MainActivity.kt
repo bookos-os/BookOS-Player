@@ -13,13 +13,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import com.bookos.player.datos.EstadoBiblioteca
 import com.bookos.player.ui.AppBookOS
+import com.bookos.player.ui.EstadoNavegacion
 import com.bookos.player.ui.Interfaz
 import com.bookos.player.ui.Pantalla
+import com.bookos.player.R
 import com.bookos.player.ui.vincular
 import com.bookos.player.vinculo.Vinculo
 import com.bookos.player.ui.Reproductor
@@ -30,16 +33,57 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var reproductor: Reproductor
     private lateinit var ui: Interfaz
+    private val navegacion: EstadoNavegacion by viewModels()
 
     private val permisoAudio =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
+    private val preferenciasPermisos by lazy { getSharedPreferences("permisos", MODE_PRIVATE) }
+    private var permisoEnCurso = false
+    private val trasRedLocal = mutableListOf<() -> Unit>()
     private val pedirPermisos = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { concedidos ->
+        permisoEnCurso = false
         if (concedidos[permisoAudio] == true) app.biblioteca.cargar(conPermiso = true)
-        // Denegado dos veces, Android ya no muestra el diálogo: el botón lleva a los ajustes de la app.
-        else if (!shouldShowRequestPermissionRationale(permisoAudio)) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        if (Manifest.permission.ACCESS_LOCAL_NETWORK in concedidos) {
+            val acciones = trasRedLocal.toList()
+            trasRedLocal.clear()
+            if (concedidos[Manifest.permission.ACCESS_LOCAL_NETWORK] == true) acciones.forEach { it() }
+            else ui.avisar(getString(R.string.falta_permiso_red_local))
         }
+        tramitarRedLocal()
+    }
+
+    /** Android 17 pide permiso para hablar con otros equipos de la red de casa: se pide al ir a usarla. */
+    private fun conRedLocal(accion: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 37 || tiene(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
+            accion()
+            return
+        }
+        trasRedLocal.add(accion)
+        tramitarRedLocal()
+    }
+
+    private fun tramitarRedLocal() {
+        // Android rechaza un segundo diálogo mientras el anterior sigue abierto.
+        if (Build.VERSION.SDK_INT < 37 || permisoEnCurso || trasRedLocal.isEmpty()) return
+        if (tiene(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
+            val acciones = trasRedLocal.toList()
+            trasRedLocal.clear()
+            acciones.forEach { it() }
+        } else if (preferenciasPermisos.getBoolean("red_solicitada", false) &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        ) {
+            trasRedLocal.clear()
+            abrirAjustesPermisos()
+        } else {
+            permisoEnCurso = true
+            preferenciasPermisos.edit().putBoolean("red_solicitada", true).apply()
+            pedirPermisos.launch(arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        }
+    }
+
+    private fun abrirAjustesPermisos() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,15 +91,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = app
         reproductor = Reproductor(this)
-        ui = Interfaz(app, reproductor)
-        ui.pedirPermiso = ::solicitarPermisos
+        ui = Interfaz(app, reproductor, navegacion)
+        ui.pedirPermiso = { solicitarPermisos() }
+        ui.conRedLocal = ::conRedLocal
 
         val conPermiso = tienePermiso()
         app.biblioteca.cargar(conPermiso)
         if (!conPermiso || (Build.VERSION.SDK_INT >= 33 && !tiene(Manifest.permission.POST_NOTIFICATIONS))) {
-            solicitarPermisos()
+            solicitarPermisos(desdeUsuario = false)
         }
-        if (app.estado.ajustes.value.buscarActualizaciones) app.actualizador.comprobarSiToca()
 
         setContent { AppBookOS(ui) }
         if (savedInstanceState == null) atender(intent)
@@ -68,8 +112,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (app.estado.ajustes.value.buscarActualizaciones) app.actualizador.comprobarSiToca()
         reproductor.conectar()
         if (tienePermiso() && app.biblioteca.flujo.value is EstadoBiblioteca.SinPermiso) app.biblioteca.cargar(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.actualizador.alReanudar(this)
+    }
+
+    override fun onPause() {
+        app.actualizador.alPausar(this)
+        super.onPause()
     }
 
     override fun onStop() {
@@ -80,14 +135,24 @@ class MainActivity : ComponentActivity() {
     private fun tiene(permiso: String) = ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED
     private fun tienePermiso() = tiene(permisoAudio)
 
-    private fun solicitarPermisos() {
-        val permisos = buildList {
-            add(permisoAudio)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            // Android 8 y 9: copiar canciones del ordenador a Música necesita
-            // escribir; va en el mismo grupo que leer, así que es un solo diálogo.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    private fun solicitarPermisos(desdeUsuario: Boolean = true) {
+        if (permisoEnCurso) return
+        val solicitados = preferenciasPermisos.getBoolean("solicitados", false)
+        if (!desdeUsuario && solicitados) return
+        if (desdeUsuario && !tienePermiso() && solicitados && !shouldShowRequestPermissionRationale(permisoAudio)) {
+            abrirAjustesPermisos()
+            return
         }
+        val permisos = buildList {
+            if (!tienePermiso()) add(permisoAudio)
+            if (Build.VERSION.SDK_INT >= 33 && !tiene(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !tiene(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+                add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (permisos.isEmpty()) return
+        permisoEnCurso = true
+        preferenciasPermisos.edit().putBoolean("solicitados", true).apply()
         pedirPermisos.launch(permisos.toTypedArray())
     }
 

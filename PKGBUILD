@@ -1,7 +1,7 @@
 # Maintainer: local build — instala BookOS Player desde el checkout actual del repo.
 # No pensado para AUR: usa el código tal cual está en este directorio, no descarga nada.
 pkgname=bookos-player
-pkgver=0.7.0
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="BookOS Player — reproductor de música"
 arch=('x86_64')

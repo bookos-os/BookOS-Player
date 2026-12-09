@@ -317,50 +317,59 @@ pub(crate) async fn foto_artista_youtube(
     url_previa: Option<String>,
     consultar_red: bool,
 ) -> Result<Option<String>, Fallo> {
+    tauri::async_runtime::spawn_blocking(move || foto_artista(&nombre, &idioma, url_previa, consultar_red))
+        .await
+        .map_err(|_| Fallo::Consulta)?
+}
+
+/// Cuerpo bloqueante de la foto de artista: también lo usa el servidor del
+/// móvil, que corre en su propio hilo y no pasa por Tauri.
+pub(crate) fn foto_artista(
+    nombre: &str,
+    idioma: &str,
+    url_previa: Option<String>,
+    consultar_red: bool,
+) -> Result<Option<String>, Fallo> {
     if nombre.trim().is_empty() || nombre.len() > 300 {
         return Ok(None);
     }
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut clave = DefaultHasher::new();
-        nombre.hash(&mut clave);
-        let carpeta = dirs::cache_dir()
-            .ok_or(Fallo::Disco)?
-            .join("bookos-player/artist-art");
-        let destino = carpeta.join(format!("{:016x}", clave.finish()));
-        if let Some(ruta) = archivo_de_portada(&destino) {
-            return Ok(Some(ruta.to_string_lossy().into_owned()));
+    let mut clave = DefaultHasher::new();
+    nombre.hash(&mut clave);
+    let carpeta = dirs::cache_dir()
+        .ok_or(Fallo::Disco)?
+        .join("bookos-player/artist-art");
+    let destino = carpeta.join(format!("{:016x}", clave.finish()));
+    if let Some(ruta) = archivo_de_portada(&destino) {
+        return Ok(Some(ruta.to_string_lossy().into_owned()));
+    }
+    if !consultar_red {
+        return Ok(None);
+    }
+    let foto = match url_previa.filter(|url| url_imagen_youtube(url)) {
+        Some(url) => Some(url),
+        None => {
+            let salida = ejecutar_conector("artista", idioma, nombre.as_bytes())?;
+            serde_json::from_slice::<Option<String>>(&salida)
+                .map_err(|_| Fallo::Consulta)?
+                .filter(|url| url_imagen_youtube(url))
         }
-        if !consultar_red {
-            return Ok(None);
-        }
-        let foto = match url_previa.filter(|url| url_imagen_youtube(url)) {
-            Some(url) => Some(url),
-            None => {
-                let salida = ejecutar_conector("artista", &idioma, nombre.as_bytes())?;
-                serde_json::from_slice::<Option<String>>(&salida)
-                    .map_err(|_| Fallo::Consulta)?
-                    .filter(|url| url_imagen_youtube(url))
-            }
-        };
-        let Some(foto) = foto else {
-            return Ok(None);
-        };
-        let temporal = temporal_youtube(&carpeta, "artista")?;
-        let base = temporal.join("foto");
-        let resultado = Command::new("python3")
-            .args(["-c", include_str!("descargar_portada.py"), &foto])
-            .arg(&base)
-            .output();
-        if resultado.is_ok_and(|salida| salida.status.success()) {
-            publicar_portada(&base, &destino);
-        }
-        limpiar_temporal(&temporal);
-        archivo_de_portada(&destino)
-            .map(|ruta| Some(ruta.to_string_lossy().into_owned()))
-            .ok_or(Fallo::Descarga)
-    })
-    .await
-    .map_err(|_| Fallo::Consulta)?
+    };
+    let Some(foto) = foto else {
+        return Ok(None);
+    };
+    let temporal = temporal_youtube(&carpeta, "artista")?;
+    let base = temporal.join("foto");
+    let resultado = Command::new("python3")
+        .args(["-c", include_str!("descargar_portada.py"), &foto])
+        .arg(&base)
+        .output();
+    if resultado.is_ok_and(|salida| salida.status.success()) {
+        publicar_portada(&base, &destino);
+    }
+    limpiar_temporal(&temporal);
+    archivo_de_portada(&destino)
+        .map(|ruta| Some(ruta.to_string_lossy().into_owned()))
+        .ok_or(Fallo::Descarga)
 }
 
 fn url_imagen_youtube(texto: &str) -> bool {

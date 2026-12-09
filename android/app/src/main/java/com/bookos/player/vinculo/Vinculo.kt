@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.net.DatagramPacket
@@ -112,6 +113,19 @@ class Vinculo(contexto: Context) {
         }
     }
 
+    /** La foto de un artista, en claro. Sin foto en el ordenador, FileNotFoundException. */
+    suspend fun fotoArtista(nombre: String, idioma: String, destino: (InputStream) -> Unit) = withContext(Dispatchers.IO) {
+        conOrdenador { o ->
+            // Si el ordenador tiene que buscarla, tarda lo que su conexión a YouTube.
+            val conexion = abrir(o, "foto_artista", JSONObject().put("nombre", nombre).put("idioma", idioma), lectura = 30_000)
+            try {
+                conexion.inputStream.use(destino)
+            } finally {
+                conexion.disconnect()
+            }
+        }
+    }
+
     /**
      * Si la dirección guardada ya no contesta (el router dio otra IP al
      * ordenador), se busca de nuevo en la red antes de dar el error.
@@ -176,6 +190,10 @@ class Vinculo(contexto: Context) {
         if (codigo == 403) {
             conexion.disconnect()
             throw FalloVinculo(FalloVinculo.Motivo.RECHAZADO)
+        }
+        if (codigo == 404) {
+            conexion.disconnect()
+            throw FileNotFoundException("El ordenador no tiene lo pedido en $operacion")
         }
         if (codigo != 200) {
             conexion.disconnect()

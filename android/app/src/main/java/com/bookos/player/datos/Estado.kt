@@ -19,6 +19,24 @@ enum class Tema { SISTEMA, CLARO, OSCURO }
 enum class ModoGanancia { NO, PISTA, ALBUM }
 enum class FinCola { PARAR, ALEATORIO }
 
+/** Lo que puede ir en la barra inferior. */
+enum class Pestana { INICIO, CANCIONES, ALBUMES, ARTISTAS, BIBLIOTECA, FAVORITOS, YOUTUBE, BUSQUEDA, ESTADISTICAS, AJUSTES;
+
+    companion object {
+        val PREDETERMINADAS = listOf(INICIO, CANCIONES, ALBUMES, ARTISTAS, BIBLIOTECA)
+        /** Con más de cinco las etiquetas ya no caben en un móvil de 360 dp. */
+        const val MAXIMO = 5
+
+        /**
+         * Inicio siempre y la primera: lleva Buscar y Ajustes en su cabecera, y
+         * quitarla dejaría la app sin salida a Ajustes. Lo demás, en el orden
+         * elegido, sin repetir y hasta [MAXIMO].
+         */
+        fun normalizar(elegidas: List<Pestana>): List<Pestana> =
+            (listOf(INICIO) + elegidas.filter { it != INICIO }).distinct().take(MAXIMO)
+    }
+}
+
 data class Ajustes(
     val tema: Tema = Tema.SISTEMA,
     val colorDinamico: Boolean = true,
@@ -30,6 +48,27 @@ data class Ajustes(
     val carpetasExcluidas: Set<String> = emptySet(),
     val letrasEnLinea: Boolean = true,
     val buscarActualizaciones: Boolean = true,
+    /** Segundos que se solapan dos canciones; 0 = sin fundido cruzado. De 0 a 12, como en escritorio. */
+    val fundidoCruzadoSeg: Int = 0,
+    val fotosArtistas: Boolean = true,
+    val marcarExplicitas: Boolean = true,
+    /** Los videoclips pesan decenas de MB cada uno: copiarlos es opcional. */
+    val copiarVideoclips: Boolean = false,
+    val pestanas: List<Pestana> = Pestana.PREDETERMINADAS,
+)
+
+/**
+ * Etiquetas cambiadas desde la app. Se guardan aparte y se aplican al leer la
+ * biblioteca, sin reescribir el archivo: Android solo deja escribir en audios
+ * ajenos con un permiso por archivo, y no hay escritor de etiquetas para todos
+ * los formatos sin una biblioteca más. null = la etiqueta original.
+ */
+data class Edicion(
+    val titulo: String? = null,
+    val artista: String? = null,
+    val album: String? = null,
+    val artistaAlbum: String? = null,
+    val anio: Int? = null,
 )
 
 data class ListaReproduccion(
@@ -69,6 +108,11 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
     private val _escuchadas = MutableStateFlow<Map<String, Long>>(emptyMap())
     /** Ruta → última vez que sonó; «Sin escuchar» en Inicio son las que no están. */
     val escuchadas: StateFlow<Map<String, Long>> = _escuchadas
+    private val _explicitas = MutableStateFlow<Set<String>>(emptySet())
+    /** Rutas que YouTube Music marca como explícitas; llegan con la sincronización. */
+    val explicitas: StateFlow<Set<String>> = _explicitas
+    private val _ediciones = MutableStateFlow<Map<String, Edicion>>(emptyMap())
+    val ediciones: StateFlow<Map<String, Edicion>> = _ediciones
     @Volatile var cola = ColaGuardada()
         private set
 
@@ -121,6 +165,17 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
 
     fun borrarLista(id: String) {
         _listas.update { listas -> listas.filterNot { it.id == id } }
+        guardar()
+    }
+
+    /** Las del ordenador se sustituyen enteras: lo que allí dejó de serlo deja de serlo aquí. */
+    fun ponerExplicitas(delOrdenador: Collection<String>, explicitas: Set<String>) {
+        _explicitas.update { (it - delOrdenador.toSet()) + explicitas }
+        guardar()
+    }
+
+    fun editar(ruta: String, edicion: Edicion?) {
+        _ediciones.update { if (edicion == null || edicion == Edicion()) it - ruta else it + (ruta to edicion) }
         guardar()
     }
 
@@ -178,7 +233,12 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 .put("finCola", a.finCola.name)
                 .put("carpetasExcluidas", JSONArray(a.carpetasExcluidas.toList()))
                 .put("letrasEnLinea", a.letrasEnLinea)
-                .put("buscarActualizaciones", a.buscarActualizaciones))
+                .put("buscarActualizaciones", a.buscarActualizaciones)
+                .put("fundidoCruzadoSeg", a.fundidoCruzadoSeg)
+                .put("fotosArtistas", a.fotosArtistas)
+                .put("marcarExplicitas", a.marcarExplicitas)
+                .put("copiarVideoclips", a.copiarVideoclips)
+                .put("pestanas", JSONArray(a.pestanas.map { it.name })))
             .put("favoritos", JSONArray(_favoritos.value))
             .put("listas", JSONArray(_listas.value.map { l ->
                 JSONObject()
@@ -188,6 +248,17 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     .put("rutas", JSONArray(l.rutas))
                     .put("fijada", l.fijada)
             }))
+            .put("explicitas", JSONArray(_explicitas.value.toList()))
+            .put("ediciones", JSONObject().also { o ->
+                _ediciones.value.forEach { (ruta, e) ->
+                    o.put(ruta, JSONObject()
+                        .putOpt("titulo", e.titulo)
+                        .putOpt("artista", e.artista)
+                        .putOpt("album", e.album)
+                        .putOpt("artistaAlbum", e.artistaAlbum)
+                        .putOpt("anio", e.anio))
+                }
+            })
             .put("historial", JSONArray(_historial.value))
             .put("escuchadas", JSONObject(_escuchadas.value as Map<*, *>))
             .put("cola", JSONObject()
@@ -212,6 +283,13 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 carpetasExcluidas = a.optJSONArray("carpetasExcluidas").textos().toSet(),
                 letrasEnLinea = a.optBoolean("letrasEnLinea", base.letrasEnLinea),
                 buscarActualizaciones = a.optBoolean("buscarActualizaciones", base.buscarActualizaciones),
+                fundidoCruzadoSeg = a.optInt("fundidoCruzadoSeg", base.fundidoCruzadoSeg).coerceIn(0, 12),
+                fotosArtistas = a.optBoolean("fotosArtistas", base.fotosArtistas),
+                marcarExplicitas = a.optBoolean("marcarExplicitas", base.marcarExplicitas),
+                copiarVideoclips = a.optBoolean("copiarVideoclips", base.copiarVideoclips),
+                pestanas = a.optJSONArray("pestanas")?.textos()
+                    ?.mapNotNull { n -> Pestana.entries.firstOrNull { it.name == n } }
+                    ?.let(Pestana::normalizar) ?: base.pestanas,
             )
         }
         _favoritos.value = json.optJSONArray("favoritos").textos()
@@ -224,6 +302,19 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     descripcion = l.optString("descripcion"),
                     rutas = l.optJSONArray("rutas").textos(),
                     fijada = l.optBoolean("fijada"),
+                )
+            }
+        }.orEmpty()
+        _explicitas.value = json.optJSONArray("explicitas").textos().toSet()
+        _ediciones.value = json.optJSONObject("ediciones")?.let { o ->
+            o.keys().asSequence().associateWith { ruta ->
+                val e = o.getJSONObject(ruta)
+                Edicion(
+                    titulo = e.optString("titulo").takeIf { e.has("titulo") },
+                    artista = e.optString("artista").takeIf { e.has("artista") },
+                    album = e.optString("album").takeIf { e.has("album") },
+                    artistaAlbum = e.optString("artistaAlbum").takeIf { e.has("artistaAlbum") },
+                    anio = e.optInt("anio").takeIf { e.has("anio") },
                 )
             }
         }.orEmpty()
