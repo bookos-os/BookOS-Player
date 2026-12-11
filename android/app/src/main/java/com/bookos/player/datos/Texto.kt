@@ -19,6 +19,7 @@ object Texto {
         "\\s*[(\\[][^)\\]]*\\b(official|oficial|video|vídeo|audio|lyrics?|letra|visualizer|mv|hd|4k)\\b[^)\\]]*[)\\]]",
         RegexOption.IGNORE_CASE,
     )
+    private val COLABORACION_TITULO = Regex("""\s*[\[(](?:feat\.?|ft\.?|con|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
     private val SEPARADOR_ARTISTAS = Regex(",|&| feat\\.?| ft\\.?| x ", RegexOption.IGNORE_CASE)
     private val ESPACIOS = Regex("\\s+")
 
@@ -27,7 +28,7 @@ object Texto {
      * canción. No se compara el álbum porque lo bajado de YouTube no lo trae.
      */
     fun claveDuplicado(c: Cancion): String? {
-        val titulo = plegar(EXTRA_TITULO.replace(c.titulo, "")).replace(ESPACIOS, " ").trim()
+        val titulo = plegar(EXTRA_TITULO.replace(COLABORACION_TITULO.replace(c.titulo, ""), "")).replace(ESPACIOS, " ").trim()
         if (titulo.isEmpty()) return null
         val artista = plegar(c.artista.split(SEPARADOR_ARTISTAS).first()).trim()
         return "$titulo\u0001$artista"

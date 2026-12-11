@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
 
     /** La notificación abre el reproductor; un gestor de archivos manda el audio a reproducir. */
     private fun atender(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_ABRIR_DESCARGAS, false)) ui.ir(com.bookos.player.ui.Pantalla.DescargasYouTube)
         if (intent.getBooleanExtra(EXTRA_ABRIR_REPRODUCTOR, false)) ui.reproductorAbierto = true
         if (intent.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
@@ -181,6 +182,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_ABRIR_DESCARGAS = "abrir_descargas"
         const val EXTRA_ABRIR_REPRODUCTOR = "abrir_reproductor"
     }
 }

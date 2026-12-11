@@ -1,0 +1,13 @@
+# Perfil base: lo que ART compila al instalar en vez de interpretarlo.
+# Sin él la app quedaba en status=verify (todo interpretado) hasta que el
+# sistema la recompilase de noche. Medido en el Redmi 9 (lancelot) cambiando
+# de pestaña, peor fotograma por cambio, 16 cambios por tanda:
+#   interpretada  mediana 66–91 ms, p90 166–211 ms
+#   compilada     mediana 35–39 ms, p90 68–73 ms
+# Comodines en vez de un perfil generado con Macrobenchmark: la app es
+# pequeña y compilar todo su código y el de Compose cuesta poco espacio, sin
+# añadir un módulo de pruebas ni dependencias.
+HSPLcom/bookos/player/**->**(**)**
+Lcom/bookos/player/**;
+HSPLandroidx/compose/**->**(**)**
+Landroidx/compose/**;

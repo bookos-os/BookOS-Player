@@ -77,10 +77,15 @@ data class ListaReproduccion(
     val descripcion: String,
     val rutas: List<String>,
     val fijada: Boolean,
+    val youtubeId: String? = null,
+    val youtubeTitulo: String? = null,
+    val ultimaSincronizacionMs: Long = 0,
+    val cancionesAnadidas: Int = 0,
 )
 
 /** La cola guardada para seguir donde se dejó. Solo la lee el servicio al arrancar. */
 data class ColaGuardada(
+    val remotas: List<Cancion> = emptyList(),
     val rutas: List<String> = emptyList(),
     val indice: Int = 0,
     val posicionMs: Long = 0,
@@ -95,6 +100,9 @@ data class ColaGuardada(
  */
 class Estado(contexto: Context, private val ambito: CoroutineScope) {
     private val archivo = File(contexto.filesDir, "estado.json")
+
+    private val _remotas = MutableStateFlow<Map<String, Cancion>>(emptyMap())
+    val remotas: StateFlow<Map<String, Cancion>> = _remotas
 
     private val _ajustes = MutableStateFlow(Ajustes())
     val ajustes: StateFlow<Ajustes> = _ajustes
@@ -127,6 +135,13 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
         }
     }
 
+    fun registrarRemotas(canciones: List<Cancion>) {
+        val nuevas = canciones.filter { it.uriRemota != null }.associateBy { it.ruta }
+        if (nuevas.isEmpty() || nuevas.all { (ruta, c) -> _remotas.value[ruta] == c }) return
+        _remotas.update { it + nuevas }
+        guardar()
+    }
+
     fun ajustar(cambio: (Ajustes) -> Ajustes) {
         _ajustes.update(cambio)
         guardar()
@@ -151,8 +166,15 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
         guardar()
     }
 
-    fun anadirALista(id: String, rutas: List<String>) =
-        editarLista(id) { lista -> lista.copy(rutas = (lista.rutas + rutas).distinct()) }
+    fun anadirALista(id: String, rutas: List<String>): Int {
+        var anadidas = 0
+        editarLista(id) { lista ->
+            val nuevas = (lista.rutas + rutas).distinct()
+            anadidas = nuevas.size - lista.rutas.size
+            lista.copy(rutas = nuevas)
+        }
+        return anadidas
+    }
 
     /** Las listas que vienen del ordenador se sustituyen enteras en cada sincronización. */
     fun ponerLista(id: String, nombre: String, rutas: List<String>) {
@@ -247,6 +269,10 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     .put("descripcion", l.descripcion)
                     .put("rutas", JSONArray(l.rutas))
                     .put("fijada", l.fijada)
+                    .putOpt("youtubeId", l.youtubeId)
+                    .putOpt("youtubeTitulo", l.youtubeTitulo)
+                    .put("ultimaSincronizacionMs", l.ultimaSincronizacionMs)
+                    .put("cancionesAnadidas", l.cancionesAnadidas)
             }))
             .put("explicitas", JSONArray(_explicitas.value.toList()))
             .put("ediciones", JSONObject().also { o ->
@@ -261,8 +287,10 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
             })
             .put("historial", JSONArray(_historial.value))
             .put("escuchadas", JSONObject(_escuchadas.value as Map<*, *>))
+            .put("remotas", JSONArray(_remotas.value.values.map { it.aJsonRemoto() }))
             .put("cola", JSONObject()
                 .put("rutas", JSONArray(cola.rutas))
+                .put("remotas", JSONArray(cola.remotas.map { it.aJsonRemoto() }))
                 .put("indice", cola.indice)
                 .put("posicionMs", cola.posicionMs)
                 .put("aleatorio", cola.aleatorio)
@@ -302,6 +330,10 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     descripcion = l.optString("descripcion"),
                     rutas = l.optJSONArray("rutas").textos(),
                     fijada = l.optBoolean("fijada"),
+                    youtubeId = l.optString("youtubeId").takeIf { it.isNotBlank() },
+                    youtubeTitulo = l.optString("youtubeTitulo").takeIf { it.isNotBlank() },
+                    ultimaSincronizacionMs = l.optLong("ultimaSincronizacionMs"),
+                    cancionesAnadidas = l.optInt("cancionesAnadidas"),
                 )
             }
         }.orEmpty()
@@ -322,9 +354,11 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
         _escuchadas.value = json.optJSONObject("escuchadas")?.let { o ->
             o.keys().asSequence().associateWith { o.getLong(it) }
         }.orEmpty()
+        _remotas.value = cancionesRemotasDesdeJson(json.optJSONArray("remotas")).associateBy { it.ruta }
         json.optJSONObject("cola")?.let { c ->
             cola = ColaGuardada(
                 rutas = c.optJSONArray("rutas").textos(),
+                remotas = cancionesRemotasDesdeJson(c.optJSONArray("remotas")),
                 indice = c.optInt("indice"),
                 posicionMs = c.optLong("posicionMs"),
                 aleatorio = c.optBoolean("aleatorio"),

@@ -1,5 +1,22 @@
 package com.bookos.player.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
@@ -109,31 +126,55 @@ fun TarjetaOrdenador() {
             return@Column
         }
         Text(stringResource(R.string.vinculado_con, o.nombre), style = MaterialTheme.typography.titleMedium)
-        when (val s = sincronizacion) {
-            EstadoSincronizacion.Inactiva -> Text(
-                stringResource(R.string.copiar_canciones_detalle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            EstadoSincronizacion.Conectando -> {
-                Text(stringResource(R.string.conectando))
-                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        // Copiar avisa canción a canción: sin suavizar, la barra iba a saltos.
+        val progreso by animateFloatAsState(
+            (sincronizacion as? EstadoSincronizacion.Copiando)?.let { it.hechas / it.total.coerceAtLeast(1).toFloat() } ?: 0f,
+            MaterialTheme.motionScheme.slowEffectsSpec(),
+            label = "progreso",
+        )
+        val movimiento = MaterialTheme.motionScheme
+        // Una transición por fase (no por canción copiada): funde y cambia de alto
+        // con la curva del sistema, en vez de saltar de tamaño la tarjeta.
+        AnimatedContent(
+            sincronizacion,
+            Modifier.fillMaxWidth(),
+            transitionSpec = {
+                (fadeIn(movimiento.defaultEffectsSpec()) togetherWith fadeOut(movimiento.fastEffectsSpec()))
+                    .using(SizeTransform(clip = false) { _, _ -> movimiento.defaultSpatialSpec() })
+            },
+            contentKey = { it::class },
+            label = "sincronizacion",
+        ) { s ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (s) {
+                    EstadoSincronizacion.Inactiva -> Text(
+                        stringResource(R.string.copiar_canciones_detalle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    EstadoSincronizacion.Conectando -> {
+                        Text(stringResource(R.string.conectando))
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    is EstadoSincronizacion.Copiando -> {
+                        // Cifras de ancho fijo: «9 de 40» → «10 de 40» no mueve la línea.
+                        Text(stringResource(R.string.n_de_total, s.hechas, s.total), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+                        LinearWavyProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
+                    }
+                    EstadoSincronizacion.Completando -> {
+                        Text(stringResource(R.string.completando_sincronizacion))
+                        // La onda, como las otras fases: aquí quedaba la barra plana antigua.
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    is EstadoSincronizacion.Hecha -> FilaResultado(R.drawable.ic_check, MaterialTheme.colorScheme.primary,
+                        if (s.nuevas == 0) stringResource(R.string.todo_copiado)
+                        else pluralStringResource(R.plurals.n_copiadas, s.nuevas, s.nuevas))
+                    is EstadoSincronizacion.Error -> FilaResultado(R.drawable.ic_error, MaterialTheme.colorScheme.error, ui.app.textoDeFallo(s.fallo))
+                }
             }
-            is EstadoSincronizacion.Copiando -> {
-                Text(stringResource(R.string.n_de_total, s.hechas, s.total))
-                LinearWavyProgressIndicator(progress = { s.hechas / s.total.toFloat() }, modifier = Modifier.fillMaxWidth())
-            }
-            is EstadoSincronizacion.Hecha -> Text(
-                if (s.nuevas == 0) stringResource(R.string.todo_copiado)
-                else pluralStringResource(R.plurals.n_copiadas, s.nuevas, s.nuevas),
-            )
-            is EstadoSincronizacion.Error -> Text(
-                ui.app.textoDeFallo(s.fallo),
-                color = MaterialTheme.colorScheme.error,
-            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val ocupado = sincronizacion is EstadoSincronizacion.Conectando || sincronizacion is EstadoSincronizacion.Copiando
+            val ocupado = sincronizacion is EstadoSincronizacion.Conectando || sincronizacion is EstadoSincronizacion.Copiando || sincronizacion is EstadoSincronizacion.Completando
             if (ocupado) {
                 OutlinedButton(onClick = { ui.app.sincronizador.detener() }) { Text(stringResource(R.string.detener)) }
             } else {
@@ -150,6 +191,18 @@ fun TarjetaOrdenador() {
                 ui.app.youtube.cerrarSesion()
             }) { Text(stringResource(R.string.desvincular)) }
         }
+    }
+}
+
+/** Fin de la copia: el icono entra con un rebote para que se note sin leer. */
+@Composable
+private fun FilaResultado(@androidx.annotation.DrawableRes icono: Int, color: androidx.compose.ui.graphics.Color, texto: String) {
+    val escala = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { escala.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icono(icono, null, Modifier.size(20.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value }, color)
+        Spacer(Modifier.width(8.dp))
+        Text(texto, color = if (color == MaterialTheme.colorScheme.error) color else LocalContentColor.current)
     }
 }
 

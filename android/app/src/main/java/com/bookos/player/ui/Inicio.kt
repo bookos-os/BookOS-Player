@@ -1,5 +1,14 @@
 package com.bookos.player.ui
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +20,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -69,8 +76,7 @@ import java.time.format.FormatStyle
 fun PantallaInicio() = ConBiblioteca { bib ->
     val ui = LocalInterfaz.current
     val historial by ui.app.estado.historial.collectAsStateWithLifecycle()
-    val escuchadas by ui.app.estado.escuchadas.collectAsStateWithLifecycle()
-    val versionStats by ui.app.estadisticas.version.collectAsStateWithLifecycle()
+    var menu by remember { mutableStateOf(false) }
     val actual by ui.reproductor.estado.collectAsStateWithLifecycle()
 
     val recientes = remember(historial, bib) { historial.mapNotNull(bib.porRuta::get).take(12) }
@@ -83,18 +89,29 @@ fun PantallaInicio() = ConBiblioteca { bib ->
     val cancionesInicio = remember(recientes, bib) {
         recientes.ifEmpty { bib.canciones.sortedByDescending { it.anadidaSeg } }.take(6)
     }
-    val semana = System.currentTimeMillis() / 1000 - 7 * 24 * 3600
-    val nRecientes = remember(bib) { bib.canciones.count { it.anadidaSeg >= semana } }
-    val nSinEscuchar = remember(bib, escuchadas) { bib.canciones.count { it.ruta !in escuchadas } }
-    val resumenMes = remember(bib, versionStats) { ui.app.estadisticas.resumen(Periodo.MES, bib.porRuta) }
-    val nTopMes = resumenMes?.canciones?.count { it.enBiblioteca != null } ?: 0
-
     PantallaBase(
         titulo = stringResource(R.string.inicio),
+        compacta = true,
         conAtras = false,
         acciones = {
             BotonBuscar()
-            IconButton(onClick = { ui.ir(Pantalla.Ajustes) }) { Icono(R.drawable.ic_settings, stringResource(R.string.ajustes)) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icono(R.drawable.ic_more_vert, stringResource(R.string.mas_opciones)) }
+                // Agrupado como el menú de las canciones: filtros de la biblioteca,
+                // lo demás de la app y, aparte, Ajustes.
+                MenuAgrupado(menu, { menu = false }, listOf(
+                    listOf(
+                        OpcionMenu(R.drawable.ic_schedule, stringResource(R.string.anadidas)) { ui.ir(Pantalla.Canciones(Filtro.RECIENTES)) },
+                        OpcionMenu(R.drawable.ic_headphones, stringResource(R.string.sin_escuchar)) { ui.ir(Pantalla.Canciones(Filtro.SIN_ESCUCHAR)) },
+                        OpcionMenu(R.drawable.ic_trending_up, stringResource(R.string.mas_escuchadas)) { ui.ir(Pantalla.Canciones(Filtro.TOP_MES)) },
+                    ),
+                    listOf(
+                        OpcionMenu(R.drawable.ic_download, stringResource(R.string.descargas)) { ui.ir(Pantalla.DescargasYouTube) },
+                        OpcionMenu(R.drawable.ic_bar_chart, stringResource(R.string.estadisticas)) { ui.ir(Pantalla.Estadisticas) },
+                    ),
+                    listOf(OpcionMenu(R.drawable.ic_settings, stringResource(R.string.ajustes)) { ui.ir(Pantalla.Ajustes) }),
+                ))
+            }
         },
     ) { relleno ->
         LazyColumn(Modifier.fillMaxSize(), state = rememberListaRaiz(), contentPadding = PaddingValues(top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding() + 24.dp)) {
@@ -104,69 +121,13 @@ fun PantallaInicio() = ConBiblioteca { bib ->
             }
             item(key = "albumes") {
                 TituloSeccion(stringResource(R.string.albumes_recientes))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(albumesRecientes, key = { it.id }) { a ->
-                        FichaRejilla(a.nombre.ifBlank { stringResource(R.string.album_desconocido) }, a.artista, { ui.ir(Pantalla.Album(a.id)) }, Modifier.width(136.dp)) {
-                            Caratula(a.id, a.canciones.first().id, Modifier.matchParentSize(), LADO_REJILLA, RoundedCornerShape(16.dp))
-                        }
-                    }
-                }
-            }
-            item(key = "fichas") {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FichaInicio(
-                            R.drawable.ic_schedule, stringResource(R.string.anadidas),
-                            pluralStringResource(R.plurals.n_canciones, nRecientes, nRecientes), Modifier.weight(1f),
-                        ) { ui.ir(Pantalla.Canciones(Filtro.RECIENTES)) }
-                        FichaInicio(
-                            R.drawable.ic_headphones, stringResource(R.string.sin_escuchar),
-                            pluralStringResource(R.plurals.n_canciones, nSinEscuchar, nSinEscuchar), Modifier.weight(1f),
-                        ) { ui.ir(Pantalla.Canciones(Filtro.SIN_ESCUCHAR)) }
-                    }
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FichaInicio(
-                            R.drawable.ic_trending_up, stringResource(R.string.mas_escuchadas),
-                            stringResource(R.string.este_mes, pluralStringResource(R.plurals.n_canciones, nTopMes, nTopMes)), Modifier.weight(1f),
-                        ) { ui.ir(Pantalla.Canciones(Filtro.TOP_MES)) }
-                        FichaInicio(
-                            R.drawable.ic_bar_chart, stringResource(R.string.estadisticas),
-                            resumenMes?.segundos?.takeIf { it > 0 }?.let { stringResource(R.string.este_mes, duracionEscuchada(it)) }
-                                ?: stringResource(R.string.sin_escuchas_mes), Modifier.weight(1f),
-                        ) { ui.ir(Pantalla.Estadisticas) }
-                    }
-                }
+                CarruselAlbumes(albumesRecientes) { ui.ir(Pantalla.Album(it.id)) }
             }
             item(key = "historial") {
                 TituloSeccion(stringResource(if (recientes.isEmpty()) R.string.anadidas_recientemente else R.string.escuchado_recientemente))
             }
             itemsIndexed(cancionesInicio, key = { _, c -> c.ruta }) { i, c ->
                 FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(cancionesInicio, i) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun FichaInicio(
-    icono: Int,
-    titulo: String,
-    detalle: String,
-    modifier: Modifier,
-    alPulsar: () -> Unit,
-) {
-    Surface(
-        onClick = alPulsar,
-        modifier = modifier.fillMaxHeight().heightIn(min = 80.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icono(icono, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(titulo, style = MaterialTheme.typography.labelLarge)
-                Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -356,8 +317,8 @@ private fun FilaRanking(
             fontWeight = FontWeight.Bold,
             color = if (puesto == 1) colores.primary else colores.onSurfaceVariant,
         )
-        val forma = if (redonda) CircleShape else RoundedCornerShape(12.dp)
-        if (cancion != null) Caratula(cancion.albumId, cancion.id, Modifier.size(48.dp), LADO_LISTA, forma)
+        val forma = if (redonda) CircleShape else FormaCaratula
+        if (cancion != null) Caratula(cancion, Modifier.size(48.dp), LADO_LISTA, forma)
         else Surface(Modifier.size(48.dp), shape = forma, color = colores.surfaceContainerHighest) {
             Box(contentAlignment = Alignment.Center) { Text(titulo.take(1).uppercase(), style = MaterialTheme.typography.titleMedium) }
         }
@@ -416,8 +377,8 @@ fun PantallaBusqueda() = ConBiblioteca { bib ->
                 item(key = "artistas") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         itemsIndexed(artistas.take(20), key = { _, a -> a.nombre }) { _, a ->
-                            FichaRejilla(a.nombre, "", { ui.ir(Pantalla.Artista(a.nombre)) }, Modifier.width(112.dp)) {
-                                Caratula(a.canciones.first().albumId, a.canciones.first().id, Modifier.matchParentSize(), LADO_REJILLA, CircleShape)
+                            FichaRejilla(a.nombre, "", { ui.ir(Pantalla.Artista(a.nombre)) }, Modifier.width(112.dp), canciones = a.canciones) {
+                                Caratula(a.canciones.first(), Modifier.matchParentSize(), LADO_REJILLA, CircleShape)
                             }
                         }
                     }
@@ -428,8 +389,8 @@ fun PantallaBusqueda() = ConBiblioteca { bib ->
                 item(key = "albumes") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         itemsIndexed(albumes.take(20), key = { _, a -> a.id }) { _, a ->
-                            FichaRejilla(a.nombre.ifBlank { stringResource(R.string.album_desconocido) }, a.artista, { ui.ir(Pantalla.Album(a.id)) }, Modifier.width(136.dp)) {
-                                Caratula(a.id, a.canciones.first().id, Modifier.matchParentSize(), LADO_REJILLA, RoundedCornerShape(16.dp))
+                            FichaRejilla(a.nombre.ifBlank { stringResource(R.string.album_desconocido) }, a.artista, { ui.ir(Pantalla.Album(a.id)) }, Modifier.width(136.dp), canciones = a.canciones) {
+                                Caratula(a.canciones.first(), Modifier.matchParentSize(), LADO_REJILLA, FormaFicha)
                             }
                         }
                     }
@@ -443,6 +404,48 @@ fun PantallaBusqueda() = ConBiblioteca { bib ->
                 itemsIndexed(visibles, key = { _, c -> c.ruta }) { i, c ->
                     FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(visibles, i) })
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * Álbumes recientes como el carrusel «hero» de Material 3 (el de SimpMusic):
+ * una carátula grande en el centro y las vecinas estrechas. Tocar una vecina la
+ * trae al centro; tocar la del centro abre el álbum.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CarruselAlbumes(albumes: List<com.bookos.player.datos.Album>, alAbrir: (com.bookos.player.datos.Album) -> Unit) {
+    val estado = rememberCarouselState { albumes.size }
+    val alcance = rememberCoroutineScope()
+    val desconocido = stringResource(R.string.album_desconocido)
+    HorizontalCenteredHeroCarousel(
+        state = estado,
+        modifier = Modifier.fillMaxWidth().height(280.dp),
+        preferredItemWidth = 300.dp,
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { i ->
+        val a = albumes[i]
+        val info = carouselItemDrawInfo
+        Box(
+            Modifier.fillMaxSize().maskClip(RoundedCornerShape(28.dp)).clickable {
+                // La del centro es la que ocupa su tamaño máximo.
+                if (info.size >= info.maxSize - 1f) alAbrir(a) else alcance.launch { estado.animateScrollToItem(i) }
+            },
+        ) {
+            Caratula(a.canciones.first(), Modifier.fillMaxSize(), LADO_GRANDE, RectangleShape)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.65f))))
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(16.dp).graphicsLayer {
+                    // El texto solo se lee en la grande: en las estrechas se apaga.
+                    alpha = ((info.size - info.minSize) / (info.maxSize - info.minSize).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                },
+            ) {
+                Text(a.nombre.ifBlank { desconocido }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(a.artista, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -30,3 +30,7 @@ Copyright (c) 2026 BookOS. Todos los derechos reservados.
 6. Esta licencia termina automáticamente si se incumplen sus condiciones.
 
 Para cualquier autorización: https://bookos.es/
+
+Excepción: el directorio android/ se distribuye bajo GNU GPL versión 3 o
+cualquier versión posterior. Véase android/LICENSE. Esta licencia propietaria
+no se aplica a los archivos de ese directorio.

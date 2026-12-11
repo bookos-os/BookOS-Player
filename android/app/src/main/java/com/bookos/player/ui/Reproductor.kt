@@ -9,8 +9,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.bookos.player.app
 import com.bookos.player.datos.Cancion
 import com.bookos.player.reproduccion.ServicioReproduccion
+import com.bookos.player.reproduccion.cancionRemota
 import com.bookos.player.reproduccion.aMediaItem
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class EntradaCola(val indice: Int, val ruta: String)
 
 data class EstadoReproductor(
+    val remotas: Map<String, Cancion> = emptyMap(),
+    val error: String? = null,
     val ruta: String? = null,
     val reproduciendo: Boolean = false,
     val cargando: Boolean = false,
@@ -86,6 +90,9 @@ class Reproductor(private val contexto: Context) {
     private fun refrescar(p: Player, conCola: Boolean) {
         val anterior = _estado.value
         _estado.value = EstadoReproductor(
+            remotas = if (conCola) (0 until p.mediaItemCount).mapNotNull { p.getMediaItemAt(it).cancionRemota() }
+                .associateBy { it.ruta } else anterior.remotas,
+            error = p.playerError?.let { contexto.getString(com.bookos.player.R.string.audio_no_disponible) },
             ruta = p.currentMediaItem?.mediaId,
             reproduciendo = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING),
             cargando = p.playbackState == Player.STATE_BUFFERING,
@@ -112,6 +119,7 @@ class Reproductor(private val contexto: Context) {
     // ── Órdenes ─────────────────────────────────────────────────────────────
     fun reproducir(canciones: List<Cancion>, desde: Int = 0, aleatorio: Boolean = false) {
         if (canciones.isEmpty()) return
+        contexto.app.estado.registrarRemotas(canciones)
         con { c ->
             // El servicio rehace el barajado con la primera canción en cabeza.
             c.shuffleModeEnabled = aleatorio
@@ -137,6 +145,8 @@ class Reproductor(private val contexto: Context) {
 
     fun siguiente() = con { it.seekToNext() }
     fun anterior() = con { it.seekToPrevious() }
+    /** La canción anterior siempre, sin reiniciar la actual: lo que espera el gesto sobre la carátula. */
+    fun cancionAnterior() = con { it.seekToPreviousMediaItem() }
     fun buscar(ms: Long) = con { it.seekTo(ms) }
     fun saltarA(indice: Int) = con { c ->
         c.seekTo(indice, 0)
@@ -176,8 +186,44 @@ class Reproductor(private val contexto: Context) {
         else c.addMediaItems(canciones.map { it.aMediaItem() })
     }
 
-    fun quitarDeCola(indice: Int) = con { it.removeMediaItem(indice) }
-    fun mover(desde: Int, hasta: Int) = con { it.moveMediaItem(desde, hasta) }
+    fun quitarDeCola(indice: Int): (() -> Unit)? {
+        val c = controlador ?: return null
+        if (indice !in 0 until c.mediaItemCount || indice == c.currentMediaItemIndex) return null
+        val item = c.getMediaItemAt(indice)
+        c.removeMediaItem(indice)
+        return { con { it.addMediaItem(indice.coerceIn((it.currentMediaItemIndex + 1).coerceAtLeast(0), it.mediaItemCount), item) } }
+    }
+
+    fun vaciarPendientes(): (() -> Unit)? {
+        val c = controlador ?: return null
+        val orden = colaEnOrden(c)
+        val posicion = orden.indexOfFirst { it.indice == c.currentMediaItemIndex }
+        val siguientes = if (posicion >= 0) orden.drop(posicion + 1) else orden
+        if (siguientes.isEmpty()) return null
+        val quitadas = siguientes.map { it.indice to c.getMediaItemAt(it.indice) }.sortedBy { it.first }
+        quitadas.asReversed().forEach { c.removeMediaItem(it.first) }
+        return { con { actual ->
+            var minimo = (actual.currentMediaItemIndex + 1).coerceAtLeast(0)
+            quitadas.forEach { (indice, item) ->
+                val destino = indice.coerceIn(minimo, actual.mediaItemCount)
+                actual.addMediaItem(destino, item)
+                minimo = destino + 1
+            }
+        } }
+    }
+    fun mover(desde: Int, hasta: Int): (() -> Unit)? {
+        val c = controlador ?: return null
+        if (desde !in 0 until c.mediaItemCount || hasta !in 0 until c.mediaItemCount || desde == hasta || desde == c.currentMediaItemIndex || hasta == c.currentMediaItemIndex) return null
+        val item = c.getMediaItemAt(desde)
+        c.moveMediaItem(desde, hasta)
+        return { con { actual ->
+            val pendientes = (actual.currentMediaItemIndex + 1).coerceAtLeast(0) until actual.mediaItemCount
+            // La sesión puede reconstruir los metadatos; mediaId conserva la identidad de la canción.
+            val posicion = hasta.takeIf { it in pendientes && actual.getMediaItemAt(it).mediaId == item.mediaId }
+                ?: pendientes.firstOrNull { actual.getMediaItemAt(it).mediaId == item.mediaId }
+            if (posicion != null) actual.moveMediaItem(posicion, desde.coerceIn(pendientes.first, pendientes.last))
+        } }
+    }
     fun vaciarCola() = con { it.clearMediaItems() }
 
     fun alternarFavoritaActual() = con {

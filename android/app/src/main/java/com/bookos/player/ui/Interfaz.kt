@@ -1,6 +1,10 @@
 package com.bookos.player.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import com.bookos.player.R
+import com.bookos.player.datos.restaurarEnLista
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -28,6 +32,8 @@ sealed interface Pantalla {
     data class Album(val id: Long) : Pantalla
     data class Artista(val nombre: String) : Pantalla
     data class Lista(val id: String) : Pantalla
+    data object DescargasYouTube : Pantalla
+    data object AccesoYouTube : Pantalla
     data object YouTube : Pantalla
     data object AcercaDe : Pantalla
     data class ListaYouTube(val id: String, val titulo: String) : Pantalla
@@ -55,6 +61,31 @@ class Interfaz(val app: BookOSApp, val reproductor: Reproductor, navegacion: Est
     var reproductorAbierto by navegacion.reproductorAbierto
     /** Rutas pendientes de añadir a una lista: abre el diálogo de elegir lista. */
     var anadirALista by mutableStateOf<List<String>?>(null)
+    var seleccion by mutableStateOf<Map<String, Cancion>>(emptyMap())
+        private set
+
+    fun alternarSeleccion(cancion: Cancion) {
+        seleccion = if (cancion.ruta in seleccion) seleccion - cancion.ruta else seleccion + (cancion.ruta to cancion)
+    }
+
+    fun salirSeleccion() { seleccion = emptyMap() }
+
+    fun quitarDeLista(id: String, rutas: Set<String>) {
+        val original = app.estado.listas.value.firstOrNull { it.id == id } ?: return
+        val quitadas = original.rutas.filter { it in rutas }.toSet()
+        if (quitadas.isEmpty()) return
+        app.estado.editarLista(id) { it.copy(rutas = it.rutas.filterNot(rutas::contains)) }
+        avisarConDeshacer(app.resources.getQuantityString(R.plurals.canciones_quitadas, quitadas.size, quitadas.size)) {
+            app.estado.editarLista(id) { it.copy(rutas = restaurarEnLista(it.rutas, original.rutas, quitadas)) }
+        }
+    }
+
+    fun avisarConDeshacer(texto: String, deshacer: () -> Unit) {
+        avisos.currentSnackbarData?.dismiss()
+        app.ambito.launch {
+            if (avisos.showSnackbar(texto, app.getString(R.string.deshacer), withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) deshacer()
+        }
+    }
     var detalles by mutableStateOf<Cancion?>(null)
     var editar by mutableStateOf<Cancion?>(null)
     /** Mientras se prueba un código con el ordenador: el diálogo enseña el progreso. */
@@ -64,12 +95,17 @@ class Interfaz(val app: BookOSApp, val reproductor: Reproductor, navegacion: Est
     val avisos = SnackbarHostState()
     /** Lo pone MainActivity: el permiso se pide desde la actividad. */
     var pedirPermiso: () -> Unit = {}
+    fun elegirLista(canciones: List<Cancion>) {
+        app.estado.registrarRemotas(canciones)
+        anadirALista = canciones.map { it.ruta }.distinct()
+    }
     var conRedLocal: (() -> Unit) -> Unit = { it() }
 
     /** Las de la barra inferior, las que elija el usuario: cambiar entre ellas no apila, como en cualquier app de Android. */
     val raices: List<Pantalla> get() = app.estado.ajustes.value.pestanas.map { it.destino().pantalla }
 
     fun ir(p: Pantalla) {
+        salirSeleccion()
         reproductorAbierto = false
         if (p == actual) return
         val raiz = p in raices
@@ -91,6 +127,7 @@ class Interfaz(val app: BookOSApp, val reproductor: Reproductor, navegacion: Est
     }
 
     fun atras(): Boolean {
+        if (seleccion.isNotEmpty()) { salirSeleccion(); return true }
         if (reproductorAbierto) {
             reproductorAbierto = false
             return true

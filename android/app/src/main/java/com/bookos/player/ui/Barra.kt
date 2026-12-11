@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -60,17 +61,20 @@ fun Pestana.destino(): Destino = when (this) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarraFlotante(pestanas: List<Pestana>, activa: Pantalla, alPulsar: (Pantalla) -> Unit, modifier: Modifier = Modifier) {
+    // Barra de herramientas flotante de M3 Expressive: del ancho de sus destinos,
+    // centrada y con elevación de nivel 3. A todo el ancho, en surfaceContainer y
+    // con 1 dp de sombra, se confundía con el fondo y parecía pegada al borde.
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.widthIn(max = 88.dp * pestanas.size + 8.dp).fillMaxWidth(),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 1.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
     ) {
         // La barra reparte el ancho entre los destinos; no deben heredar el mínimo de la superficie.
         Box {
             ShortNavigationBar(
-                modifier = Modifier.padding(horizontal = 4.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.padding(horizontal = 4.dp).height(64.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 // El contenedor común ya deja libre la navegación del sistema.
                 windowInsets = WindowInsets(0),
             ) {

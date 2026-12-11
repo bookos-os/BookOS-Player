@@ -1,6 +1,8 @@
 package com.bookos.player.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,8 +42,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.bookos.player.datos.OrdenLista
+import com.bookos.player.datos.cancionesDeLista
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
@@ -95,6 +104,7 @@ import androidx.compose.material3.toShape
 fun PantallaBase(
     titulo: String,
     subtitulo: String? = null,
+    compacta: Boolean = false,
     // Las pestañas de la barra no llevan flecha; cuáles son lo elige el usuario.
     conAtras: Boolean = LocalPantalla.current !in LocalInterfaz.current.raices,
     acciones: @Composable () -> Unit = {},
@@ -112,9 +122,16 @@ fun PantallaBase(
         modifier = Modifier.nestedScroll(plegado.nestedScrollConnection),
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         // Por encima de la barra flotante, que tapa el borde inferior.
-        floatingActionButton = { Box(Modifier.padding(bottom = LocalRellenoInferior.current)) { fab() } },
+        floatingActionButton = { if (ui.seleccion.isEmpty()) Box(Modifier.padding(bottom = LocalRellenoInferior.current)) { fab() } },
         topBar = {
-            LargeFlexibleTopAppBar(
+            if (ui.seleccion.isNotEmpty()) BarraSeleccion(Modifier.statusBarsPadding())
+            else if (compacta) TopAppBar(
+                title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    if (conAtras) IconButton(onClick = { ui.atras() }) { Icono(R.drawable.ic_arrow_back, stringResource(R.string.atras)) }
+                },
+                actions = { acciones() },
+            ) else LargeFlexibleTopAppBar(
                 title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = subtitulo?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
@@ -156,14 +173,52 @@ fun rememberRejillaRaiz(): LazyGridState {
     return estado
 }
 
+/**
+ * La biblioteca local junto con las canciones del ordenador. Se compone una vez
+ * en [AppBookOS] y llega a las pantallas por [LocalBiblioteca]: calculada dentro
+ * de cada pantalla, el remember moría con ella y cada cambio de pestaña la
+ * rehacía entera en el primer fotograma de la transición.
+ */
+class Biblioteca(val estado: EstadoBiblioteca, val combinada: EstadoBiblioteca.Lista?)
+
+val LocalBiblioteca = compositionLocalOf<Biblioteca> { error("sin biblioteca: falta AppBookOS") }
+
 @Composable
-fun ConBiblioteca(contenido: @Composable (EstadoBiblioteca.Lista) -> Unit) {
+fun recordarBiblioteca(): Biblioteca {
     val ui = LocalInterfaz.current
     val estado by ui.app.biblioteca.flujo.collectAsStateWithLifecycle()
-    when (val e = estado) {
-        is EstadoBiblioteca.Lista -> contenido(e)
-        EstadoBiblioteca.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Cargando() }
-        EstadoBiblioteca.SinPermiso -> SinPermiso()
+    val remotas by ui.app.estado.remotas.collectAsStateWithLifecycle()
+    val combinada = remember(estado, remotas) {
+        val local = estado as? EstadoBiblioteca.Lista
+        val nuevas = remotas.values.filter { c ->
+            ui.app.sincronizador.rutasPosibles(c.ruta.substringAfter("://")).none { it in local?.porRuta.orEmpty() }
+        }
+        val alias = remotas.mapValues { (ruta, c) ->
+            ui.app.sincronizador.rutasPosibles(ruta.substringAfter("://")).firstNotNullOfOrNull(local?.porRuta.orEmpty()::get)
+                ?.copy(ruta = ruta, uriRemota = c.uriRemota, miniaturaRemota = c.miniaturaRemota) ?: c
+        }
+        if (nuevas.isEmpty()) local?.copy(porRuta = local.porRuta + alias) else {
+            val canciones = local?.canciones.orEmpty() + nuevas
+            val albumes = nuevas.groupBy { it.albumId }.map { (id, pistas) ->
+                com.bookos.player.datos.Album(id, pistas.first().album.ifBlank { pistas.first().titulo }, pistas.first().artista, 0, pistas)
+            }
+            val artistas = canciones.filter { it.artista.isNotBlank() }.groupBy { it.artista }.map { (nombre, pistas) ->
+                com.bookos.player.datos.Artista(nombre, pistas, pistas.distinctBy { it.albumId }.size)
+            }
+            EstadoBiblioteca.Lista(canciones, local?.albumes.orEmpty() + albumes, artistas,
+                canciones.associateBy { it.ruta } + alias, local?.carpetas.orEmpty())
+        }
+    }
+    return remember(estado, combinada) { Biblioteca(estado, combinada) }
+}
+
+@Composable
+fun ConBiblioteca(contenido: @Composable (EstadoBiblioteca.Lista) -> Unit) {
+    val (estado, combinada) = LocalBiblioteca.current.let { it.estado to it.combinada }
+    when {
+        combinada != null -> contenido(combinada)
+        estado is EstadoBiblioteca.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Cargando() }
+        else -> SinPermiso()
     }
 }
 
@@ -212,7 +267,9 @@ fun PantallaCanciones(filtro: Filtro?) = ConBiblioteca { bib ->
         conAtras = filtro != null,
         acciones = { if (filtro == null) BotonBuscar() },
     ) { relleno ->
-        LazyColumn(Modifier.fillMaxSize(), state = rememberListaRaiz(), contentPadding = relleno) {
+        val estadoLista = rememberListaRaiz()
+        PrecargarCaratulas(estadoLista, lista, antes = 1)
+        LazyColumn(Modifier.fillMaxSize(), state = estadoLista, contentPadding = relleno) {
             item(key = "cabecera") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BotonesReproducir(lista)
@@ -239,7 +296,7 @@ fun PantallaCanciones(filtro: Filtro?) = ConBiblioteca { bib ->
             if (lista.isEmpty()) {
                 item { EstadoVacio(R.drawable.ic_music_note, stringResource(R.string.nada_aqui), stringResource(R.string.nada_aqui_detalle)) }
             }
-            itemsIndexed(lista, key = { _, c -> c.ruta }) { i, c ->
+            itemsIndexed(lista, key = { _, c -> c.ruta }, contentType = { _, _ -> "cancion" }) { i, c ->
                 FilaCancion(
                     c,
                     activa = c.ruta == actual.ruta,
@@ -288,16 +345,40 @@ fun PantallaAlbumes() = ConBiblioteca { bib ->
                     titulo = a.nombre.ifBlank { stringResource(R.string.album_desconocido) },
                     detalle = a.artista,
                     alPulsar = { ui.ir(Pantalla.Album(a.id)) },
-                ) { Caratula(a.id, a.canciones.first().id, Modifier.fillMaxSize(), LADO_REJILLA, RoundedCornerShape(16.dp)) }
+                    canciones = a.canciones,
+                ) { Caratula(a.canciones.first(), Modifier.fillMaxSize(), LADO_REJILLA, FormaFicha) }
             }
         }
     }
 }
 
 @Composable
-fun FichaRejilla(titulo: String, detalle: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, arte: @Composable BoxScope.() -> Unit) {
-    Column(modifier.clickable(onClick = alPulsar)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f)) { arte() }
+fun FichaRejilla(titulo: String, detalle: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, canciones: List<Cancion> = emptyList(), arte: @Composable BoxScope.() -> Unit) {
+    val ui = LocalInterfaz.current
+    var menu by remember(titulo) { mutableStateOf(false) }
+    Column(modifier.combinedClickable(
+        onClick = alPulsar,
+        onLongClick = if (canciones.isEmpty()) null else ({ menu = true }),
+        onLongClickLabel = stringResource(R.string.mas_opciones),
+    )) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            arte()
+            DropdownMenu(menu, { menu = false }) {
+                ItemMenu(R.drawable.ic_play_arrow_relleno, stringResource(R.string.reproducir), { menu = false }) {
+                    ui.reproductor.reproducir(canciones); ui.reproductorAbierto = true
+                }
+                ItemMenu(R.drawable.ic_shuffle, stringResource(R.string.aleatorio), { menu = false }) {
+                    ui.reproductor.reproducir(canciones, aleatorio = true); ui.reproductorAbierto = true
+                }
+                ItemMenu(R.drawable.ic_queue_play_next, stringResource(R.string.reproducir_a_continuacion), { menu = false }) { ui.reproductor.reproducirDespues(canciones) }
+                ItemMenu(R.drawable.ic_queue_music, stringResource(R.string.anadir_a_cola), { menu = false }) { ui.reproductor.anadirACola(canciones) }
+                ItemMenu(R.drawable.ic_playlist_add, stringResource(R.string.anadir_a_lista), { menu = false }) { ui.elegirLista(canciones) }
+                if (canciones.any { it.uriRemota != null }) ItemMenu(R.drawable.ic_download, stringResource(R.string.descargar), { menu = false }) {
+                    ui.app.descargasYouTube.encolar(canciones)
+                    ui.ir(Pantalla.DescargasYouTube)
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(titulo, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (detalle.isNotBlank()) {
@@ -326,7 +407,7 @@ fun PantallaAlbum(id: Long) = ConBiblioteca { bib ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = relleno) {
             item(key = "cabecera") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Caratula(album.id, album.canciones.first().id, Modifier.size(240.dp), LADO_GRANDE, RoundedCornerShape(28.dp))
+                    Caratula(album.canciones.first(), Modifier.size(240.dp), LADO_GRANDE, RoundedCornerShape(28.dp))
                     Spacer(Modifier.height(16.dp))
                     Text(
                         album.artista,
@@ -431,7 +512,8 @@ fun PantallaArtista(nombre: String) = ConBiblioteca { bib ->
                                 a.anio.takeIf { it > 0 }?.toString().orEmpty(),
                                 { ui.ir(Pantalla.Album(a.id)) },
                                 Modifier.width(140.dp),
-                            ) { Caratula(a.id, a.canciones.first().id, Modifier.fillMaxSize(), LADO_REJILLA, RoundedCornerShape(16.dp)) }
+                                canciones = a.canciones,
+                            ) { Caratula(a.canciones.first(), Modifier.fillMaxSize(), LADO_REJILLA, FormaFicha) }
                         }
                     }
                     TituloSeccion(stringResource(R.string.canciones))
@@ -553,6 +635,7 @@ fun PantallaBiblioteca() = ConBiblioteca { bib ->
                     titulo = l.nombre,
                     detalle = pluralStringResource(R.plurals.n_canciones, canciones.size, canciones.size),
                     alPulsar = { ui.ir(Pantalla.Lista(l.id)) },
+                    canciones = canciones,
                 ) {
                     Mosaico(canciones, Modifier.fillMaxSize())
                     if (l.fijada) {
@@ -611,19 +694,19 @@ private fun importarM3u(ui: Interfaz, uri: Uri, canciones: List<Cancion>) {
 @Composable
 fun Mosaico(canciones: List<Cancion>, modifier: Modifier = Modifier) {
     val distintas = remember(canciones) { canciones.distinctBy { it.albumId }.take(4) }
-    val forma = RoundedCornerShape(16.dp)
+    val forma = FormaFicha
     when {
         distintas.isEmpty() -> Surface(modifier, shape = forma, color = MaterialTheme.colorScheme.primaryContainer) {
             Box(contentAlignment = Alignment.Center) {
                 Icono(R.drawable.ic_queue_music, null, Modifier.size(40.dp), MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
-        distintas.size < 4 -> Caratula(distintas[0].albumId, distintas[0].id, modifier, LADO_REJILLA, forma)
+        distintas.size < 4 -> Caratula(distintas[0], modifier, LADO_REJILLA, forma)
         else -> Column(modifier.clip(forma)) {
             for (fila in 0..1) Row(Modifier.weight(1f)) {
                 for (col in 0..1) {
                     val c = distintas[fila * 2 + col]
-                    Caratula(c.albumId, c.id, Modifier.weight(1f).fillMaxSize(), LADO_REJILLA / 2, RoundedCornerShape(0.dp))
+                    Caratula(c, Modifier.weight(1f).fillMaxSize(), LADO_REJILLA / 2, RoundedCornerShape(0.dp))
                 }
             }
         }
@@ -652,6 +735,7 @@ fun PantallaFavoritos() = ConBiblioteca { bib ->
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PantallaLista(id: String) = ConBiblioteca { bib ->
     val ui = LocalInterfaz.current
@@ -662,10 +746,25 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
         PantallaBase(stringResource(R.string.biblioteca)) { EstadoVacio(R.drawable.ic_queue_music, stringResource(R.string.no_disponible), modifier = Modifier.padding(it)) }
         return@ConBiblioteca
     }
-    val canciones = remember(lista, bib) { lista.rutas.mapNotNull(bib.porRuta::get) }
+    val todas = remember(lista, bib) { lista.rutas.mapNotNull(bib.porRuta::get) }
+    val desplazamientoLista = rememberLazyListState()
+    var consulta by rememberSaveable(id) { mutableStateOf("") }
+    var buscar by rememberSaveable(id) { mutableStateOf(false) }
+    var orden by rememberSaveable(id) { mutableStateOf(OrdenLista.ORIGINAL) }
+    LaunchedEffect(buscar) { if (buscar) desplazamientoLista.scrollToItem(0) }
+    val canciones by produceState(initialValue = todas, key1 = todas, key2 = consulta, key3 = orden) {
+        value = withContext(Dispatchers.Default) { cancionesDeLista(todas, consulta, orden) }
+    }
+    BackHandler(enabled = buscar && ui.seleccion.isEmpty()) { buscar = false; consulta = "" }
     var menu by remember { mutableStateOf(false) }
     var renombrar by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
+    var vincularYouTube by remember { mutableStateOf(false) }
+    var agregarCanciones by remember { mutableStateOf(false) }
+    if (agregarCanciones) DialogoAgregarCanciones(lista, bib.canciones) { agregarCanciones = false }
+    val sincronizando by ui.app.descargasYouTube.sincronizando.collectAsStateWithLifecycle()
+    val erroresYouTube by ui.app.descargasYouTube.erroresListas.collectAsStateWithLifecycle()
+    if (vincularYouTube) DialogoVincularYouTube(id) { vincularYouTube = false }
     val quitar = stringResource(R.string.quitar_de_lista)
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -681,12 +780,22 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
     }
     PantallaBase(
         titulo = lista.nombre,
-        subtitulo = pluralStringResource(R.plurals.n_canciones, canciones.size, canciones.size) +
-            " · " + Texto.duracion(canciones.sumOf { it.duracionMs }),
+        subtitulo = pluralStringResource(R.plurals.n_canciones, todas.size, todas.size) +
+            " · " + Texto.duracion(todas.sumOf { it.duracionMs }),
         acciones = {
+            IconButton(onClick = { buscar = !buscar; if (!buscar) consulta = "" }) { Icono(R.drawable.ic_search, stringResource(R.string.buscar_en_lista)) }
+            MenuOrdenLista(orden) { orden = it }
+            IconButton(onClick = { agregarCanciones = true }) { Icono(R.drawable.ic_playlist_add, stringResource(R.string.anadir_canciones)) }
             Box {
                 IconButton(onClick = { menu = true }) { Icono(R.drawable.ic_more_vert, stringResource(R.string.mas_opciones)) }
                 DropdownMenu(menu, { menu = false }) {
+                    ItemMenu(R.drawable.ic_cloud_download, stringResource(R.string.vincular_youtube), { menu = false }) { vincularYouTube = true }
+                    if (lista.youtubeId != null) {
+                        ItemMenu(R.drawable.ic_download, stringResource(R.string.sincronizar_youtube), { menu = false }) { ui.app.descargasYouTube.sincronizarLista(id) }
+                        ItemMenu(R.drawable.ic_close, stringResource(R.string.desvincular_youtube), { menu = false }) {
+                            ui.app.estado.editarLista(id) { it.copy(youtubeId = null, youtubeTitulo = null, ultimaSincronizacionMs = 0, cancionesAnadidas = 0) }
+                        }
+                    }
                     ItemMenu(R.drawable.ic_edit, stringResource(R.string.renombrar), { menu = false }) { renombrar = true }
                     ItemMenu(R.drawable.ic_push_pin, stringResource(if (lista.fijada) R.string.desfijar else R.string.fijar), { menu = false }) {
                         ui.app.estado.editarLista(id) { it.copy(fijada = !it.fijada) }
@@ -697,22 +806,39 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
             }
         },
     ) { relleno ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = relleno) {
-            item(key = "cabecera") {
+        LazyColumn(Modifier.fillMaxSize(), state = desplazamientoLista, contentPadding = relleno) {
+            if (buscar) stickyHeader(key = "buscar") {
+                Surface { CampoBusquedaLista(consulta) { consulta = it } }
+            }
+            if (!buscar) item(key = "cabecera") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Mosaico(canciones, Modifier.size(200.dp))
+                    Mosaico(todas, Modifier.size(200.dp))
                     Spacer(Modifier.height(16.dp))
                     BotonesReproducir(canciones, Modifier.fillMaxWidth())
+                    if (lista.youtubeId != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.lista_vinculada_youtube, lista.youtubeTitulo.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (lista.ultimaSincronizacionMs > 0) Text(
+                            stringResource(R.string.ultima_sincronizacion,
+                                android.text.format.DateUtils.getRelativeTimeSpanString(lista.ultimaSincronizacionMs, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(), pluralStringResource(R.plurals.canciones_anadidas, lista.cancionesAnadidas, lista.cancionesAnadidas)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (id in sincronizando) androidx.compose.material3.LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                        erroresYouTube[id]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
                 }
             }
-            if (canciones.isEmpty()) {
-                item { EstadoVacio(R.drawable.ic_playlist_add, stringResource(R.string.lista_vacia), stringResource(R.string.lista_vacia_detalle)) }
+            if (buscar && canciones.isEmpty()) item { EstadoVacio(R.drawable.ic_search, stringResource(R.string.listas_sin_resultados)) }
+            if (todas.isEmpty()) {
+                item { EstadoVacio(R.drawable.ic_playlist_add, stringResource(R.string.lista_vacia), stringResource(R.string.lista_vacia_detalle), accion = {
+                    androidx.compose.material3.Button(onClick = { agregarCanciones = true }) { Text(stringResource(R.string.anadir_canciones)) }
+                }) }
             }
             itemsIndexed(canciones, key = { _, c -> c.ruta }) { i, c ->
                 FilaCancion(
                     c, c.ruta == actual.ruta, { ui.reproductor.reproducir(canciones, i) },
                     extras = listOf(AccionMenu(R.drawable.ic_playlist_remove, quitar) {
-                        ui.app.estado.editarLista(id) { l -> l.copy(rutas = l.rutas - c.ruta) }
+                        ui.quitarDeLista(id, setOf(c.ruta))
                     }),
                 )
             }
@@ -770,6 +896,8 @@ fun DialogoAnadirALista(rutas: List<String>, alCerrar: () -> Unit) {
     val ui = LocalInterfaz.current
     val listas by ui.app.estado.listas.collectAsStateWithLifecycle()
     var nueva by remember { mutableStateOf(false) }
+    var consulta by remember { mutableStateOf("") }
+    val visibles = remember(listas, consulta) { listas.filter { Texto.plegar(it.nombre).contains(Texto.plegar(consulta)) } }
     if (nueva) {
         DialogoNombre(stringResource(R.string.nueva_lista), "", { nombre ->
             ui.app.estado.crearLista(nombre, rutas)
@@ -781,7 +909,10 @@ fun DialogoAnadirALista(rutas: List<String>, alCerrar: () -> Unit) {
         onDismissRequest = alCerrar,
         title = { Text(stringResource(R.string.anadir_a_lista)) },
         text = {
-            LazyColumn {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                item {
+                    OutlinedTextField(consulta, { consulta = it }, label = { Text(stringResource(R.string.buscar)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
                 item {
                     Row(
                         Modifier.fillMaxWidth().clickable { nueva = true }.padding(vertical = 12.dp),
@@ -792,18 +923,23 @@ fun DialogoAnadirALista(rutas: List<String>, alCerrar: () -> Unit) {
                         Text(stringResource(R.string.nueva_lista), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                items(listas, key = { it.id }) { l ->
+                if (visibles.isEmpty()) item { Text(stringResource(R.string.listas_sin_resultados), Modifier.padding(vertical = 12.dp)) }
+                items(visibles, key = { it.id }) { l ->
+                    val incluidas = rutas.all { it in l.rutas }
                     Row(
-                        Modifier.fillMaxWidth().clickable {
-                            ui.app.estado.anadirALista(l.id, rutas)
-                            ui.avisar(ui.app.getString(R.string.aviso_anadida_a, l.nombre))
+                        Modifier.fillMaxWidth().clickable(enabled = !incluidas) {
+                            val nuevas = ui.app.estado.anadirALista(l.id, rutas)
+                            ui.avisar(if (nuevas > 0) ui.app.resources.getQuantityString(R.plurals.canciones_anadidas, nuevas, nuevas) else ui.app.getString(R.string.sin_canciones_nuevas))
                             alCerrar()
                         }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icono(R.drawable.ic_queue_music, null)
+                        Icono(if (incluidas) R.drawable.ic_check else R.drawable.ic_queue_music, null)
                         Spacer(Modifier.width(16.dp))
-                        Text(l.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column {
+                            Text(l.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (incluidas) Text(stringResource(R.string.ya_en_lista), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -827,6 +963,9 @@ fun SinPermiso() {
         stringResource(R.string.sin_permiso_detalle),
         Modifier.fillMaxSize().padding(top = 96.dp),
     ) {
-        androidx.compose.material3.Button(onClick = { ui.pedirPermiso() }) { Text(stringResource(R.string.dar_permiso)) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.Button(onClick = { ui.pedirPermiso() }) { Text(stringResource(R.string.dar_permiso)) }
+            androidx.compose.material3.TextButton(onClick = { ui.ir(Pantalla.YouTube) }) { Text(stringResource(R.string.youtube_music)) }
+        }
     }
 }

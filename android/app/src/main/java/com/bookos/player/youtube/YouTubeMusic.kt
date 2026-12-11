@@ -1,9 +1,11 @@
 package com.bookos.player.youtube
 
 import android.content.Context
+import com.bookos.player.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,32 +31,29 @@ data class PistaYouTube(
     val miniatura: String?,
 )
 
-/** La cookie ya no vale: hay que volver a vincular el ordenador. */
+/** La cookie ya no vale: hay que iniciar sesión de nuevo. */
 class SesionCaducada : Exception()
 
-/**
- * Tu biblioteca de YouTube Music con la sesión que llega del ordenador.
- *
- * Solo se lee lo tuyo (listas y su contenido) por el mismo camino que usa
- * music.youtube.com con tu sesión, como hace ytmusicapi en escritorio. El
- * audio no se pide nunca a YouTube: lo que no está en el móvil se abre en la
- * app oficial.
- */
-class YouTubeMusic(contexto: Context) {
+/** Biblioteca de YouTube Music con la sesión iniciada en el móvil o importada. */
+class YouTubeMusic(private val contexto: Context) {
     private val archivo = File(contexto.filesDir, "youtube-sesion.json")
     private val _conectado = MutableStateFlow(archivo.isFile)
     val conectado: StateFlow<Boolean> = _conectado
+    private val _versionSesion = MutableStateFlow(0)
+    val versionSesion: StateFlow<Int> = _versionSesion
 
     fun guardarSesion(cookie: String, authuser: String) {
         val temporal = File(archivo.parentFile, "youtube-sesion.json.tmp")
         temporal.writeText(JSONObject().put("cookie", cookie).put("authuser", authuser).toString())
         temporal.renameTo(archivo)
         _conectado.value = true
+        _versionSesion.update { it + 1 }
     }
 
     fun cerrarSesion() {
         archivo.delete()
         _conectado.value = false
+        _versionSesion.update { it + 1 }
     }
 
     suspend fun listas(): List<ListaYouTube> = withContext(Dispatchers.IO) {
@@ -82,6 +81,7 @@ class YouTubeMusic(contexto: Context) {
     }
 
     suspend fun canciones(idLista: String): List<PistaYouTube> = withContext(Dispatchers.IO) {
+        if (!conectado.value) return@withContext cancionesPublicas(idLista)
         val pistas = mutableListOf<PistaYouTube>()
         var respuesta = browse(JSONObject().put("browseId", "VL$idLista"))
         // Solo la estantería de la lista y sus continuaciones: la página
@@ -95,6 +95,29 @@ class YouTubeMusic(contexto: Context) {
                 ?.optJSONObject("appendContinuationItemsAction")?.optJSONArray("continuationItems")
         }
         pistas
+    }
+
+    private fun cancionesPublicas(idLista: String): List<PistaYouTube> {
+        contexto.app.audioYouTube // NewPipe usa el mismo descargador global para audio y listas.
+        try {
+            val url = "https://www.youtube.com/playlist?list=$idLista"
+            val info = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getInfo(url)
+            val elementos = info.relatedItems.toMutableList()
+            var pagina = info.nextPage
+            while (org.schabi.newpipe.extractor.Page.isValid(pagina)) {
+                val siguiente = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getMoreItems(
+                    org.schabi.newpipe.extractor.ServiceList.YouTube, url, pagina)
+                elementos += siguiente.items
+                pagina = siguiente.nextPage
+            }
+            return elementos.mapNotNull { p ->
+                val id = android.net.Uri.parse(p.url).getQueryParameter("v") ?: return@mapNotNull null
+                PistaYouTube(id, p.name, p.uploaderName.orEmpty(), "", if (p.duration > 0) com.bookos.player.datos.Texto.duracion(p.duration * 1000) else "",
+                    p.thumbnails.maxByOrNull { it.height }?.url)
+            }
+        } catch (e: org.schabi.newpipe.extractor.exceptions.ExtractionException) {
+            throw IOException("No se pudo leer la lista. Si es privada, inicia sesión en YouTube Music", e)
+        }
     }
 
     private fun lista(o: JSONObject): ListaYouTube? {
@@ -225,3 +248,9 @@ class YouTubeMusic(contexto: Context) {
         }
     }
 }
+
+fun PistaYouTube.aCancion(): com.bookos.player.datos.Cancion = com.bookos.player.datos.cancionDeYouTube(
+    id, titulo, artista, album,
+    duracion.split(':').fold(0L) { segundos, parte -> segundos * 60 + (parte.toLongOrNull() ?: 0) } * 1000,
+    miniatura,
+)

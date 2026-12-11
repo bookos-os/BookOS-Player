@@ -84,6 +84,9 @@
     <string name="ir_al_album">Go to album</string>
     <string name="ir_al_artista">Go to artist</string>
     <string name="letra">Lyrics</string>
+    <string name="volumen">Volume</string>
+    <string name="cancion">Song</string>
+    <string name="salida_audio">Audio output</string>
     <string name="letra_error">Lyrics could not be downloaded</string>
     <string name="letras">Lyrics</string>
     <string name="letras_en_linea">Search lyrics online</string>
@@ -214,6 +217,7 @@
         <item quantity="one">%1$s play</item>
         <item quantity="other">%1$s plays</item>
     </plurals>
+    <string name="conexiones">Connections</string>
     <string name="ordenador">Computer</string>
     <string name="vincular_ordenador">Link your computer</string>
     <string name="vincular_ordenador_detalle">In BookOS Player on your computer, open Settings › YouTube Music › Link phone. Then scan the QR code from here or type the code.</string>
@@ -228,7 +232,7 @@
     <string name="codigo_invalido">That is not a valid code</string>
     <string name="ordenador_sin_respuesta">The computer does not answer. Is BookOS Player open and on the same network?</string>
     <string name="codigo_rechazado">The computer rejected the code. Scan it again.</string>
-    <string name="sesion_caducada">The YouTube Music session expired. Sign in again on your computer and link again.</string>
+    <string name="sesion_caducada">The YouTube Music session expired. Sign in again.</string>
     <string name="falta_permiso_almacenamiento">Storage permission is needed to copy songs</string>
     <string name="error_conexion">Connection error</string>
     <string name="copiar_canciones">Copy songs</string>
@@ -242,9 +246,9 @@
     <string name="copiando_del_ordenador">Copying from your computer</string>
     <string name="youtube_music">YouTube Music</string>
     <string name="youtube_music_detalle">Your playlists from your account</string>
-    <string name="youtube_conectado">Signed in with your computer’s session</string>
+    <string name="youtube_conectado">Signed in</string>
     <string name="youtube_sin_sesion">Not signed in</string>
-    <string name="youtube_sin_sesion_detalle">Link your computer to bring over your YouTube Music session.</string>
+    <string name="youtube_sin_sesion_detalle">Sign in to listen to your playlists without copying songs.</string>
     <string name="abrir_en_youtube_music">Open in YouTube Music</string>
     <plurals name="n_copiadas">
         <item quantity="one">%d song copied</item>
@@ -284,6 +288,8 @@
     <string name="marcar_explicitas">Mark explicit songs</string>
     <string name="marcar_explicitas_detalle">An “E” next to songs that YouTube Music marks as explicit</string>
     <string name="video_no_compatible">This phone can’t play this video</string>
+    <string name="videoclip_no_disponible">No music video is available for this song</string>
+    <string name="videoclip_error_descarga">Couldn’t download the music video</string>
     <string name="actualizacion_titulo">New version available</string>
     <string name="novedades">What’s new</string>
     <string name="mas_tarde">Later</string>
@@ -314,4 +320,67 @@
     <string name="ver_novedades">View release notes</string>
     <string name="descargando_actualizacion">Downloading…</string>
     <string name="actualizacion_bytes">%1$s of %2$s</string>
+    <string name="youtube_iniciar_sesion">Sign in</string>
+    <string name="youtube_usar_cuenta">Use this account</string>
+    <string name="youtube_cambiar_cuenta">Change account</string>
+    <string name="youtube_importar_sesion">Import from computer</string>
+    <string name="youtube_acceso_fallido">Could not save your session. Wait until YouTube Music loads and try again.</string>
+    <string name="audio_no_disponible">This audio is unavailable. Try another song or check your connection.</string>
+    <string name="completando_sincronizacion">Updating artwork and lyrics…</string>
+    <string name="descargas">Downloads</string>
+    <string name="pausar">Pause</string>
+    <string name="descargar">Download</string>
+    <string name="descargar_lista">Download playlist</string>
+    <string name="sin_conexion">Available offline</string>
+    <string name="reanudar">Resume</string>
+    <string name="sin_descargas">No downloads yet</string>
+    <string name="sin_descargas_detalle">Download a YouTube Music song or playlist to listen without Internet.</string>
+    <string name="vincular_youtube">Link to YouTube Music</string>
+    <string name="vincular_youtube_detalle">New songs will be downloaded and added to your local playlist. Your own songs stay. Nothing changes on YouTube.</string>
+    <string name="enlace_lista_youtube">Playlist link</string>
+    <string name="vincular_y_descargar">Link and download</string>
+    <string name="sincronizando_listas">Updating playlists…</string>
+    <string name="sincronizar_youtube">Sync with YouTube Music</string>
+    <string name="desvincular_youtube">Unlink YouTube Music</string>
+    <string name="lista_vinculada_youtube">Linked to %1$s</string>
+    <string name="lista_por_enlace">Download a playlist by link</string>
+    <string name="enlace_lista_invalido">Paste a YouTube playlist link.</string>
+    <plurals name="descargas_pendientes">
+        <item quantity="one">%1$d song remaining</item>
+        <item quantity="other">%1$d songs remaining</item>
+    </plurals>
+    <plurals name="descargas_fallidas">
+        <item quantity="one">%1$d song could not be downloaded</item>
+        <item quantity="other">%1$d songs could not be downloaded</item>
+    </plurals>
+    <string name="preparando_audio">Preparing audio…</string>
+    <string name="anadir_canciones">Add songs</string>
+    <string name="anadir_seleccion">Add (%1$d)</string>
+    <string name="ya_en_lista">Already in this playlist</string>
+    <string name="listas_sin_resultados">No matches</string>
+    <plurals name="canciones_anadidas">
+        <item quantity="one">%1$d song added</item>
+        <item quantity="other">%1$d songs added</item>
+    </plurals>
+    <string name="sin_canciones_nuevas">No new songs to add</string>
+    <string name="ultima_sincronizacion">Synced %1$s · %2$s</string>
+    <string name="descargas_en_espera">Queued</string>
+    <string name="ver_cola_completa">Show queue (%1$d)</string>
+    <string name="cancelar_descarga">Cancel download</string>
+    <string name="descarga_pausada">Downloads paused</string>
+    <string name="deshacer">Undo</string>
+    <string name="seleccionar_cancion">Select song</string>
+    <string name="buscar_en_lista">Search this playlist</string>
+    <string name="orden_lista">Playlist order</string>
+    <string name="orden_original">Original order</string>
+    <string name="orden_ultimas">Last added</string>
+    <string name="orden_duracion">Duration: longest first</string>
+    <string name="cola_quitada">Song removed from queue</string>
+    <string name="cola_vaciada">Upcoming songs removed</string>
+    <string name="cola_reordenada">Queue reordered</string>
+    <string name="orden_sin_aleatorio">Turn shuffle off to reorder</string>
+    <plurals name="canciones_quitadas">
+        <item quantity="one">%1$d song removed from playlist</item>
+        <item quantity="other">%1$d songs removed from playlist</item>
+    </plurals>
 </resources>

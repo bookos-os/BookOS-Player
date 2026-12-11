@@ -12,6 +12,8 @@ import com.bookos.player.reproduccion.InfoPista
 import com.bookos.player.reproduccion.Temporizador
 import com.bookos.player.vinculo.Sincronizador
 import com.bookos.player.vinculo.Vinculo
+import com.bookos.player.youtube.AudioYouTube
+import com.bookos.player.youtube.DescargasYouTube
 import com.bookos.player.youtube.YouTubeMusic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,8 @@ class BookOSApp : Application() {
     val vinculo by lazy { Vinculo(this) }
     val sincronizador by lazy { Sincronizador(this, ambito) }
     val youtube by lazy { YouTubeMusic(this) }
+    val audioYouTube by lazy { AudioYouTube(this) }
+    val descargasYouTube by lazy { DescargasYouTube(this, ambito) }
 
     /** Lo que el servicio sabe de la pista en curso y la interfaz no puede leer por la sesión. */
     val infoPista = MutableStateFlow(InfoPista())

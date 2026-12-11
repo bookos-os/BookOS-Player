@@ -17,9 +17,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.bookos.player.R
 import com.bookos.player.app
+import com.bookos.player.youtube.AudioYouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +48,7 @@ sealed interface EstadoSincronizacion {
     data object Inactiva : EstadoSincronizacion
     data object Conectando : EstadoSincronizacion
     data class Copiando(val hechas: Int, val total: Int) : EstadoSincronizacion
+    data object Completando : EstadoSincronizacion
     data class Hecha(val nuevas: Int, val listas: Int) : EstadoSincronizacion
     data class Error(val fallo: Throwable) : EstadoSincronizacion
 }
@@ -105,12 +110,13 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         return true
     }
 
-    /** El videoclip copiado de una canción que vino del ordenador, si lo hay. */
-    fun videoclipDe(ruta: String): Videoclip? {
-        val archivo = File(ruta)
-        if (archivo.parentFile?.name != CARPETA) return null
-        val id = archivo.nameWithoutExtension
-        val video = EXTENSIONES_VIDEO.map { File(videoclips, "$id.$it") }.firstOrNull { it.isFile } ?: return null
+    fun idCancionCopiada(ruta: String): String? = File(ruta).takeIf { it.parentFile == carpeta }
+        ?.nameWithoutExtension?.takeIf(AudioYouTube.ID_VIDEO::matches)
+
+    fun videoclipCopiado(id: String): Videoclip? {
+        require(AudioYouTube.ID_VIDEO.matches(id))
+        val video = EXTENSIONES_VIDEO.map { File(videoclips, "$id.$it") }
+            .firstOrNull { it.isFile && it.length() > 0 } ?: return null
         val tramos = File(videoclips, "$id.tramos.json").takeIf { it.isFile }?.let { f ->
             runCatching {
                 val arr = JSONArray(f.readText())
@@ -137,9 +143,8 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
     private suspend fun copiar(): EstadoSincronizacion {
         val app = contexto.app
         val vinculo = app.vinculo
-        // La sesión primero: aunque luego falle la copia, YouTube Music ya
-        // funciona en el móvil.
-        traerSesion()
+        // Copiar archivos no debe sustituir la cuenta iniciada en el móvil.
+        if (!app.youtube.conectado.value) traerSesion()
         val listas = JSONArray(vinculo.pedir("listas")).objetos()
         val pistas = listas.flatMap { it.optJSONArray("pistas")?.objetos().orEmpty() }.distinctBy { it.getString("archivo") }
         val pendientes = pistas.filter { local(it.getString("archivo")).length() != it.optLong("bytes") }
@@ -150,10 +155,22 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
         else pistas.filter { p -> p.texto("video")?.let { destinoVideo(p, it).length() != p.optLong("videoBytes") } == true }
 
         val total = pendientes.size + videos.size
-        pendientes.forEachIndexed { i, p ->
-            _estado.value = EstadoSincronizacion.Copiando(i, total)
-            notificar(i, total)
-            copiarAudio(p.getString("archivo"))
+        var audiosHechos = 0
+        val progreso = Any()
+        _estado.value = EstadoSincronizacion.Copiando(0, total)
+        // Dos conexiones ocultan la espera entre peticiones sin saturar el
+        // almacenamiento del teléfono con muchas escrituras simultáneas.
+        coroutineScope {
+            pendientes.chunked(2).forEach { lote ->
+                lote.map { p -> async {
+                    copiarAudio(p.getString("archivo"))
+                    synchronized(progreso) {
+                        audiosHechos++
+                        _estado.value = EstadoSincronizacion.Copiando(audiosHechos, total)
+                        notificar(audiosHechos, total)
+                    }
+                } }.awaitAll()
+            }
         }
         videos.forEachIndexed { i, p ->
             _estado.value = EstadoSincronizacion.Copiando(pendientes.size + i, total)
@@ -169,6 +186,7 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
                 temporal.delete()
             }
         }
+        _estado.value = EstadoSincronizacion.Completando
         // El mapa de tramos pesa unos bytes y cambia si el escritorio rehace
         // la alineación: se reescribe siempre que haya vídeo aquí.
         for (p in pistas) {

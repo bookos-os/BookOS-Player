@@ -22,8 +22,10 @@ data class Cancion(
     val anio: Int,
     val anadidaSeg: Long,
     val mime: String,
+    val uriRemota: String? = null,
+    val miniaturaRemota: String? = null,
 ) {
-    val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+    val uri: Uri get() = uriRemota?.let(Uri::parse) ?: ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val carpeta: String get() = ruta.substringBeforeLast('/', "")
     val artistaPrincipal: String get() = artistaAlbum.ifBlank { artista }
 }
@@ -41,3 +43,21 @@ data class Artista(
     val canciones: List<Cancion>,
     val albumes: Int,
 )
+
+/** Los datos remotos viajan en la sesión; no dependen del permiso de MediaStore. */
+fun cancionDeYouTube(id: String, titulo: String, artista: String, album: String, duracionMs: Long, miniatura: String?): Cancion = Cancion(
+    id = -(id.hashCode().toLong() and 0xffffffffL) - 1, ruta = "bookos-youtube://$id", titulo = titulo, artista = artista, album = album,
+    artistaAlbum = artista, albumId = -("$artista/${album.ifBlank { titulo }}".hashCode().toLong() and 0xffffffffL) - 1, duracionMs = duracionMs, numeroPista = 0, anio = 0,
+    anadidaSeg = 0, mime = "audio/*", uriRemota = "bookos-youtube://$id", miniaturaRemota = miniatura,
+)
+
+fun Cancion.aJsonRemoto(): org.json.JSONObject = org.json.JSONObject()
+    .put("id", ruta.substringAfter("://")).put("titulo", titulo).put("artista", artista)
+    .put("album", album).put("duracionMs", duracionMs).put("miniatura", miniaturaRemota)
+
+fun cancionesRemotasDesdeJson(a: org.json.JSONArray?): List<Cancion> =
+    if (a == null) emptyList() else (0 until a.length()).map { i ->
+        val r = a.getJSONObject(i)
+        cancionDeYouTube(r.getString("id"), r.optString("titulo"), r.optString("artista"),
+            r.optString("album"), r.optLong("duracionMs"), r.optString("miniatura").takeIf { it.isNotBlank() })
+    }

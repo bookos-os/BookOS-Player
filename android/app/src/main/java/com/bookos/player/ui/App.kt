@@ -1,5 +1,9 @@
 package com.bookos.player.ui
 
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -7,7 +11,6 @@ import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -64,8 +67,11 @@ val LocalPantalla = compositionLocalOf<Pantalla> { Pantalla.Inicio }
 @Composable
 fun AppBookOS(ui: Interfaz) {
     val ajustes by ui.app.estado.ajustes.collectAsStateWithLifecycle()
+    val reproduccion by ui.reproductor.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(reproduccion.error) { reproduccion.error?.let(ui::avisar) }
     TemaBookOS(ajustes.tema, ajustes.colorDinamico) {
         CompositionLocalProvider(LocalInterfaz provides ui) {
+        CompositionLocalProvider(LocalBiblioteca provides recordarBiblioteca()) {
             // Conserva el desplazamiento de cada pantalla al volver atrás.
             val estados = rememberSaveableStateHolder()
             val clave = ui.pila.size to ui.actual
@@ -91,20 +97,16 @@ fun AppBookOS(ui: Interfaz) {
             // Después del predictivo: el último registrado manda, y el reproductor
             // abierto se cierra antes de tocar la pila.
             BackHandler(enabled = ui.reproductorAbierto) { ui.atras() }
+            BackHandler(enabled = ui.seleccion.isNotEmpty()) { ui.salirSeleccion() }
+            LaunchedEffect(ui.reproductorAbierto) { if (ui.reproductorAbierto) ui.salirSeleccion() }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                 val densidad = LocalDensity.current
                 var altoInferior by remember { mutableStateOf(0.dp) }
                 Box(Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalRellenoInferior provides altoInferior) {
                     Box(Modifier.fillMaxSize()) {
-                        val espacial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-                        val escala = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-                        // Fundidos escalonados del patrón de Material (eje compartido y
-                        // fundido cruzado): la saliente se va en 90 ms y la entrante
-                        // aparece de 90 a 300. Con los resortes del esquema las dos
-                        // páginas se veían a medias a la vez (capturado con las
-                        // animaciones del emulador a ×10).
-                        val efectos = tween<Float>(durationMillis = 210, delayMillis = 90)
+                        val espacial = tween<IntOffset>(durationMillis = 200)
+                        val efectos = tween<Float>(durationMillis = 150)
                         val efectosRapidos = tween<Float>(durationMillis = 90)
                         rememberTransition(transicion).AnimatedContent(
                             transitionSpec = {
@@ -125,7 +127,7 @@ fun AppBookOS(ui: Interfaz) {
                                             (scaleOut(tween(300), targetScale = 0.9f) + fadeOut(tween(300, easing = EaseInCubic))))
                                             .apply { targetContentZIndex = -1f }
                                     Movimiento.PESTANA ->
-                                        (fadeIn(efectos) + scaleIn(escala, initialScale = 0.94f)) togetherWith fadeOut(efectosRapidos)
+                                        fadeIn(efectos) togetherWith fadeOut(efectosRapidos)
                                 }
                             },
                         ) { (nivel, p) ->
@@ -142,29 +144,46 @@ fun AppBookOS(ui: Interfaz) {
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(altoInferior + 24.dp)
                             .background(Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo.copy(alpha = 0.92f), fondo))),
                     )
+                    // La carátula vuela del mini reproductor a la pantalla completa (y de
+                    // vuelta). La capa compartida envuelve solo a esos dos: SharedTransitionLayout
+                    // activa una pasada de lookahead en todo lo que contiene, y alrededor de
+                    // toda la app medía cada pantalla dos veces al cambiar de pestaña (la
+                    // traza en el Redmi: un 28 % del hilo principal en performLookaheadMeasure).
+                    SharedTransitionLayout(Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalTransicionCompartida provides this) {
+                    Box(Modifier.fillMaxSize()) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        SnackbarHost(ui.avisos)
+                        if (!ui.reproductorAbierto) SnackbarHost(ui.avisos)
                         Column(
                             Modifier
                                 .onSizeChanged { altoInferior = with(densidad) { it.height.toDp() } }
                                 .navigationBarsPadding()
                                 .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp),
+                                // Separada del borde, como pide M3 para una barra flotante.
+                                .padding(bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            MiniReproductor()
+                            AnimatedVisibility(!ui.reproductorAbierto, enter = fadeIn(), exit = fadeOut()) {
+                                CompositionLocalProvider(LocalVisibilidadAnimada provides this) { MiniReproductor() }
+                            }
                             val raiz = ui.pila.getOrNull(1)?.takeIf { it in ui.raices } ?: Pantalla.Inicio
                             BarraFlotante(ajustes.pestanas, raiz, ui::pulsarPestana)
                         }
                     }
+                    AnimatedVisibility(
+                        ui.reproductorAbierto,
+                        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+                        exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
+                    ) {
+                        CompositionLocalProvider(LocalVisibilidadAnimada provides this) {
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { ReproductorCompleto() }
+                        }
+                    }
+                    }
+                    }
+                    }
                 }
-            }
-            AnimatedVisibility(
-                ui.reproductorAbierto,
-                enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-                exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
-            ) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { ReproductorCompleto() }
             }
             ui.anadirALista?.let { rutas -> DialogoAnadirALista(rutas) { ui.anadirALista = null } }
             ui.detalles?.let { c -> DialogoDetalles(c) { ui.detalles = null } }
@@ -176,6 +195,7 @@ fun AppBookOS(ui: Interfaz) {
             }
             val aviso by ui.app.actualizador.aviso.collectAsStateWithLifecycle()
             aviso?.let { AvisoActualizacion(it) { ui.app.actualizador.cerrarAviso() } }
+        }
         }
     }
 }
@@ -196,7 +216,22 @@ private fun Contenido(p: Pantalla) {
         is Pantalla.Album -> PantallaAlbum(p.id)
         is Pantalla.Artista -> PantallaArtista(p.nombre)
         is Pantalla.Lista -> PantallaLista(p.id)
+        Pantalla.DescargasYouTube -> PantallaDescargasYouTube()
+        Pantalla.AccesoYouTube -> PantallaAccesoYouTube()
         Pantalla.YouTube -> PantallaYouTube()
         is Pantalla.ListaYouTube -> PantallaListaYouTube(p.id, p.titulo)
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalTransicionCompartida = compositionLocalOf<SharedTransitionScope?> { null }
+val LocalVisibilidadAnimada = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** La carátula de la canción actual, compartida entre el mini reproductor y la pantalla completa. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.caratulaCompartida(): Modifier {
+    val transicion = LocalTransicionCompartida.current ?: return this
+    val visibilidad = LocalVisibilidadAnimada.current ?: return this
+    return with(transicion) { this@caratulaCompartida.sharedElement(rememberSharedContentState("caratula-actual"), visibilidad) }
 }

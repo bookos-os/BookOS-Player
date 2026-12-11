@@ -173,9 +173,9 @@ fun VideoPantallaCompleta(video: VideoSincronizado, alCerrar: () -> Unit) {
  * un recuadro negro no explica nada.
  */
 @Composable
-fun PanelVideo(video: VideoSincronizado, c: Cancion, alAmpliar: () -> Unit) {
+fun PanelVideo(video: VideoSincronizado, c: Cancion, modifier: Modifier = Modifier, alAmpliar: () -> Unit) {
     if (video.fallo) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Caratula(c.albumId, c.id, Modifier.fillMaxWidth(0.6f).aspectRatio(1f), LADO_GRANDE, RoundedCornerShape(32.dp))
             Spacer(Modifier.height(16.dp))
             Text(
@@ -187,7 +187,7 @@ fun PanelVideo(video: VideoSincronizado, c: Cancion, alAmpliar: () -> Unit) {
         }
         return
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         Box {
             SuperficieVideo(video, Modifier.clip(RoundedCornerShape(32.dp)).background(Color.Black))
             FilledTonalIconButton(

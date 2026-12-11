@@ -23,9 +23,10 @@ android {
     defaultConfig {
         applicationId = "com.bookos.player"
         minSdk = 26
+        testInstrumentationRunner = "com.bookos.player.PruebaFundido"
         targetSdk = 37
-        versionCode = 802
-        versionName = "0.8.2"
+        versionCode = 803
+        versionName = "0.8.3"
         // Permite probar el aviso con el código actual sin rebajar el código de instalación.
         providers.gradleProperty("versionPrueba").orNull?.let { versionName = it }
     }
@@ -55,6 +56,7 @@ android {
 
     // Un APK por arquitectura no ahorra nada: no hay código nativo propio.
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -82,6 +84,7 @@ base {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
@@ -91,6 +94,10 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1") {
+        // El extractor usa Context de Rhino directamente, no el puente javax.script de Java SE.
+        exclude(group = "org.mozilla", module = "rhino-engine")
+    }
     implementation(libs.coroutines.android)
     implementation(libs.profileinstaller)
     // Escáner del QR de vínculo: muchas cámaras (la de LineageOS incluida) leen

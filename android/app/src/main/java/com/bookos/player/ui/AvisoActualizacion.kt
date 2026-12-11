@@ -19,7 +19,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -51,6 +64,7 @@ import com.bookos.player.actualizacion.EstadoActualizacion
 import com.bookos.player.actualizacion.NotasVersion
 
 /** Las notas completas quedan a un toque para que avisar de una versión no tape toda la app. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AvisoActualizacion(info: Actualizacion, alCerrar: () -> Unit) {
     val ui = LocalInterfaz.current
@@ -67,24 +81,52 @@ fun AvisoActualizacion(info: Actualizacion, alCerrar: () -> Unit) {
             }
         }.orEmpty()
     }
+    val movimiento = MaterialTheme.motionScheme
+    // La descarga llega a trozos: sin suavizar, la barra avanzaba a saltos.
+    val fraccion by animateFloatAsState(
+        (estado as? EstadoActualizacion.Descargando)?.fraccion ?: 0f,
+        movimiento.slowEffectsSpec(),
+        label = "fraccion",
+    )
+    // Lo que cambia entre estados funde y el cuadro cambia de alto con la curva
+    // del sistema de movimiento, en vez de saltar de tamaño.
+    val transicion: AnimatedContentTransitionScope<*>.() -> ContentTransform = {
+        (fadeIn(movimiento.defaultEffectsSpec()) togetherWith fadeOut(movimiento.fastEffectsSpec()))
+            .using(SizeTransform(clip = false) { _, _ -> movimiento.defaultSpatialSpec() })
+    }
     AlertDialog(
         onDismissRequest = alCerrar,
+        icon = {
+            // El icono rebota al entrar: dice «hay algo nuevo» antes de leer nada.
+            val escala = remember { Animatable(0.6f) }
+            LaunchedEffect(Unit) { escala.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+            Icono(R.drawable.ic_system_update, null, Modifier.graphicsLayer { scaleX = escala.value; scaleY = escala.value })
+        },
         title = {
-            Text(stringResource(when (estado) {
-                is EstadoActualizacion.Descargando -> R.string.descargando_actualizacion
-                EstadoActualizacion.Instalando -> R.string.instalando
-                else -> R.string.actualizacion_titulo
-            }))
+            AnimatedContent(
+                when (estado) {
+                    is EstadoActualizacion.Descargando -> R.string.descargando_actualizacion
+                    EstadoActualizacion.Instalando -> R.string.instalando
+                    else -> R.string.actualizacion_titulo
+                },
+                transitionSpec = transicion,
+                label = "titulo",
+            ) { Text(stringResource(it), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
         },
         text = {
-            AnimatedContent(estado, Modifier.fillMaxWidth(), transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it::class }, label = "estado") { e ->
+            AnimatedContent(estado, Modifier.fillMaxWidth(), transitionSpec = transicion, contentKey = { it::class }, label = "estado") { e ->
                 when (e) {
                     is EstadoActualizacion.Descargando -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (e.bytesTotales > 0) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                LinearProgressIndicator(progress = { e.fraccion }, modifier = Modifier.weight(1f))
+                                // La misma onda que la barra del reproductor: dice «en marcha».
+                                LinearWavyProgressIndicator(progress = { fraccion }, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(12.dp))
-                                Text(stringResource(R.string.actualizacion_progreso, (e.fraccion * 100).toInt()), style = MaterialTheme.typography.labelLarge)
+                                // Cifras de ancho fijo: si no, el porcentaje bailaba al subir.
+                                Text(
+                                    stringResource(R.string.actualizacion_progreso, (fraccion * 100).toInt()),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                )
                             }
                             Text(
                                 stringResource(R.string.actualizacion_bytes,
@@ -94,11 +136,11 @@ fun AvisoActualizacion(info: Actualizacion, alCerrar: () -> Unit) {
                                 color = colores.onSurfaceVariant,
                             )
                         } else {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                             Text(Formatter.formatShortFileSize(contexto, e.bytesDescargados), style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    EstadoActualizacion.Instalando -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    EstadoActualizacion.Instalando -> Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     is EstadoActualizacion.Error -> Text(stringResource(R.string.error_actualizacion, e.mensaje), color = colores.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(

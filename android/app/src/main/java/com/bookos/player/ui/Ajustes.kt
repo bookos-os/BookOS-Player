@@ -81,30 +81,8 @@ fun PantallaAjustes() {
 
     PantallaBase(titulo = stringResource(R.string.ajustes)) { relleno ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding() + 32.dp)) {
-            item {
-                Seccion(stringResource(R.string.apariencia), Tono.PRIMARIO) {
-                    fila {
-                        Opcion(
-                            R.drawable.ic_dark_mode, stringResource(R.string.tema),
-                            stringResource(when (a.tema) {
-                                Tema.SISTEMA -> R.string.tema_sistema
-                                Tema.CLARO -> R.string.tema_claro
-                                Tema.OSCURO -> R.string.tema_oscuro
-                            }),
-                        ) { dialogo = "tema" }
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) fila {
-                        Interruptor(R.drawable.ic_palette, stringResource(R.string.color_dinamico), stringResource(R.string.color_dinamico_detalle), a.colorDinamico) {
-                            cambiar { x -> x.copy(colorDinamico = it) }
-                        }
-                    }
-                    fila {
-                        Opcion(R.drawable.ic_drag_handle, stringResource(R.string.barra_navegacion), stringResource(R.string.barra_navegacion_detalle), navega = true) {
-                            dialogo = "barra"
-                        }
-                    }
-                }
-            }
+            // De lo que más se toca a lo que menos. Antes eran siete secciones: Letras
+            // y Actualizaciones, de dos filas, sueltas, y YouTube dentro de «Ordenador».
             item {
                 Seccion(stringResource(R.string.reproduccion), Tono.TERCIARIO) {
                     fila {
@@ -159,29 +137,6 @@ fun PantallaAjustes() {
                 }
             }
             item {
-                Seccion(stringResource(R.string.ordenador), Tono.SECUNDARIO) {
-                    fila { TarjetaOrdenador() }
-                    fila {
-                        val conectado by ui.app.youtube.conectado.collectAsStateWithLifecycle()
-                        Opcion(
-                            R.drawable.ic_cloud_download, stringResource(R.string.youtube_music),
-                            stringResource(if (conectado) R.string.youtube_conectado else R.string.youtube_sin_sesion),
-                            navega = true,
-                        ) { ui.ir(Pantalla.YouTube) }
-                    }
-                    fila {
-                        Interruptor(R.drawable.ic_videocam, stringResource(R.string.copiar_videoclips), stringResource(R.string.copiar_videoclips_detalle), a.copiarVideoclips) {
-                            cambiar { x -> x.copy(copiarVideoclips = it) }
-                        }
-                    }
-                    fila {
-                        Interruptor(R.drawable.ic_person, stringResource(R.string.fotos_artistas), stringResource(R.string.fotos_artistas_detalle), a.fotosArtistas) {
-                            cambiar { x -> x.copy(fotosArtistas = it) }
-                        }
-                    }
-                }
-            }
-            item {
                 val lista = bib as? EstadoBiblioteca.Lista
                 Seccion(stringResource(R.string.biblioteca), Tono.PRIMARIO) {
                     fila {
@@ -215,10 +170,6 @@ fun PantallaAjustes() {
                             ui.avisar(ui.app.getString(R.string.leyendo_biblioteca))
                         }
                     }
-                }
-            }
-            item {
-                Seccion(stringResource(R.string.letras), Tono.TERCIARIO) {
                     fila {
                         Interruptor(R.drawable.ic_lyrics, stringResource(R.string.letras_en_linea), stringResource(R.string.letras_en_linea_detalle), a.letrasEnLinea) {
                             cambiar { x -> x.copy(letrasEnLinea = it) }
@@ -238,22 +189,67 @@ fun PantallaAjustes() {
                 }
             }
             item {
-                Seccion(stringResource(R.string.actualizaciones), Tono.SECUNDARIO) {
+                Seccion(stringResource(R.string.conexiones), Tono.SECUNDARIO) {
+                    fila { TarjetaOrdenador() }
                     fila {
-                        Interruptor(R.drawable.ic_new_releases, stringResource(R.string.buscar_actualizaciones), stringResource(R.string.buscar_actualizaciones_detalle), a.buscarActualizaciones) {
-                            cambiar { x -> x.copy(buscarActualizaciones = it) }
+                        val conectado by ui.app.youtube.conectado.collectAsStateWithLifecycle()
+                        Opcion(
+                            R.drawable.ic_cloud_download, stringResource(R.string.youtube_music),
+                            stringResource(if (conectado) R.string.youtube_conectado else R.string.youtube_sin_sesion),
+                            navega = true,
+                        ) { ui.ir(Pantalla.YouTube) }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_videocam, stringResource(R.string.copiar_videoclips), stringResource(R.string.copiar_videoclips_detalle), a.copiarVideoclips) {
+                            cambiar { x -> x.copy(copiarVideoclips = it) }
                         }
                     }
-                    fila { TarjetaActualizacion() }
+                    fila {
+                        Interruptor(R.drawable.ic_person, stringResource(R.string.fotos_artistas), stringResource(R.string.fotos_artistas_detalle), a.fotosArtistas) {
+                            cambiar { x -> x.copy(fotosArtistas = it) }
+                        }
+                    }
                 }
             }
             item {
+                Seccion(stringResource(R.string.apariencia), Tono.TERCIARIO) {
+                    fila {
+                        Opcion(
+                            R.drawable.ic_dark_mode, stringResource(R.string.tema),
+                            stringResource(when (a.tema) {
+                                Tema.SISTEMA -> R.string.tema_sistema
+                                Tema.CLARO -> R.string.tema_claro
+                                Tema.OSCURO -> R.string.tema_oscuro
+                            }),
+                        ) { dialogo = "tema" }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) fila {
+                        Interruptor(R.drawable.ic_palette, stringResource(R.string.color_dinamico), stringResource(R.string.color_dinamico_detalle), a.colorDinamico) {
+                            cambiar { x -> x.copy(colorDinamico = it) }
+                        }
+                    }
+                    fila {
+                        Opcion(R.drawable.ic_drag_handle, stringResource(R.string.barra_navegacion), stringResource(R.string.barra_navegacion_detalle), navega = true) {
+                            dialogo = "barra"
+                        }
+                    }
+                }
+            }
+            item {
+                // Versión, actualizaciones y la búsqueda automática juntas: es lo que
+                // se busca al preguntar «¿qué versión tengo y hay otra?».
                 Seccion(stringResource(R.string.acerca_de), Tono.PRIMARIO) {
                     fila {
                         Opcion(R.drawable.ic_info, stringResource(R.string.app_name), stringResource(R.string.version, BuildConfig.VERSION_NAME), navega = true) {
                             ui.ir(Pantalla.AcercaDe)
                         }
                     }
+                    fila {
+                        Interruptor(R.drawable.ic_new_releases, stringResource(R.string.buscar_actualizaciones), stringResource(R.string.buscar_actualizaciones_detalle), a.buscarActualizaciones) {
+                            cambiar { x -> x.copy(buscarActualizaciones = it) }
+                        }
+                    }
+                    fila { TarjetaActualizacion() }
                 }
             }
         }
@@ -299,7 +295,8 @@ private fun TarjetaActualizacion() {
     val estado by ui.app.actualizador.estado.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (val e = estado) {
-            EstadoActualizacion.Inactivo -> Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
+            // La versión ya está en la fila de arriba, en la misma sección.
+            EstadoActualizacion.Inactivo -> {}
             EstadoActualizacion.Buscando -> {
                 Text(stringResource(R.string.buscando_actualizacion))
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth())

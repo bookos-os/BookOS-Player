@@ -83,6 +83,9 @@
     <string name="ir_al_album">Ir al álbum</string>
     <string name="ir_al_artista">Ir al artista</string>
     <string name="letra">Letra</string>
+    <string name="volumen">Volumen</string>
+    <string name="cancion">Canción</string>
+    <string name="salida_audio">Salida de audio</string>
     <string name="letra_error">No se pudo descargar la letra</string>
     <string name="letras">Letras</string>
     <string name="letras_en_linea">Buscar letras en internet</string>
@@ -220,6 +223,7 @@
         <item quantity="many">%1$s reproducciones</item>
         <item quantity="other">%1$s reproducciones</item>
     </plurals>
+    <string name="conexiones">Conexiones</string>
     <string name="ordenador">Ordenador</string>
     <string name="vincular_ordenador">Vincular con el ordenador</string>
     <string name="vincular_ordenador_detalle">En BookOS Player del ordenador, abre Ajustes › YouTube Music › Vincular móvil. Luego escanea el QR desde aquí o escribe el código.</string>
@@ -234,7 +238,7 @@
     <string name="codigo_invalido">Ese código no es válido</string>
     <string name="ordenador_sin_respuesta">El ordenador no contesta. ¿Está BookOS Player abierto y en la misma red?</string>
     <string name="codigo_rechazado">El ordenador no acepta el código. Vuelve a escanearlo.</string>
-    <string name="sesion_caducada">La sesión de YouTube Music caducó. Vuelve a iniciarla en el ordenador y vincula otra vez.</string>
+    <string name="sesion_caducada">La sesión de YouTube Music caducó. Inicia sesión de nuevo.</string>
     <string name="falta_permiso_almacenamiento">Hace falta el permiso de almacenamiento para copiar canciones</string>
     <string name="error_conexion">Error de conexión</string>
     <string name="copiar_canciones">Copiar canciones</string>
@@ -248,9 +252,9 @@
     <string name="copiando_del_ordenador">Copiando del ordenador</string>
     <string name="youtube_music">YouTube Music</string>
     <string name="youtube_music_detalle">Tus listas de tu cuenta</string>
-    <string name="youtube_conectado">Con la sesión del ordenador</string>
+    <string name="youtube_conectado">Sesión iniciada</string>
     <string name="youtube_sin_sesion">Sin sesión</string>
-    <string name="youtube_sin_sesion_detalle">Vincula el ordenador para traer tu sesión de YouTube Music.</string>
+    <string name="youtube_sin_sesion_detalle">Entra con tu cuenta y escucha tus listas sin copiar canciones.</string>
     <string name="abrir_en_youtube_music">Abrir en YouTube Music</string>
     <plurals name="n_copiadas">
         <item quantity="one">%d canción copiada</item>
@@ -294,6 +298,8 @@
     <string name="marcar_explicitas">Marcar canciones explícitas</string>
     <string name="marcar_explicitas_detalle">Una «E» junto a las que YouTube Music marca como explícitas</string>
     <string name="video_no_compatible">Este móvil no puede reproducir el vídeo</string>
+    <string name="videoclip_no_disponible">No hay un videoclip disponible para esta canción</string>
+    <string name="videoclip_error_descarga">No se pudo descargar el videoclip</string>
     <string name="actualizacion_titulo">Nueva versión disponible</string>
     <string name="novedades">Novedades</string>
     <string name="mas_tarde">Más tarde</string>
@@ -324,4 +330,69 @@
     <string name="ver_novedades">Ver novedades</string>
     <string name="descargando_actualizacion">Descargando…</string>
     <string name="actualizacion_bytes">%1$s de %2$s</string>
+    <string name="youtube_iniciar_sesion">Iniciar sesión</string>
+    <string name="youtube_usar_cuenta">Usar esta cuenta</string>
+    <string name="youtube_cambiar_cuenta">Cambiar de cuenta</string>
+    <string name="youtube_importar_sesion">Importar del ordenador</string>
+    <string name="youtube_acceso_fallido">No se pudo guardar la sesión. Espera a que cargue YouTube Music y vuelve a intentarlo.</string>
+    <string name="audio_no_disponible">Este audio no está disponible. Prueba otra canción o comprueba la conexión.</string>
+    <string name="completando_sincronizacion">Actualizando carátulas y letras…</string>
+    <string name="descargas">Descargas</string>
+    <string name="pausar">Pausar</string>
+    <string name="descargar">Descargar</string>
+    <string name="descargar_lista">Descargar lista</string>
+    <string name="sin_conexion">Disponible sin conexión</string>
+    <string name="reanudar">Reanudar</string>
+    <string name="sin_descargas">Todavía no hay descargas</string>
+    <string name="sin_descargas_detalle">Descarga una canción o lista de YouTube Music para escuchar sin Internet.</string>
+    <string name="vincular_youtube">Vincular con YouTube Music</string>
+    <string name="vincular_youtube_detalle">Las canciones nuevas se descargarán y se añadirán a tu lista local. Lo que añadiste tú se conserva. YouTube no se modifica.</string>
+    <string name="enlace_lista_youtube">Enlace de la lista</string>
+    <string name="vincular_y_descargar">Vincular y descargar</string>
+    <string name="sincronizando_listas">Actualizando listas…</string>
+    <string name="sincronizar_youtube">Sincronizar con YouTube Music</string>
+    <string name="desvincular_youtube">Desvincular YouTube Music</string>
+    <string name="lista_vinculada_youtube">Vinculada a %1$s</string>
+    <string name="lista_por_enlace">Descargar una lista por enlace</string>
+    <string name="enlace_lista_invalido">Pega el enlace de una lista de YouTube.</string>
+    <plurals name="descargas_pendientes">
+        <item quantity="one">Queda %1$d canción</item>
+        <item quantity="other">Quedan %1$d canciones</item>
+    </plurals>
+    <plurals name="descargas_fallidas">
+        <item quantity="one">No se pudo descargar %1$d canción</item>
+        <item quantity="other">No se pudieron descargar %1$d canciones</item>
+    </plurals>
+    <string name="preparando_audio">Preparando audio…</string>
+    <string name="anadir_canciones">Añadir canciones</string>
+    <string name="anadir_seleccion">Añadir (%1$d)</string>
+    <string name="ya_en_lista">Ya está en esta lista</string>
+    <string name="listas_sin_resultados">Sin resultados</string>
+    <plurals name="canciones_anadidas">
+        <item quantity="one">%1$d canción añadida</item>
+        <item quantity="many">%1$d canciones añadidas</item>
+        <item quantity="other">%1$d canciones añadidas</item>
+    </plurals>
+    <string name="sin_canciones_nuevas">No hay canciones nuevas que añadir</string>
+    <string name="ultima_sincronizacion">Sincronizada %1$s · %2$s</string>
+    <string name="descargas_en_espera">En espera</string>
+    <string name="ver_cola_completa">Ver cola (%1$d)</string>
+    <string name="cancelar_descarga">Cancelar descarga</string>
+    <string name="descarga_pausada">Descargas pausadas</string>
+    <string name="deshacer">Deshacer</string>
+    <string name="seleccionar_cancion">Seleccionar canción</string>
+    <string name="buscar_en_lista">Buscar en esta lista</string>
+    <string name="orden_lista">Orden de la lista</string>
+    <string name="orden_original">Orden original</string>
+    <string name="orden_ultimas">Últimas añadidas</string>
+    <string name="orden_duracion">Duración: mayor a menor</string>
+    <string name="cola_quitada">Canción quitada de la cola</string>
+    <string name="cola_vaciada">Se han quitado las canciones pendientes</string>
+    <string name="cola_reordenada">Cola reordenada</string>
+    <string name="orden_sin_aleatorio">Desactiva aleatorio para ordenar</string>
+    <plurals name="canciones_quitadas">
+        <item quantity="one">%1$d canción quitada de la lista</item>
+        <item quantity="many">%1$d canciones quitadas de la lista</item>
+        <item quantity="other">%1$d canciones quitadas de la lista</item>
+    </plurals>
 </resources>
