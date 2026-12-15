@@ -25,8 +25,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.bookos.player.PruebaFundido"
         targetSdk = 37
-        versionCode = 803
-        versionName = "0.8.3"
+        versionCode = 804
+        versionName = "0.8.4"
         // Permite probar el aviso con el código actual sin rebajar el código de instalación.
         providers.gradleProperty("versionPrueba").orNull?.let { versionName = it }
     }

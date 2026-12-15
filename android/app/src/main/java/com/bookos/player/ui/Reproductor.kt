@@ -1,5 +1,7 @@
 package com.bookos.player.ui
 
+import com.bookos.player.reproduccion.enColaManual
+
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -18,7 +20,7 @@ import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class EntradaCola(val indice: Int, val ruta: String)
+data class EntradaCola(val indice: Int, val ruta: String, val manual: Boolean = false)
 
 data class EstadoReproductor(
     val remotas: Map<String, Cancion> = emptyMap(),
@@ -110,7 +112,8 @@ class Reproductor(private val contexto: Context) {
         val salida = ArrayList<EntradaCola>(linea.windowCount)
         var i = linea.getFirstWindowIndex(p.shuffleModeEnabled)
         while (i != C.INDEX_UNSET && salida.size < linea.windowCount) {
-            salida += EntradaCola(i, p.getMediaItemAt(i).mediaId)
+            val pista = p.getMediaItemAt(i)
+            salida += EntradaCola(i, pista.mediaId, pista.enColaManual)
             i = linea.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
         }
         return salida

@@ -53,6 +53,16 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import kotlin.math.pow
 
+private const val EN_COLA_MANUAL = "com.bookos.player.cola_manual"
+
+internal val MediaItem.enColaManual: Boolean
+    get() = mediaMetadata.extras?.getBoolean(EN_COLA_MANUAL) == true
+
+private fun MediaItem.marcarColaManual(): MediaItem {
+    val extras = Bundle(mediaMetadata.extras ?: Bundle()).apply { putBoolean(EN_COLA_MANUAL, true) }
+    return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
+}
+
 /** MediaItem de una canción. mediaId es la ruta: es la clave que entiende todo lo demás. */
 fun Cancion.aMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(ruta)
@@ -184,14 +194,19 @@ class ServicioReproduccion : MediaSessionService() {
             return
         }
         val disponibles = biblioteca?.porRuta.orEmpty() + app.estado.remotas.value + guardada.remotas.associateBy { it.ruta }
-        val items = guardada.rutas.mapNotNull { disponibles[it]?.aMediaItem() }
+        val indices = guardada.rutas.indices.filter { guardada.rutas[it] in disponibles }
+        val items = indices.map { i ->
+            val item = disponibles.getValue(guardada.rutas[i]).aMediaItem()
+            if (i in guardada.manuales) item.marcarColaManual() else item
+        }
         if (items.isEmpty()) {
             colaRestaurada = true
             return
         }
         exo.shuffleModeEnabled = guardada.aleatorio
         exo.repeatMode = guardada.repetir
-        exo.setMediaItems(items, items.indexOfFirst { it.mediaId == guardada.rutas.getOrNull(guardada.indice) }.coerceAtLeast(0), guardada.posicionMs)
+        exo.setMediaItems(items, indices.indexOf(guardada.indice).coerceAtLeast(0), guardada.posicionMs)
+        barajarDesdeActual()
         exo.prepare()
         colaRestaurada = true
         if (app.estado.ajustes.value.reproducirAlAbrir) exo.play()
@@ -207,6 +222,7 @@ class ServicioReproduccion : MediaSessionService() {
                 posicionMs = exo.currentPosition,
                 aleatorio = exo.shuffleModeEnabled,
                 repetir = exo.repeatMode,
+                manuales = (0 until exo.mediaItemCount).filterTo(mutableSetOf()) { exo.getMediaItemAt(it).enColaManual },
             ),
         )
     }
@@ -411,13 +427,17 @@ class ServicioReproduccion : MediaSessionService() {
 
         override fun addMediaItems(index: Int, mediaItems: MutableList<MediaItem>) {
             val antes = exo.mediaItemCount
-            super.addMediaItems(index, mediaItems)
+            super.addMediaItems(index, mediaItems.mapTo(mutableListOf()) { it.marcarColaManual() })
             colocarEnBarajado(index, mediaItems.size, alFinal = index >= antes)
         }
 
+        override fun addMediaItem(index: Int, mediaItem: MediaItem) = addMediaItems(index, mutableListOf(mediaItem))
+
+        override fun addMediaItem(mediaItem: MediaItem) = addMediaItems(mutableListOf(mediaItem))
+
         override fun addMediaItems(mediaItems: MutableList<MediaItem>) {
             val antes = exo.mediaItemCount
-            super.addMediaItems(mediaItems)
+            super.addMediaItems(mediaItems.mapTo(mutableListOf()) { it.marcarColaManual() })
             colocarEnBarajado(antes, mediaItems.size, alFinal = true)
         }
 
@@ -454,8 +474,12 @@ class ServicioReproduccion : MediaSessionService() {
         val n = exo.mediaItemCount
         if (!exo.shuffleModeEnabled || n < 2) return
         val actual = exo.currentMediaItemIndex.coerceIn(0, n - 1)
-        val resto = (0 until n).filter { it != actual }.shuffled()
-        exo.setShuffleOrder(DefaultShuffleOrder(intArrayOf(actual) + resto.toIntArray(), System.nanoTime()))
+        // Las peticiones del usuario conservan su orden. El barajado solo
+        // decide qué pista de la lista original suena después de ellas.
+        val (manuales, resto) = (0 until n).filter { it != actual }
+            .partition { exo.getMediaItemAt(it).enColaManual }
+        val orden = listOf(actual) + manuales.filter { it > actual } + resto.shuffled() + manuales.filter { it < actual }
+        exo.setShuffleOrder(DefaultShuffleOrder(orden.toIntArray(), System.nanoTime()))
     }
 
     /**
@@ -789,9 +813,13 @@ class ServicioReproduccion : MediaSessionService() {
                 val biblioteca = if (cola.rutas.any { !it.startsWith("bookos-youtube://") })
                     (app.biblioteca.flujo.first { it !is EstadoBiblioteca.Cargando } as? EstadoBiblioteca.Lista) else null
                 val disponibles = biblioteca?.porRuta.orEmpty() + cola.remotas.associateBy { it.ruta }
-                val items = cola.rutas.mapNotNull { disponibles[it]?.aMediaItem() }
+                val indices = cola.rutas.indices.filter { cola.rutas[it] in disponibles }
+                val items = indices.map { i ->
+                    val item = disponibles.getValue(cola.rutas[i]).aMediaItem()
+                    if (i in cola.manuales) item.marcarColaManual() else item
+                }
                 futuro.set(
-                    MediaSession.MediaItemsWithStartPosition(items, cola.indice.coerceIn(0, maxOf(0, items.lastIndex)), cola.posicionMs),
+                    MediaSession.MediaItemsWithStartPosition(items, indices.indexOf(cola.indice).coerceAtLeast(0), cola.posicionMs),
                 )
             }
             return futuro

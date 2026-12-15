@@ -12,7 +12,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bookos.player.R
@@ -65,22 +72,23 @@ private fun Modifier.discoPulsacion(pulsado: Boolean, tinte: Color, diametro: Dp
  * nítidos a la vez. El desenfoque solo existe desde Android 12; antes quedan
  * escala y opacidad.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BotonReproducir(reproduciendo: Boolean, descripcion: String, alPulsar: () -> Unit, glifo: Dp = 64.dp) {
+fun BotonReproducir(
+    reproduciendo: Boolean,
+    descripcion: String,
+    alPulsar: () -> Unit,
+    glifo: Dp = 64.dp,
+    expresivo: Boolean = false,
+    cargando: Boolean = false,
+) {
     val fase = remember { Animatable(if (reproduciendo) 1f else 0f) }
     LaunchedEffect(reproduciendo) { fase.animateTo(if (reproduciendo) 1f else 0f, spring(dampingRatio = 0.68f, stiffness = 170f)) }
     val interaccion = remember { MutableInteractionSource() }
     val pulsado by interaccion.collectIsPressedAsState()
     val presion by animateFloatAsState(if (pulsado) 0.9f else 1f, tween(100, easing = LinearOutSlowInEasing), label = "presion")
-    val tinte = LocalContentColor.current
-    Box(
-        Modifier
-            .size(glifo * 1.5f)
-            .discoPulsacion(pulsado, tinte, glifo * 1.7f)
-            .clickable(interaccion, indication = null, role = Role.Button, onClickLabel = descripcion, onClick = alPulsar),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(glifo).graphicsLayer { scaleX = presion; scaleY = presion }) {
+    val simbolo: @Composable () -> Unit = {
+        Box(Modifier.size(if (expresivo) glifo * 0.8f else glifo).graphicsLayer { scaleX = presion; scaleY = presion }) {
             for (pausa in listOf(false, true)) {
                 Icono(
                     if (pausa) R.drawable.ic_pause_relleno else R.drawable.ic_play_arrow_relleno,
@@ -94,11 +102,38 @@ fun BotonReproducir(reproduciendo: Boolean, descripcion: String, alPulsar: () ->
                         val radio = size.width * 0.16f * (1f - w)
                         renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alpha > 0f && radio > 0f) BlurEffect(radio, radio, TileMode.Decal) else null
                     },
-                    tinte,
                 )
             }
         }
     }
+    val tamano = Modifier.size(glifo * 1.5f)
+    if (expresivo) {
+        val colores = MaterialTheme.colorScheme
+        FilledIconToggleButton(
+            checked = reproduciendo,
+            onCheckedChange = { alPulsar() },
+            shapes = IconButtonDefaults.toggleableShapes(),
+            modifier = tamano,
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = colores.primaryContainer,
+                contentColor = colores.onPrimaryContainer,
+                checkedContainerColor = colores.primary,
+                checkedContentColor = colores.onPrimary,
+            ),
+            interactionSource = interaccion,
+        ) {
+            if (cargando) {
+                Box(Modifier.semantics { contentDescription = descripcion }) {
+                    LoadingIndicator(Modifier.size(glifo * 0.72f), color = LocalContentColor.current)
+                }
+            } else simbolo()
+        }
+    } else Box(
+        tamano
+            .discoPulsacion(pulsado, LocalContentColor.current, glifo * 1.7f)
+            .clickable(interaccion, indication = null, role = Role.Button, onClickLabel = descripcion, onClick = alPulsar),
+        contentAlignment = Alignment.Center,
+    ) { simbolo() }
 }
 
 /**

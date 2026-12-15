@@ -36,6 +36,7 @@ fun comprobarColaReversible(instrumentacion: Instrumentation): String {
     var indice = 0
     var posicion = 0L
     var sonaba = false
+    var aleatorio = false
     val archivos = (0..3).map { File(contexto.cacheDir, "prueba-cola-reversible-$it.wav").also { destino -> archivo.copyTo(destino, overwrite = true) } }
     // MediaSession puede omitir localConfiguration: el id debe permitir reconstruir la URI.
     val items = archivos.map { android.net.Uri.fromFile(it).toString() }.map { MediaItem.Builder().setMediaId(it).setUri(it).build() }
@@ -45,6 +46,8 @@ fun comprobarColaReversible(instrumentacion: Instrumentation): String {
             indice = controlador.currentMediaItemIndex.coerceAtLeast(0)
             posicion = controlador.currentPosition
             sonaba = controlador.playWhenReady
+            aleatorio = controlador.shuffleModeEnabled
+            controlador.shuffleModeEnabled = false
             controlador.setMediaItems(items.take(3))
             controlador.prepare()
             controlador.pause()
@@ -91,10 +94,33 @@ fun comprobarColaReversible(instrumentacion: Instrumentation): String {
         principal {
             check((0 until controlador.mediaItemCount).map { controlador.getMediaItemAt(it).mediaId } == items.map { it.mediaId }) { "No se recuperaron las canciones pendientes" }
             check(!controlador.playWhenReady) { "Editar la cola empezó a reproducir música" }
+            controlador.setMediaItems(items.take(2))
+            controlador.addMediaItems(1, mutableListOf(items[2]))
+            controlador.addMediaItems(2, mutableListOf(items[3]))
+            reproductor.alternarAleatorio()
         }
-        return "Cola real: quitar, mover y vaciar con deshacer; nueva canción conservada y reproducción actual intacta"
+        instrumentacion.waitForIdleSync()
+        Thread.sleep(200)
+        principal {
+            check(controlador.shuffleModeEnabled && controlador.currentMediaItem?.mediaId == items[0].mediaId) {
+                "Activar el aleatorio cambió la canción actual"
+            }
+            check(reproductor.estado.value.cola.map { it.ruta } == listOf(0, 2, 3, 1).map { items[it].mediaId }) {
+                "El aleatorio cambió el orden de las canciones añadidas a continuación"
+            }
+            reproductor.alternarAleatorio()
+        }
+        instrumentacion.waitForIdleSync()
+        Thread.sleep(200)
+        principal {
+            check(!controlador.shuffleModeEnabled &&
+                reproductor.estado.value.cola.map { it.ruta } == listOf(0, 2, 3, 1).map { items[it].mediaId }
+            ) { "Desactivar el aleatorio cambió la cola manual" }
+        }
+        return "Cola real: deshacer, orden de llegada y canción actual conservados al alternar el aleatorio"
     } finally {
         principal {
+            controlador.shuffleModeEnabled = aleatorio
             if (originales.isEmpty()) controlador.clearMediaItems() else controlador.setMediaItems(originales, indice, posicion)
             controlador.playWhenReady = sonaba
             reproductor.desconectar()

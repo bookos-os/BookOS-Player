@@ -55,7 +55,7 @@ fun DialogoAgregarCanciones(lista: ListaReproduccion, canciones: List<Cancion>, 
                 val elegidas = canciones.filter { it.ruta in seleccion }
                 ui.app.estado.registrarRemotas(elegidas)
                 val nuevas = ui.app.estado.anadirALista(lista.id, elegidas.map { it.ruta })
-                ui.avisar(if (nuevas > 0) ui.app.resources.getQuantityString(R.plurals.canciones_anadidas, nuevas, nuevas) else ui.app.getString(R.string.sin_canciones_nuevas))
+                ui.avisarResultadoLista(nuevas)
                 alCerrar()
             }) { Text(stringResource(R.string.anadir_seleccion, seleccion.size)) }
         },

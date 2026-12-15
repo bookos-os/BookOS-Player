@@ -163,6 +163,7 @@
     <string name="sin_resultados">Sin resultados</string>
     <string name="sin_resultados_detalle">Nada de tu biblioteca coincide con «%1$s».</string>
     <string name="sonando_ahora">Sonando ahora</string>
+    <string name="cola_anadida_por_ti">Añadida por ti</string>
     <string name="stats_error">No se pudieron leer las estadísticas</string>
     <string name="stats_error_detalle">El archivo stats.json está dañado; no se guardará nada nuevo hasta repararlo.</string>
     <string name="stats_vacio">Todavía no hay escuchas</string>
@@ -288,6 +289,7 @@
     <string name="edicion_nota">Los cambios se guardan en BookOS Player. El archivo no se modifica.</string>
     <string name="detalles_guardados">Detalles guardados</string>
     <string name="videoclip">Videoclip</string>
+    <string name="video_selector">Vídeo</string>
     <string name="pantalla_completa">Pantalla completa</string>
     <string name="fundido_cruzado">Fundido cruzado</string>
     <string name="n_segundos">%1$d s</string>

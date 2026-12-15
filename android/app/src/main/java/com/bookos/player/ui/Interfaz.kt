@@ -1,5 +1,7 @@
 package com.bookos.player.ui
 
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -15,6 +17,7 @@ import androidx.lifecycle.ViewModel
 import com.bookos.player.BookOSApp
 import com.bookos.player.datos.Cancion
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Filtros de la lista de canciones que abren las fichas de Inicio y Ajustes. */
 enum class Filtro { RECIENTES, SIN_ESCUCHAR, TOP_MES, DUPLICADOS }
@@ -124,6 +127,24 @@ class Interfaz(val app: BookOSApp, val reproductor: Reproductor, navegacion: Est
     fun avisar(texto: String) {
         avisos.currentSnackbarData?.dismiss()
         app.ambito.launch { avisos.showSnackbar(texto) }
+    }
+
+    fun avisarResultadoLista(nuevas: Int) {
+        if (nuevas <= 0) {
+            avisar(app.getString(R.string.sin_canciones_nuevas))
+            return
+        }
+        val texto = app.resources.getQuantityString(R.plurals.canciones_anadidas, nuevas, nuevas)
+        val accesibilidad = app.getSystemService(AccessibilityManager::class.java)
+        val duracion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && accesibilidad != null) {
+            accesibilidad.getRecommendedTimeoutMillis(1800, AccessibilityManager.FLAG_CONTENT_TEXT)
+        } else if (accesibilidad?.isTouchExplorationEnabled == true) 4000 else 1800
+        avisos.currentSnackbarData?.dismiss()
+        app.ambito.launch {
+            withTimeoutOrNull(duracion.toLong()) {
+                avisos.showSnackbar(texto, duration = SnackbarDuration.Indefinite)
+            }
+        }
     }
 
     fun atras(): Boolean {

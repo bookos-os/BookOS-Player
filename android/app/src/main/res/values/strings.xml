@@ -164,6 +164,7 @@
     <string name="sin_resultados">No results</string>
     <string name="sin_resultados_detalle">Nothing in your library matches “%1$s”.</string>
     <string name="sonando_ahora">Now playing</string>
+    <string name="cola_anadida_por_ti">Added by you</string>
     <string name="stats_error">Statistics could not be read</string>
     <string name="stats_error_detalle">stats.json is damaged; nothing new will be saved until it is fixed.</string>
     <string name="stats_vacio">No listening yet</string>
@@ -278,6 +279,7 @@
     <string name="edicion_nota">Changes are kept in BookOS Player. The file itself isn’t modified.</string>
     <string name="detalles_guardados">Details saved</string>
     <string name="videoclip">Music video</string>
+    <string name="video_selector">Video</string>
     <string name="pantalla_completa">Full screen</string>
     <string name="fundido_cruzado">Crossfade</string>
     <string name="n_segundos">%1$d s</string>

@@ -91,6 +91,7 @@ data class ColaGuardada(
     val posicionMs: Long = 0,
     val aleatorio: Boolean = false,
     val repetir: Int = 0,
+    val manuales: Set<Int> = emptySet(),
 )
 
 /**
@@ -294,7 +295,8 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 .put("indice", cola.indice)
                 .put("posicionMs", cola.posicionMs)
                 .put("aleatorio", cola.aleatorio)
-                .put("repetir", cola.repetir))
+                .put("repetir", cola.repetir)
+                .put("manuales", JSONArray(cola.manuales.toList())))
     }
 
     private fun leer(json: JSONObject) {
@@ -363,6 +365,9 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 posicionMs = c.optLong("posicionMs"),
                 aleatorio = c.optBoolean("aleatorio"),
                 repetir = c.optInt("repetir"),
+                manuales = c.optJSONArray("manuales")?.let { indices ->
+                    (0 until indices.length()).mapTo(mutableSetOf()) { indices.optInt(it, -1) }.apply { remove(-1) }
+                }.orEmpty(),
             )
         }
     }

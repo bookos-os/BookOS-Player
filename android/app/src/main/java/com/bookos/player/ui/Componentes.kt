@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.delay
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.Orientation
@@ -16,6 +16,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlinx.coroutines.Job
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -255,14 +258,19 @@ fun FilaCancion(
     val colores = MaterialTheme.colorScheme
     // Deslizar a la derecha pone la canción a continuación, como en Bitchord:
     // la acción más usada de la cola sin abrir dos niveles de menú.
-    val desliz = remember { Animatable(0f) }
+    var desliz by remember(c.ruta) { mutableFloatStateOf(0f) }
+    var retorno by remember(c.ruta) { mutableStateOf<Job?>(null) }
+    val descargada = if (c.uriRemota != null) {
+        val disponibles by ui.app.descargasYouTube.disponibles.collectAsStateWithLifecycle()
+        c.id > 0 || c.ruta.substringAfter("://") in disponibles
+    } else ui.app.sincronizador.idCancionCopiada(c.ruta) != null
     val umbral = with(LocalDensity.current) { 96.dp.toPx() }
     val haptica = LocalHapticFeedback.current
     val alcance = rememberCoroutineScope()
     val avisoSiguiente = stringResource(R.string.aviso_a_continuacion)
-    val armado = desliz.value >= umbral
+    val armado = desliz >= umbral
     Box(modifier.fillMaxWidth()) {
-    if (desliz.value > 0f) Row(
+    if (desliz > 0f) Row(
         Modifier.matchParentSize().padding(start = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -270,26 +278,30 @@ fun FilaCancion(
     }
     Row(
         Modifier
-            .offset { IntOffset(desliz.value.roundToInt(), 0) }
+            .offset { IntOffset(desliz.roundToInt(), 0) }
             .draggable(
                 rememberDraggableState { d ->
-                    val antes = desliz.value >= umbral
+                    val antes = desliz >= umbral
                     // Pasado el umbral el dedo arrastra con resistencia, para que se note el tope.
                     val paso = if (antes) d / 3 else d
-                    alcance.launch {
-                        desliz.snapTo((desliz.value + paso).coerceIn(0f, umbral * 1.5f))
-                        if (antes != desliz.value >= umbral) haptica.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    }
+                    desliz = (desliz + paso).coerceIn(0f, umbral * 1.5f)
+                    if (antes != (desliz >= umbral)) haptica.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 },
                 Orientation.Horizontal,
                 enabled = deslizarSiguiente && !seleccionando,
+                onDragStarted = { retorno?.cancel() },
                 onDragStopped = {
-                    if (desliz.value >= umbral) {
+                    if (desliz >= umbral) {
                         haptica.performHapticFeedback(HapticFeedbackType.Confirm)
                         ui.reproductor.reproducirDespues(listOf(c))
                         ui.avisar(avisoSiguiente)
                     }
-                    desliz.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                    // Un solo retorno por gesto evita que el último movimiento lo cancele.
+                    retorno = alcance.launch {
+                        animate(desliz, 0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) { valor, _ ->
+                            desliz = valor
+                        }
+                    }
                 },
             )
             .fillMaxWidth()
@@ -345,6 +357,14 @@ fun FilaCancion(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+        if (descargada) {
+            Box(
+                Modifier.padding(start = 8.dp).size(24.dp).clip(CircleShape).background(colores.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icono(R.drawable.ic_check, stringResource(R.string.sin_conexion), Modifier.size(16.dp), colores.onPrimaryContainer)
             }
         }
         if (activa) {

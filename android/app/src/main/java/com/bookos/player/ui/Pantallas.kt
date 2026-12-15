@@ -929,7 +929,7 @@ fun DialogoAnadirALista(rutas: List<String>, alCerrar: () -> Unit) {
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = !incluidas) {
                             val nuevas = ui.app.estado.anadirALista(l.id, rutas)
-                            ui.avisar(if (nuevas > 0) ui.app.resources.getQuantityString(R.plurals.canciones_anadidas, nuevas, nuevas) else ui.app.getString(R.string.sin_canciones_nuevas))
+                            ui.avisarResultadoLista(nuevas)
                             alCerrar()
                         }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

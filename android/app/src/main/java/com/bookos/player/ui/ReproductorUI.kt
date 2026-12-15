@@ -107,6 +107,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -115,7 +116,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -157,6 +159,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -169,6 +174,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import kotlinx.coroutines.Job
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -191,16 +197,18 @@ import com.bookos.player.vinculo.Videoclip
 import com.bookos.player.youtube.AudioYouTube
 import java.io.IOException
 
+private const val PERIODO_ONDA_SEGUNDOS = 2.4f
+
 /** Posición de reproducción mientras el componente está en pantalla. */
 @Composable
-private fun rememberPosicion(reproduciendo: Boolean): State<Long> {
+private fun rememberPosicion(reproduciendo: Boolean, intervaloMs: Long = if (reproduciendo) 250L else 1000L): State<Long> {
     val rep = LocalInterfaz.current.reproductor
-    return produceState(rep.posicionMs, reproduciendo) {
+    return produceState(rep.posicionMs, intervaloMs) {
         while (true) {
             value = rep.posicionMs
             // En pausa basta con refrescar de vez en cuando (por si se busca
             // desde la notificación); sonando, cuatro veces por segundo.
-            delay(if (reproduciendo) 250 else 1000)
+            delay(intervaloMs)
         }
     }
 }
@@ -221,6 +229,7 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
     val estado by ui.reproductor.estado.collectAsStateWithLifecycle()
     val c = cancionActual() ?: return
     val posicion = rememberPosicion(estado.reproduciendo)
+    val trazoProgreso = with(LocalDensity.current) { Stroke(3.dp.toPx(), cap = StrokeCap.Round) }
     val umbral = with(LocalDensity.current) { 72.dp.toPx() }
     val velocidad = with(LocalDensity.current) { 400.dp.toPx() }
     var desplazamiento by remember { mutableFloatStateOf(0f) }
@@ -294,13 +303,18 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
             // sitio al indicador de carga.
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 if (estado.cargando) LoadingIndicator(Modifier.size(48.dp))
-                else CircularProgressIndicator(
+                else CircularWavyProgressIndicator(
                     progress = { if (estado.duracionMs > 0) (posicion.value.toFloat() / estado.duracionMs).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.size(44.dp),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    strokeWidth = 3.dp,
-                    gapSize = 0.dp,
+                    stroke = trazoProgreso,
+                    trackStroke = trazoProgreso,
+                    gapSize = 3.dp,
+                    amplitude = { if (estado.reproduciendo) 1f else 0f },
+                    waveSpeed = if (estado.reproduciendo) {
+                        WavyProgressIndicatorDefaults.CircularWavelength / PERIODO_ONDA_SEGUNDOS
+                    } else 0.dp,
                 )
                 BotonReproducir(
                     estado.reproduciendo,
@@ -409,27 +423,62 @@ fun ReproductorCompleto() {
     val umbralCierre = with(LocalDensity.current) { 140.dp.toPx() }
     val umbralCola = with(LocalDensity.current) { 64.dp.toPx() }
     val vuelta = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    fun volver() {
+        retorno?.cancel()
+        retorno = alcance.launch { animate(bajada, 0f, animationSpec = vuelta) { valor, _ -> bajada = valor } }
+    }
+    fun soltarBajada() {
+        if (bajada > umbralCierre) ui.reproductorAbierto = false
+        volver()
+    }
+    val cierreDesdeLista = remember(umbralCierre, vuelta) {
+        object : NestedScrollConnection {
+            private var tirando = false
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // La lista tiene prioridad mientras aún pueda retroceder.
+                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                retorno?.cancel()
+                tirando = true
+                bajada += available.y
+                return Offset(0f, available.y)
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!tirando || source != NestedScrollSource.UserInput || available.y >= 0f) return Offset.Zero
+                val vuelta = available.y.coerceAtLeast(-bajada)
+                bajada += vuelta
+                return Offset(0f, vuelta)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!tirando) return Velocity.Zero
+                tirando = false
+                val desplazada = bajada > 0f
+                if (desplazada) soltarBajada()
+                return if (desplazada) Velocity(0f, available.y) else Velocity.Zero
+            }
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
             .offset { IntOffset(0, bajada.roundToInt()) }
             .background(lerp(esquema.surface, tinteAnimado, 0.16f))
-            // Solo con la carátula: en la cola y la letra el arrastre vertical es de sus listas.
-            .then(if (vista != Vista.PORTADA) Modifier else Modifier.pointerInput(Unit) {
-                fun volver() {
-                    retorno = alcance.launch { animate(bajada, 0f, animationSpec = vuelta) { valor, _ -> bajada = valor } }
-                }
+            .then(if (vista == Vista.PORTADA) Modifier else Modifier.nestedScroll(cierreDesdeLista))
+            .pointerInput(vista, umbralCierre, umbralCola, vuelta) {
                 detectVerticalDragGestures(
                     onDragStart = { retorno?.cancel(); gestoVertical = bajada },
                     onDragEnd = {
-                        if (gestoVertical < -umbralCola) vista = Vista.COLA
-                        else if (bajada > umbralCierre) ui.reproductorAbierto = false
-                        volver()
+                        if (vista == Vista.PORTADA && gestoVertical < -umbralCola) {
+                            vista = Vista.COLA
+                            volver()
+                        } else soltarBajada()
                     },
                     onDragCancel = { volver() },
                 ) { cambio, dy -> cambio.consume(); gestoVertical += dy; bajada = gestoVertical.coerceAtLeast(0f) }
-            }),
+            },
     ) {
         Crossfade(difuso, label = "fondo") { img ->
             if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low, alpha = 0.6f)
@@ -444,7 +493,6 @@ fun ReproductorCompleto() {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // En horizontal no caben carátula y controles uno encima del otro: van lado a lado.
             val horizontal = maxWidth > maxHeight
-            val cancionVideoVertical = c?.takeIf { !horizontal && vista == Vista.PORTADA && enVideo }
             val asa: @Composable (Modifier) -> Unit = { modificador ->
                 Box(
                     modificador.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
@@ -474,6 +522,7 @@ fun ReproductorCompleto() {
                     vista = vista,
                     conVideo = idVideo != null,
                     enVideo = enVideo,
+                    conEtiquetas = !horizontal && idVideo != null,
                     alCambiarVista = { vista = if (vista == it) Vista.PORTADA else it },
                     alElegirVideo = { conVideo ->
                         enVideo = conVideo
@@ -494,21 +543,47 @@ fun ReproductorCompleto() {
                     label = "vista",
                 ) { v ->
                     Box(Modifier.fillMaxSize()) {
+                        if (v == Vista.PORTADA && c != null && !enVideo) {
+                            CaratulaPaginada(c, sangre = !horizontal, Modifier.fillMaxSize())
+                            // El asa necesita contraste también sobre las carátulas claras.
+                            if (!horizontal) Box(
+                                Modifier.fillMaxWidth().height(96.dp)
+                                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent))),
+                            )
+                        }
                         when {
                             c == null -> EstadoVacio(R.drawable.ic_music_note, stringResource(R.string.nada_sonando))
-                            v == Vista.PORTADA && enVideo -> panelClip(
-                                c, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 32.dp),
-                            )
-                            v == Vista.PORTADA -> {
-                                CaratulaPaginada(c, sangre = !horizontal, Modifier.fillMaxSize())
-                                // Velo arriba para que el asa se lea sobre carátulas claras.
-                                if (!horizontal) Box(
-                                    Modifier.fillMaxWidth().height(96.dp)
-                                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent))),
-                                )
+                            v == Vista.PORTADA && enVideo -> {
+                                val zonaVideo = Modifier.fillMaxSize()
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                                    .padding(top = 32.dp)
+                                if (horizontal) panelClip(c, zonaVideo)
+                                else Box(zonaVideo.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                                    val fondo = if (video != null && !video.fallo) Color.Black else esquema.surface.copy(alpha = 0.94f)
+                                    Box(Modifier.widthIn(max = 360.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp)).background(fondo)) {
+                                        panelClip(c, Modifier.fillMaxSize())
+                                    }
+                                }
                             }
+                            v == Vista.PORTADA -> Unit
                             else -> Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 32.dp)) {
-                                CabeceraCompacta(c) { BotonesCancion(c, extrasMenu) }
+                                if (v == Vista.COLA) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = esquema.surfaceContainerHigh,
+                                    ) {
+                                        Column {
+                                            Text(
+                                                stringResource(R.string.sonando_ahora),
+                                                Modifier.padding(start = 16.dp, top = 10.dp),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = esquema.primary,
+                                            )
+                                            CabeceraCompacta(c) { BotonesCancion(c, extrasMenu) }
+                                        }
+                                    }
+                                } else CabeceraCompacta(c) { BotonesCancion(c, extrasMenu) }
                                 if (v == Vista.LETRA) {
                                     // Fundido también arriba: los versos se cortaban en seco contra la cabecera.
                                     Box(Modifier.weight(1f).padding(horizontal = 24.dp).fundidoInferior(desde = 0.8f, arriba = 0.12f)) { VistaLetra(c, estado.reproduciendo) }
@@ -542,24 +617,23 @@ fun ReproductorCompleto() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BotonSalto(R.drawable.ic_skip_previous_relleno, stringResource(R.string.anterior), adelante = false, alPulsar = { ui.reproductor.anterior() }, glifo = 36.dp)
+                        BotonSalto(R.drawable.ic_skip_previous_relleno, stringResource(R.string.anterior), adelante = false, alPulsar = { ui.reproductor.anterior() }, glifo = 44.dp)
                         Box(contentAlignment = Alignment.Center) {
                             BotonReproducir(
                                 estado.reproduciendo,
                                 stringResource(if (estado.reproduciendo) R.string.pausa else R.string.reproducir),
                                 alPulsar = { ui.reproductor.alternar() },
-                                glifo = 48.dp,
+                                glifo = 60.dp,
+                                expresivo = true,
+                                cargando = estado.cargando,
                             )
-                            if (estado.cargando) LoadingIndicator(Modifier.size(72.dp), color = esquema.primary)
                         }
-                        BotonSalto(R.drawable.ic_skip_next_relleno, stringResource(R.string.siguiente), adelante = true, alPulsar = { ui.reproductor.siguiente() }, glifo = 36.dp)
+                        BotonSalto(R.drawable.ic_skip_next_relleno, stringResource(R.string.siguiente), adelante = true, alPulsar = { ui.reproductor.siguiente() }, glifo = 44.dp)
                     }
                     Spacer(Modifier.height(12.dp))
                     BarraVolumen()
-                    if (cancionVideoVertical == null) {
-                        Spacer(Modifier.height(12.dp))
-                        pie()
-                    }
+                    Spacer(Modifier.height(12.dp))
+                    pie()
                 }
             }
             if (horizontal) Row(
@@ -568,27 +642,6 @@ fun ReproductorCompleto() {
             ) {
                 zona(Modifier.weight(1f).fillMaxHeight().padding(vertical = 16.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) { controles() }
-            } else if (cancionVideoVertical != null) Box(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 36.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // El vídeo usa el alto restante sin reservar el hueco de la carátula.
-                    Box(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        var marco = Modifier.aspectRatio(16f / 9f)
-                        if (video != null && !video.fallo) {
-                            marco = marco.clip(RoundedCornerShape(24.dp)).background(Color.Black)
-                        }
-                        Box(marco, contentAlignment = Alignment.Center) {
-                            panelClip(cancionVideoVertical, Modifier.fillMaxSize())
-                        }
-                    }
-                    Box(Modifier.padding(horizontal = 16.dp)) { pie() }
-                    Box(Modifier.padding(horizontal = 16.dp)) { controles() }
-                }
-                asa(Modifier.align(Alignment.TopCenter))
             } else Column(Modifier.fillMaxSize()) {
                 zona(Modifier.weight(1f).fillMaxWidth())
                 Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 12.dp)) { controles() }
@@ -802,7 +855,7 @@ private fun FilaVerso(letra: Letra.Sincronizada, posicion: State<Long>, alPulsar
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PieReproductor(vista: Vista, conVideo: Boolean, enVideo: Boolean, alCambiarVista: (Vista) -> Unit, alElegirVideo: (Boolean) -> Unit) {
+private fun PieReproductor(vista: Vista, conVideo: Boolean, enVideo: Boolean, conEtiquetas: Boolean, alCambiarVista: (Vista) -> Unit, alElegirVideo: (Boolean) -> Unit) {
     val ui = LocalInterfaz.current
     val estado by ui.reproductor.estado.collectAsStateWithLifecycle()
     val esquema = MaterialTheme.colorScheme
@@ -838,9 +891,10 @@ private fun PieReproductor(vista: Vista, conVideo: Boolean, enVideo: Boolean, al
             else -> GrupoConectado(
                 listOf(
                     Triple(R.drawable.ic_music_note, stringResource(R.string.cancion), !enVideo),
-                    Triple(R.drawable.ic_videocam, stringResource(R.string.videoclip), enVideo),
+                    Triple(R.drawable.ic_videocam, stringResource(R.string.video_selector), enVideo),
                 ),
                 desactivada = if (conVideo) null else 1,
+                conEtiquetas = conEtiquetas,
             ) { alElegirVideo(it == 1) }
         }
         FilledIconToggleButton(
@@ -854,7 +908,12 @@ private fun PieReproductor(vista: Vista, conVideo: Boolean, enVideo: Boolean, al
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun GrupoConectado(opciones: List<Triple<Int, String, Boolean>>, desactivada: Int? = null, alPulsar: (Int) -> Unit) {
+private fun GrupoConectado(
+    opciones: List<Triple<Int, String, Boolean>>,
+    desactivada: Int? = null,
+    conEtiquetas: Boolean = false,
+    alPulsar: (Int) -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         opciones.forEachIndexed { i, (icono, texto, activo) ->
             ToggleButton(
@@ -866,8 +925,14 @@ private fun GrupoConectado(opciones: List<Triple<Int, String, Boolean>>, desacti
                     opciones.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) { Icono(icono, texto, Modifier.size(20.dp)) }
+                contentPadding = PaddingValues(horizontal = if (conEtiquetas) 10.dp else 16.dp),
+            ) {
+                Icono(icono, if (conEtiquetas) null else texto, Modifier.size(if (conEtiquetas) 18.dp else 20.dp))
+                if (conEtiquetas) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
@@ -927,7 +992,7 @@ private fun BarraProgreso(posicion: State<Long>, duracionMs: Long, reproduciendo
         if (!reproduciendo) return@LaunchedEffect
         var anterior = 0L
         while (true) withFrameNanos { t ->
-            if (anterior != 0L) fase = (fase + (t - anterior) / 1.1e9f) % 1f
+            if (anterior != 0L) fase = (fase + (t - anterior) / (PERIODO_ONDA_SEGUNDOS * 1e9f)) % 1f
             anterior = t
         }
     }
@@ -1038,7 +1103,7 @@ private fun VistaLetra(c: Cancion, reproduciendo: Boolean) {
 @Composable
 private fun LetraSincronizada(letra: Letra.Sincronizada, reproduciendo: Boolean) {
     val ui = LocalInterfaz.current
-    val posicion = rememberPosicion(reproduciendo)
+    val posicion = rememberPosicion(reproduciendo, intervaloMs = 100L)
     val activo by remember(letra) { derivedStateOf { Letras.versoActivo(letra.versos, posicion.value) } }
     val lista = rememberLazyListState()
     var seguir by remember { mutableStateOf(true) }
@@ -1052,24 +1117,29 @@ private fun LetraSincronizada(letra: Letra.Sincronizada, reproduciendo: Boolean)
     LaunchedEffect(activo, seguir) {
         if (!seguir || activo < 0) return@LaunchedEffect
         desplazamientoPropio++
-        lista.animateScrollToItem(activo, -lista.layoutInfo.viewportSize.height / 3)
-        desplazamientoPropio--
+        try {
+            lista.animateScrollToItem(activo, -lista.layoutInfo.viewportSize.height / 3)
+        } finally {
+            desplazamientoPropio--
+        }
     }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(vertical = 120.dp)) {
             itemsIndexed(letra.versos) { i, v ->
                 val esActivo = i == activo
-                val alfa by animateFloatAsState(if (esActivo) 1f else 0.45f, label = "alfa")
+                val colores = MaterialTheme.colorScheme
+                val fondo by animateColorAsState(if (esActivo) colores.primaryContainer else Color.Transparent, label = "verso")
                 Text(
                     if (v.pausa) "•  •  •" else v.texto,
                     Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(fondo)
                         .clickable { ui.reproductor.buscar(v.inicioMs); seguir = true }
-                        .padding(vertical = 8.dp)
-                        .graphicsLayer { alpha = alfa },
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = if (esActivo) FontWeight.Bold else FontWeight.Medium,
-                    color = if (esActivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    color = if (esActivo) colores.onPrimaryContainer else colores.onSurfaceVariant,
                 )
             }
         }
@@ -1150,6 +1220,9 @@ private fun PanelCola(modifier: Modifier) {
                         seleccionMultiple = false,
                         deslizarSiguiente = false,
                         activa = false,
+                        secundaria = if (entrada.manual) {
+                            listOf(c.artista, stringResource(R.string.cola_anadida_por_ti)).filter { it.isNotBlank() }.joinToString(" · ")
+                        } else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "),
                         alPulsar = { ui.reproductor.saltarA(entrada.indice) },
                         final = {
                             // Con aleatorio la cola mostrada es el barajado y no
