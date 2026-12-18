@@ -32,6 +32,19 @@ class CuentaDePrueba:
 
 
 class PruebasDeBiblioteca(unittest.TestCase):
+    def test_busqueda_conserva_canciones_y_videos_sin_duplicar(self):
+        class BusquedaDePrueba:
+            def search(self, consulta):
+                return [
+                    {"resultType": "album", "title": consulta},
+                    {"resultType": "song", "videoId": "abcdefghijk", "title": "Canción"},
+                    {"resultType": "video", "videoId": "abcdefghijk", "title": "Duplicada"},
+                    {"resultType": "video", "videoId": "lmnopqrstuv", "title": "Vídeo"},
+                ]
+
+        resultados = conector["buscar"](BusquedaDePrueba(), "Consulta")
+        self.assertEqual([pista["title"] for pista in resultados], ["Canción", "Vídeo"])
+
     def test_distingue_pistas_de_album_y_videoclips_y_conserva_el_desconocido(self):
         entradas = [
             {"videoId": "abcdefghijk", "videoType": tipo}

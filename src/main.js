@@ -187,9 +187,15 @@ const TRADUCCIONES = {
     downloadsDone: 'Descargada', downloadsFailed: 'No se pudo descargar',
     downloadsSummary: (activas, cola, terminadas, fallidas) => `${activas} en curso · ${cola} en cola · ${terminadas} completadas${fallidas ? ` · ${fallidas} con error` : ''}`,
     settingsPlayback: 'Reproducción', settingsLibrary: 'Biblioteca', artistPhotos: 'Fotos de artistas en línea',
-    discord: 'Discord Rich Presence', discordHelp: 'Muestra en Discord lo que suena. Pega el ID de tu aplicación (discord.com/developers); vacío lo desactiva.',
+    discord: 'Discord Rich Presence', discordHelp: 'Comparte lo que escuchas con la aplicación de escritorio de Discord.',
+    discordPreview: 'Vista previa de Discord',
+    discordEstado: {
+      desactivado: 'Desactivado', buscando: 'Buscando Discord…', conectado: 'Conectado · esperando reproducción',
+      publicando: 'Actividad enviada a Discord', sin_cliente: 'Abre la aplicación de escritorio de Discord',
+      rechazado: 'Discord rechazó la conexión.',
+    },
     explicitBadge: 'Marcar contenido explícito', explicitBadgeHelp: 'Muestra una E junto a las canciones que YouTube Music marca como explícitas.', explicit: 'Explícita',
-    settingsYoutubeHelp: 'Cuenta, sincronización y descargas', settingsPlaybackHelp: 'Volumen, fundidos y cola',
+    settingsYoutubeHelp: 'Cuenta, sincronización y descargas', settingsPlaybackHelp: 'Volumen, fundidos y Discord',
     settingsLibraryHelp: 'Carpetas y fotos de artistas',
     storage: 'Almacenamiento', storageHelp: 'Espacio ocupado por las descargas y la caché',
     storageTotal: 'Total descargado', storageRefresh: 'Actualizar', storageAudio: 'Canciones',
@@ -373,9 +379,15 @@ const TRADUCCIONES = {
     downloadsDone: 'Downloaded', downloadsFailed: 'Couldn’t download',
     downloadsSummary: (active, queued, done, failed) => `${active} in progress · ${queued} queued · ${done} completed${failed ? ` · ${failed} failed` : ''}`,
     settingsPlayback: 'Playback', settingsLibrary: 'Library', artistPhotos: 'Online artist photos',
-    discord: 'Discord Rich Presence', discordHelp: 'Shows what is playing on Discord. Paste your application ID (discord.com/developers); leave empty to disable.',
+    discord: 'Discord Rich Presence', discordHelp: 'Share what you are listening to with the Discord desktop app.',
+    discordPreview: 'Discord preview',
+    discordEstado: {
+      desactivado: 'Disabled', buscando: 'Looking for Discord…', conectado: 'Connected · waiting for playback',
+      publicando: 'Activity sent to Discord', sin_cliente: 'Open the Discord desktop app',
+      rechazado: 'Discord rejected the connection.',
+    },
     explicitBadge: 'Mark explicit content', explicitBadgeHelp: 'Shows an E next to songs YouTube Music marks as explicit.', explicit: 'Explicit',
-    settingsYoutubeHelp: 'Account, sync and downloads', settingsPlaybackHelp: 'Volume, fades and queue',
+    settingsYoutubeHelp: 'Account, sync and downloads', settingsPlaybackHelp: 'Volume, fades and Discord',
     settingsLibraryHelp: 'Folders and artist photos',
     storage: 'Storage', storageHelp: 'Space used by downloads and cached photos',
     storageTotal: 'Total downloaded', storageRefresh: 'Refresh', storageAudio: 'Songs',
@@ -444,11 +456,12 @@ let state = {
   playlists: [], music_folders: [],
   volume: 1.0, crossfade: 0, queue: [], current_index: -1,
   shuffle: false, repeat: 'none',
-  favorites: [], history: [],
+  favorites: [], favoritas_youtube: {}, history: [],
   imported_tracks: [],
   added_at: {}, played_at: {}, replay_gain: false, playback_position: 0,
   replay_gain_mode: 'track', replay_preamp: 0, queue_end: 'stop', autoplay_start: false, fade_pause: false,
-  youtube_sync: true, youtube_auto_download: false, youtube_quality: 'original', online_artist_art: true, explicit_badge: true, discord_app_id: '',
+  youtube_sync: true, youtube_auto_download: false, youtube_quality: 'original', youtube_ahorrar_datos: false,
+  saltar_silencios: false, online_artist_art: true, explicit_badge: true, discord_app_id: '', discord_habilitado: false,
 };
 
 // Personalización de listas. El estado se guarda como JSON sin esquema
@@ -758,6 +771,8 @@ function flushState() {
     state: {
       ...state,
       queue: savedPlayback?.queue ?? state.queue.map(t => t.path),
+      queue_remotas: savedPlayback?.remotas ?? state.queue.filter(t => t.youtubeRemota).map(withoutCover),
+      descargas_youtube: serializarDescargasYoutube(),
       siguientes: savedPlayback?.siguientes ?? [...siguientesEnCola],
       current_index: savedPlayback?.index ?? state.current_index,
       playback_position: savedPlayback?.position ?? state.playback_position,
@@ -770,14 +785,17 @@ function flushState() {
 
 async function loadState() {
   const s = await invoke('load_state').catch(() => ({}));
-  ['theme', 'playlists', 'music_folders', 'volume', 'crossfade', 'shuffle', 'repeat', 'favorites', 'history', 'imported_tracks',
-    'added_at', 'played_at', 'replay_gain', 'replay_gain_mode', 'replay_preamp', 'queue_end', 'autoplay_start', 'fade_pause', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'online_artist_art', 'explicit_badge', 'discord_app_id'].forEach(k => {
+  state.discord_habilitado = s.discord_habilitado ?? !!s.discord_app_id;
+  state.descargas_youtube = s.descargas_youtube;
+  ['theme', 'playlists', 'music_folders', 'volume', 'crossfade', 'shuffle', 'repeat', 'favorites', 'favoritas_youtube', 'history', 'imported_tracks',
+    'added_at', 'played_at', 'replay_gain', 'replay_gain_mode', 'replay_preamp', 'queue_end', 'autoplay_start', 'fade_pause', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'youtube_ahorrar_datos', 'saltar_silencios', 'online_artist_art', 'explicit_badge', 'discord_app_id'].forEach(k => {
     if (s[k] !== undefined) state[k] = s[k];
   });
   // Migración de listas creadas antes de la personalización
   state.playlists = (state.playlists || []).map(normalizePlaylist);
   if (s.queue?.length) {
-    savedPlayback = { queue: s.queue, index: s.current_index ?? -1, position: s.playback_position || 0, siguientes: s.siguientes ?? [] };
+    savedPlayback = { queue: s.queue, index: s.current_index ?? -1, position: s.playback_position || 0,
+      siguientes: s.siguientes ?? [], remotas: s.queue_remotas ?? [] };
   }
   for (const pista of state.history) state.played_at[pista.path] ??= pista.played_at;
 }
@@ -988,6 +1006,7 @@ function showView(name) {
   if (name === 'home') renderHome();
   if (name === 'library') renderListasBiblioteca();
   if (name === 'downloads') pintarPaginaDescargas();
+  if (name === 'youtube-search') pintarBusquedaYoutube();
   if (name === 'stats') renderEstadisticas();
   if (abreAjustes) {
     mostrarCategoriaAjustes(null);
@@ -1006,10 +1025,15 @@ function showDetailView(name) {
 // ── Favorites ──────────────────────────────────────────────────────────────
 function isFavorite(path) { return state.favorites.includes(path); }
 
-function toggleFavorite(path, btnEl) {
+function toggleFavorite(path, btnEl, remota) {
   const i = state.favorites.indexOf(path);
   const nowFav = i === -1;
   if (nowFav) state.favorites.push(path); else state.favorites.splice(i, 1);
+  if (nowFav && path.startsWith('bookos-youtube://')) {
+    const pista = remota || state.queue.find(t => t.path === path) || state.history.find(t => t.path === path);
+    if (pista) state.favoritas_youtube[path] = withoutCover(pista);
+  }
+  if (!nowFav) delete state.favoritas_youtube[path];
   saveState();
   const etiqueta = nowFav ? T.removeFavorite : T.like;
   document.querySelectorAll(`.tr[data-path="${cssEscape(path)}"] .tr-like`).forEach(btn => {
@@ -1036,9 +1060,11 @@ function cssEscape(s) { return (window.CSS && CSS.escape) ? CSS.escape(s) : s.re
 // ── Playback history ────────────────────────────────────────────────────────
 function pushHistory(track) {
   if (!track || !track.path) return;
-  state.played_at[track.path] = Date.now();
+  const played_at = Date.now();
+  state.played_at[track.path] = played_at;
   state.history = state.history.filter(t => t.path !== track.path);
-  state.history.unshift({ path: track.path, title: track.title, artist: track.artist, album: track.album, cover: track.cover, duration: track.duration, played_at: Date.now() });
+  state.history.unshift(track.youtubeRemota ? { ...withoutCover(track), played_at }
+    : { path: track.path, title: track.title, artist: track.artist, album: track.album, cover: track.cover, duration: track.duration, played_at });
   state.history = state.history.slice(0, 30);
   reiniciarEscucha();
   saveState();
@@ -1498,7 +1524,7 @@ async function showArtistDetail(art) {
 function renderFavorites() {
   const tbl = $('favTrackTable'); const empty = $('favEmpty');
   tbl.innerHTML = '';
-  const tracks = sortTracks(library.filter(t => isFavorite(t.path)), 'favorites');
+  const tracks = sortTracks([...library, ...Object.values(state.favoritas_youtube)].filter(t => isFavorite(t.path)), 'favorites');
   if (!tracks.length) { empty.classList.add('show'); tbl.style.display = 'none'; return; }
   empty.classList.remove('show'); tbl.style.display = '';
   tracks.forEach((t, i) => tbl.appendChild(makeRow(t, i, tracks)));
@@ -1750,17 +1776,11 @@ function showPlaylistView(id) {
   const tracks = q
     ? allTracks.filter(t => plegar([t.title, t.artist, t.album].join(' ')).includes(q))
     : allTracks;
-  const reproducibles = tracks.filter(pista => pista.path);
+  const reproducibles = tracks.map(pista => pista.path ? pista : pistaRemotaYoutube(pista, pl.youtube.account));
   const reproducir = aleatorio => {
     if (!tracks.length) return;
-    const primera = tracks[aleatorio ? Math.floor(Math.random() * tracks.length) : 0];
-    if (primera.path) {
-      // El aleatorio solo lo quita su botón: «Reproducir» lo respeta.
-      if (aleatorio) { state.shuffle = true; syncShuffleRepeatUI(); }
-      playTracklist(reproducibles, reproducibles.indexOf(primera));
-    } else {
-      reproducirDesdeYoutube(primera, pl, aleatorio);
-    }
+    if (aleatorio) { state.shuffle = true; syncShuffleRepeatUI(); }
+    playTracklist(reproducibles, aleatorio ? Math.floor(Math.random() * tracks.length) : 0);
   };
   $('plPlayBtn').disabled = $('plShuffleBtn').disabled = !tracks.length;
   $('plPlayBtn').onclick = () => reproducir(false);
@@ -1789,7 +1809,6 @@ function showPlaylistView(id) {
     empty.classList.add('show'); tbl.style.display = 'none';
   } else {
     empty.classList.remove('show'); tbl.style.display = '';
-    let indiceReproducible = 0;
     tracks.forEach((t, i) => {
       if (!t.path) {
         const fila = document.createElement('div');
@@ -1806,9 +1825,10 @@ function showPlaylistView(id) {
         marcarTipoYoutube(fila, t);
         const boton = fila.querySelector('button');
         pintarDescargaPista(fila, descargasYoutube.get(t.id)?.avance);
-        boton.addEventListener('click', () => reproducirDesdeYoutube(t, pl));
+        boton.addEventListener('click', () => playTracklist(reproducibles, i));
         const obtenerContexto = () => ({
           pista: t,
+          pistaParaCola: reproducibles[i],
           reproducir: () => boton.click(),
           preparar: () => descargarPistaYoutube(t, pl.youtube.account),
         });
@@ -1821,7 +1841,7 @@ function showPlaylistView(id) {
         tbl.appendChild(fila);
         return;
       }
-      const fila = makeRow(t, indiceReproducible++, reproducibles, '4col', espejo ? null : {
+      const fila = makeRow(t, i, reproducibles, '4col', espejo ? null : {
       onRemove: (track) => {
         pl.tracks = pl.tracks.filter(p => p !== track.path);
         showPlaylistView(id);
@@ -2280,12 +2300,22 @@ function alternarReproduccion() {
 
 // Fija audio.src y espera a canplay/error. Devuelve true si quedó listo
 // para reproducir, false si el navegador no pudo con esa fuente.
+const cargasAudio = new WeakMap();
 function trySrc(url, el = audio) {
+  cargasAudio.get(el)?.();
   el.src = url;
   return new Promise(resolve => {
-    const onOk = () => { cleanup(); resolve(true); };
-    const onErr = () => { cleanup(); resolve(false); };
-    const cleanup = () => { el.removeEventListener('canplay', onOk); el.removeEventListener('error', onErr); };
+    const onOk = () => terminar(true);
+    const onErr = () => terminar(false);
+    const plazo = setTimeout(onErr, 18_000);
+    function terminar(ok) {
+      clearTimeout(plazo);
+      cargasAudio.delete(el);
+      el.removeEventListener('canplay', onOk);
+      el.removeEventListener('error', onErr);
+      resolve(ok);
+    }
+    cargasAudio.set(el, onErr);
     el.addEventListener('canplay', onOk, { once: true });
     el.addEventListener('error', onErr, { once: true });
     el.load();
@@ -2304,6 +2334,13 @@ async function getAudioSrc(path) {
     return `http://127.0.0.1:${localServerPort}/stream?path=${encodeURIComponent(path)}`;
   }
   return convertFileSrc(path);
+}
+
+function fuentePista(pista, renovar = false) {
+  if (!pista.youtubeRemota) return getAudioSrc(pista.path);
+  const guardada = state.imported_tracks.find(t => t.youtube_id === pista.id);
+  if (guardada) return getAudioSrc(guardada.path);
+  return resolverAudioYoutube(pista.id, renovar);
 }
 
 // Lee el archivo entero y arma un Blob URL con el mime correcto — el
@@ -2333,13 +2370,24 @@ let _loading = false;
 // toda la cola falla (una carpeta desmontada), en vez de recorrerla en bucle.
 let fallosSeguidos = 0;
 
-async function fallbackToBlobAndResume() {
-  if (_loading || _fallbackTried) return;
+async function recuperarReproduccion() {
+  if (_loading) return;
   const t = state.queue[state.current_index];
   if (!t) return;
+  if (_fallbackTried) {
+    if (t.youtubeRemota && playbackLoaded) {
+      playbackLoaded = false;
+      saltarPistaFallida(t, state.current_index, false);
+    }
+    return;
+  }
   _fallbackTried = true;
   const myGen = _loadGen;
   const resumeAt = audio.currentTime;
+  if (t.youtubeRemota) {
+    await loadAndPlay(state.current_index, { posicion: resumeAt, reintentoYoutube: true });
+    return;
+  }
   try {
     const url = await loadAsBlobUrl(t.path);
     if (myGen !== _loadGen) return;   // llegó una carga más nueva
@@ -2360,25 +2408,48 @@ async function fallbackToBlobAndResume() {
   if (el !== audio) return;
   const e = el.error;
   console.error('audio error code', e && e.code, e && e.message);
-  fallbackToBlobAndResume();
+  recuperarReproduccion();
 }));
 
 // Watchdog de stream colgado: si currentTime no avanza durante unos segundos mientras debería estar sonando
 let _lastProgressTime = 0;
 let _lastProgressAt = 0;
 const STALL_TIMEOUT_MS = 6000;
+const silenciosPorAudio = new WeakMap();
+
+function prepararSilencios(pista, elemento) {
+  if (!state.saltar_silencios || pista.youtubeRemota || !Number.isFinite(elemento.duration)) return;
+  const fuente = elemento.src;
+  invoke('detectar_silencios', { ruta: pista.path, duracion: elemento.duration }).then(bordes => {
+    if (elemento.src !== fuente) return;
+    silenciosPorAudio.set(elemento, { ...bordes, fuente });
+    if (elemento === audio && !elemento.paused) saltarSilencios(elemento);
+  }).catch(error => console.warn('No se pudieron analizar los silencios', error));
+}
+
+function saltarSilencios(elemento) {
+  const bordes = silenciosPorAudio.get(elemento);
+  if (!state.saltar_silencios || bordes?.fuente !== elemento.src || elemento.seeking) return;
+  const posicion = elemento.currentTime;
+  if (bordes.intro > posicion) elemento.currentTime = bordes.intro;
+  else if (!state.crossfade && bordes.final_desde !== null && posicion >= bordes.final_desde) {
+    elemento.currentTime = elemento.duration;
+  }
+}
+
 [audioA, audioB].forEach(el => el.addEventListener('timeupdate', () => {
   if (el !== audio) return;
+  if (!el.paused) saltarSilencios(el);
   _lastProgressTime = el.currentTime;
   _lastProgressAt = performance.now();
 }));
 setInterval(() => {
-  if (_loading || audio.paused || _fallbackTried) return;
+  if (_loading || audio.paused || (_fallbackTried && !state.queue[state.current_index]?.youtubeRemota)) return;
   if (!_lastProgressAt) return;
   const stuckFor = performance.now() - _lastProgressAt;
   if (stuckFor > STALL_TIMEOUT_MS && audio.currentTime === _lastProgressTime) {
-    console.error('audio stalled (sin avanzar por', Math.round(stuckFor / 1000), 's) — cayendo a Blob');
-    fallbackToBlobAndResume();
+    console.warn('El audio no avanza desde hace', Math.round(stuckFor / 1000), 's');
+    recuperarReproduccion();
   }
 }, 2000);
 
@@ -2389,15 +2460,13 @@ const _ramps = new WeakMap();
 
 // Rampa de volumen por rAF. No se usa una transición CSS porque .volume no es
 // una propiedad de estilo, y un setInterval a 60 Hz gasta más de lo necesario.
-function rampVolume(el, from, to, ms) {
+function rampVolume(el, from, to, ms, curva = Math.sqrt) {
   cancelRamp(el);
   const t0 = performance.now();
   setLevel(el, from);
   const step = now => {
     const k = Math.min(1, (now - t0) / ms);
-    // Curva de potencia igual (raíz): dos rampas lineales cruzadas hunden el
-    // volumen percibido en el centro del fundido; con esta el nivel se mantiene.
-    const v = from + (to - from) * Math.sqrt(k);
+    const v = from + (to - from) * curva(k);
     setLevel(el, v);
     if (k < 1) _ramps.set(el, requestAnimationFrame(step));
     else _ramps.delete(el);
@@ -2413,6 +2482,8 @@ function cancelRamp(el) {
 // Aparca el elemento que se apaga: parar, soltar la fuente y devolver el
 // volumen, para que la próxima vez que le toque el turno empiece limpio.
 function parkAudio(el) {
+  cargasAudio.get(el)?.();
+  silenciosPorAudio.delete(el);
   cancelRamp(el);
   el.pause();
   el.removeAttribute('src');
@@ -2424,6 +2495,7 @@ function parkAudio(el) {
 function cancelCrossfade() {
   discardPreload();
   if (!crossfading) return;
+  clearTimeout(finDeFundido);
   crossfading = false;
   parkAudio(idleAudio());
   cancelRamp(audio);
@@ -2446,8 +2518,9 @@ function nextIndexForCrossfade() {
 // fallos: el fundido salía más corto que lo pedido, y con un crossfade corto o
 // un archivo grande la pista podía terminar durante la carga — entonces saltaba
 // 'ended', el relevo normal cancelaba el fundido y sonaba un corte seco.
-const PRELOAD_LEAD = 8;
-let _preload = null;   // { idx, el, ready }
+const PRELOAD_LEAD = 12;
+let _preload = null;
+let finDeFundido;
 
 function discardPreload() {
   if (!_preload) return;
@@ -2460,7 +2533,7 @@ async function preloadNext(idx) {
   let t = state.queue[idx];
   if (!t) return;
   const el = idleAudio();
-  const mine = { idx, el, ready: false };
+  const mine = { idx, path: t.path, el, ready: false };
   _preload = mine;
 
   if (!t.title || !Object.hasOwn(t, 'replay_gain')) {
@@ -2470,55 +2543,65 @@ async function preloadNext(idx) {
   }
   let ok = false;
   try {
-    const url = await getAudioSrc(t.path);
+    const url = await fuentePista(t);
     if (_preload !== mine) return;              // se descartó mientras cargaba
     ok = await trySrc(url, el);
-    if (!ok && _preload === mine) ok = await trySrc(convertFileSrc(t.path), el);
+    if (!ok && !t.youtubeRemota && _preload === mine) ok = await trySrc(convertFileSrc(t.path), el);
   } catch (err) {
-    console.error('crossfade preload failed:', err);
+    console.warn('No se pudo precargar la siguiente pista', err);
   }
   if (_preload !== mine) return;
   // Sin caída a Blob a propósito: leer un FLAC entero a memoria llegaría tarde
   // igualmente. Si la fuente falla, se deja el relevo normal sin fundido.
-  if (!ok) { discardPreload(); return; }
+  if (!ok) { parkAudio(el); return; }
   setLevel(el, 0);
+  prepararSilencios(t, el);
   mine.ready = true;
 }
 
 // Llamado desde 'timeupdate' del elemento activo (~4 veces por segundo).
 function maybeCrossfade() {
   const secs = Number(state.crossfade) || 0;
-  if (!secs || crossfading || _loading || temporizadorBloqueaFundido()) return;
+  if (crossfading || _loading || temporizadorBloqueaFundido()) return;
   const dur = audio.duration;
   if (!dur || !isFinite(dur)) return;
 
   const n = nextIndexForCrossfade();
   if (n < 0) { discardPreload(); return; }
-  if (_preload && _preload.idx !== n) discardPreload();   // cambió la cola
+  const siguiente = state.queue[n];
+  if (_preload && (_preload.idx !== n || _preload.path !== siguiente.path)) discardPreload();
 
   const left = dur - audio.currentTime;
-  if (left <= secs + PRELOAD_LEAD && !_preload) preloadNext(n);
+  if ((secs || siguiente.youtubeRemota) && left <= secs + PRELOAD_LEAD && !_preload) preloadNext(n);
 
-  if (left > secs || left < .25) return;
+  if (!secs || left > secs || left < .25) return;
   if (!_preload || !_preload.ready) return;              // aún cargando: se reintenta al siguiente tick
   beginFade(n, Math.min(secs, left) * 1000);
 }
 
 // Síncrona a propósito: en el punto de solape ya no se puede esperar a nada.
-function beginFade(idx, ms) {
+async function beginFade(idx, ms) {
   const t = state.queue[idx];
-  const incoming = _preload.el;
+  const preparada = _preload;
+  const incoming = preparada.el;
+  preparada.ready = false;
+  try {
+    await incoming.play();
+  } catch (error) {
+    if (_preload === preparada) parkAudio(incoming);
+    console.warn('No se pudo iniciar el fundido', error);
+    return;
+  }
+  if (_preload !== preparada) return;
   _preload = null;
-  if (!t) { parkAudio(incoming); return; }
 
   const outgoing = audio;
+  ms = Math.max(1, Math.min(ms, (outgoing.duration - outgoing.currentTime) * 1000));
   crossfading = true;
-  setLevel(incoming, 0);
-  const p = incoming.play();
-  if (p && p.catch) p.catch(() => { crossfading = false; parkAudio(incoming); });
 
-  rampVolume(outgoing, outgoing.volume, 0, ms);
-  rampVolume(incoming, 0, playbackLevel(t), ms);
+  // Seno y coseno mantienen la suma de potencias durante el solape.
+  rampVolume(outgoing, outgoing.volume, 0, ms, k => 1 - Math.cos(k * Math.PI / 2));
+  rampVolume(incoming, 0, playbackLevel(t), ms, k => Math.sin(k * Math.PI / 2));
 
   // El relevo de "pista actual" es inmediato: la barra, el inmersivo, MPRIS y
   // la cola deben hablar ya de lo que se está oyendo entrar.
@@ -2535,7 +2618,7 @@ function beginFade(idx, ms) {
   saveState();
   extractColor(t.cover || null).then(applyDyn);
 
-  setTimeout(() => {
+  finDeFundido = setTimeout(() => {
     if (!crossfading) return;
     crossfading = false;
     parkAudio(outgoing);
@@ -2543,7 +2626,7 @@ function beginFade(idx, ms) {
   }, ms + 60);
 }
 
-async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
+async function loadAndPlay(idx, { enPausa = false, posicion = 0, reintentoYoutube = false } = {}) {
   let t = state.queue[idx];
   if (!t) return;
   savedPlayback = undefined;
@@ -2554,10 +2637,16 @@ async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
   state.playback_position = posicion;
   _loading = true;
   renderQueuePanel();
+  const precargada = _preload?.ready && _preload.idx === idx && _preload.path === t.path ? _preload.el : null;
+  if (precargada) _preload = null;
   // Un cambio de pista manual manda sobre cualquier fundido en curso.
   cancelCrossfade();
   cancelarPausaConFundido();
   audio.pause();
+  if (precargada) {
+    parkAudio(audio);
+    audio = precargada;
+  }
   if (!t.title || !Object.hasOwn(t, 'replay_gain')) {
     t = await invoke('read_track_meta', { path: t.path }).catch(() => t);
     if (myGen !== _loadGen) return;
@@ -2565,34 +2654,41 @@ async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
   }
   setLevel(audio, playbackLevel(t));
 
-  _fallbackTried = false;
+  _fallbackTried = reintentoYoutube;
   _lastProgressAt = 0;
   _lastProgressTime = 0;
   let ok = false;
   try {
     // Cadena de fuentes, en orden de preferencia. Se corta en cuanto una
     // funciona, y se aborta entera si entretanto empezó otra carga.
-    const srcUrl = await getAudioSrc(t.path);
-    if (myGen !== _loadGen) return;
-    ok = await trySrc(srcUrl);
-    if (!ok && myGen === _loadGen) {
+    if (precargada) {
+      ok = true;
+    } else {
+      const srcUrl = await fuentePista(t, reintentoYoutube);
+      if (myGen !== _loadGen) return;
+      ok = await trySrc(srcUrl);
+    }
+    if (!ok && !t.youtubeRemota && myGen === _loadGen) {
       ok = await trySrc(convertFileSrc(t.path));
     }
-    if (!ok && myGen === _loadGen) {
+    if (!ok && !t.youtubeRemota && myGen === _loadGen) {
       const blobUrl = await loadAsBlobUrl(t.path);
       if (myGen !== _loadGen) return;
       ok = await trySrc(blobUrl);
     }
     if (myGen !== _loadGen) return;
     if (ok) {
-      fallosSeguidos = 0;
       if (posicion > 0) audio.currentTime = Math.min(posicion, audio.duration || posicion);
       playbackLoaded = true;
       updateProgress();
+      if (!precargada) prepararSilencios(t, audio);
       if (!enPausa) await audio.play();
+      if (myGen === _loadGen) fallosSeguidos = 0;
     }
   } catch (err) {
-    console.error('playback failed:', err);
+    ok = false;
+    if (myGen === _loadGen) playbackLoaded = false;
+    console.error('No se pudo reproducir la pista', err);
   } finally {
     // Solo la carga vigente levanta el flag: si otra la reemplazó, ella manda.
     if (myGen === _loadGen) _loading = false;
@@ -2601,13 +2697,11 @@ async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
   if (!ok) {
     // Antes solo quedaba en la consola: la app se callaba sin explicar nada.
     // Un archivo borrado llega aquí por el catch (falla la lectura a Blob).
-    mostrarAvisoCtx(`${T.trackFailed}: ${t.title || t.path.split(/[/\\]/).pop()}`);
-    let siguiente = idx + 1;
-    if (siguiente >= state.queue.length && state.repeat === 'all') siguiente = 0;
-    if (!enPausa && ++fallosSeguidos < state.queue.length && siguiente < state.queue.length) {
-      playIndex(siguiente);
+    if (t.youtubeRemota && !reintentoYoutube && !enPausa) {
+      await loadAndPlay(idx, { posicion, reintentoYoutube: true });
       return;
     }
+    if (saltarPistaFallida(t, idx, enPausa)) return;
   }
   updateNowPlaying(t);
   highlightRows();
@@ -2617,11 +2711,20 @@ async function loadAndPlay(idx, { enPausa = false, posicion = 0 } = {}) {
   extractColor(t.cover || null).then(color => { if (myGen === _loadGen) applyDyn(color); });
 }
 
+function saltarPistaFallida(pista, indice, enPausa) {
+  mostrarAvisoCtx(`${T.trackFailed}: ${pista.title || pista.path.split(/[/\\]/).pop()}`);
+  let siguiente = indice + 1;
+  if (siguiente === state.queue.length && state.repeat === 'all') siguiente = 0;
+  if (enPausa || ++fallosSeguidos >= Math.min(6, state.queue.length) || siguiente >= state.queue.length) return false;
+  playIndex(siguiente);
+  return true;
+}
+
 async function restaurarReproduccion() {
   if (!savedPlayback) return;
-  const { queue, index, position, siguientes } = savedPlayback;
+  const { queue, index, position, siguientes, remotas } = savedPlayback;
   savedPlayback = undefined;
-  const porRuta = new Map(library.map(pista => [pista.path, pista]));
+  const porRuta = new Map([...library, ...remotas].map(pista => [pista.path, pista]));
   const pistas = queue.map(ruta => porRuta.get(ruta));
   state.queue = pistas.filter(Boolean);
   siguientesEnCola = new Set(siguientes.filter(i => i > index && pistas[i])
@@ -3542,14 +3645,44 @@ $('qpClose').addEventListener('click', closeQueuePanel);
 
 // ── Search ─────────────────────────────────────────────────────────────────
 let _searchDebounce = null;
-$('searchInput').addEventListener('input', e => {
-  searchQuery = plegar(e.target.value.trim());
+let buscarEnYoutube = false;
+function actualizarBusqueda(inmediata = false) {
+  const consulta = $('searchInput').value.trim();
   clearTimeout(_searchDebounce);
+  if (buscarEnYoutube) {
+    prepararBusquedaYoutube(consulta);
+    if (currentView !== 'youtube-search') showView('youtube-search');
+    const ejecutar = () => solicitarBusquedaYoutube(consulta);
+    if (inmediata) ejecutar();
+    else _searchDebounce = setTimeout(ejecutar, 500);
+    return;
+  }
+  searchQuery = plegar(consulta);
+  smartFilter = null;
+  smartOrdenRanking = false;
   _searchDebounce = setTimeout(() => {
-    if (currentView !== 'songs') { smartFilter = null; smartOrdenRanking = false; showView('songs'); }
-    else renderSongs();
-  }, 120);
+    showView('songs');
+  }, inmediata ? 0 : 120);
+}
+$('searchInput').addEventListener('input', () => actualizarBusqueda());
+$('searchInput').addEventListener('keydown', evento => {
+  if (evento.key !== 'Enter' || evento.isComposing) return;
+  actualizarBusqueda(true);
+  if (buscarEnYoutube && ventanaCompacta.matches) {
+    mostrarSidebar(false);
+    $('youtubeSearchHeading').focus({ preventScroll: true });
+  }
 });
+for (const [id, youtube] of [['searchLocal', false], ['searchYoutube', true]]) {
+  $(id).addEventListener('click', () => {
+    buscarEnYoutube = youtube;
+    $('searchLocal').setAttribute('aria-pressed', String(!youtube));
+    $('searchYoutube').setAttribute('aria-pressed', String(youtube));
+    traducirBusquedaYoutube();
+    actualizarBusqueda(true);
+    $('searchInput').focus();
+  });
+}
 
 // ── Sidebar nav ────────────────────────────────────────────────────────────
 document.querySelectorAll('.sb-item[data-view]').forEach(btn => {
@@ -3865,6 +3998,7 @@ function mostrarCategoriaAjustes(categoria, { enfocar = true } = {}) {
   }
   $('view-settings').querySelector('.settings-wrap').scrollTop = 0;
   if (categoria === 'storage' && categoria !== anterior) actualizarAlmacenamiento();
+  if (categoria === 'playback' && categoria !== anterior) window.bookosMprisPublish?.();
   if (!enfocar || ajustesAnchos.matches) return;
   const retorno = anterior && !categoria && [...categoriasAjustes].find(boton => boton.dataset.settingsPanel === anterior);
   (retorno || titulo).focus({ preventScroll: true });
@@ -3886,12 +4020,47 @@ $('youtubeTransfersBtn').addEventListener('click', () => {
   showView('downloads');
 });
 $('openDownloadsBtn').addEventListener('click', () => showView('downloads'));
-$('discordAppId').addEventListener('change', evento => {
-  state.discord_app_id = evento.target.value.replace(/\D/g, '');
-  evento.target.value = state.discord_app_id;
+let estadoDiscord = 'desactivado';
+// Identificador público de BookOS Player en el portal de desarrolladores.
+function idDiscordActivo() {
+  return state.discord_habilitado ? state.discord_app_id || '1583467650783383574' : '';
+}
+
+function pintarEstadoDiscord(estado = estadoDiscord) {
+  estadoDiscord = estado;
+  $('discordStatus').textContent = T.discordEstado[estado];
+}
+
+$('discordToggle').addEventListener('change', ({ target }) => {
+  state.discord_habilitado = target.checked;
+  pintarEstadoDiscord(target.checked ? 'buscando' : 'desactivado');
+  if (!target.checked) $('discordPreview').hidden = true;
   saveState();
   window.bookosMprisPublish?.();
 });
+window.__TAURI__.event.listen('discord://estado', ({ payload }) => {
+  if (payload.id === idDiscordActivo()) pintarEstadoDiscord(payload.estado);
+});
+
+function pintarVistaPreviaDiscord(pista, sesion) {
+  if (currentView !== 'settings' || $('settingsPlaybackPanel').hidden) return;
+  const vista = $('discordPreview');
+  vista.hidden = !state.discord_habilitado || sesion.status !== 'Playing' || !pista;
+  if (vista.hidden) return;
+  const arte = $('discordPreviewArt');
+  const portada = portadaPista(pista);
+  arte.hidden = !portada;
+  if (portada && arte.getAttribute('src') !== portada) arte.src = portada;
+  $('discordPreviewTitle').textContent = pista.title;
+  $('discordPreviewArtist').textContent = [pista.artist, pista.album].filter(Boolean).join(' · ');
+  const progreso = $('discordPreviewProgress');
+  const duracion = sesion.queue[sesion.index].length;
+  progreso.hidden = !duracion;
+  if (duracion) {
+    progreso.max = duracion;
+    progreso.value = sesion.position;
+  }
+}
 $('artistPhotosToggle').addEventListener('change', evento => {
   state.online_artist_art = evento.target.checked;
   saveState();
@@ -4080,7 +4249,7 @@ function showCtx(x, y, ancla, contexto) {
     const indice = contexto.indiceCola;
     const enCola = indice !== undefined;
     $('ctxTitle').textContent = contexto.pista.title || contexto.pista.path?.split(/[/\\]/).pop();
-    $('ctxFavorite').textContent = isFavorite(contexto.pista.path) ? T.removeFavorite : T.like;
+    $('ctxFavorite').textContent = isFavorite((contexto.pistaParaCola || contexto.pista).path) ? T.removeFavorite : T.like;
     $('ctxQueueActions').hidden = !enCola;
     $('ctxPlaylistRemove').hidden = !contexto.quitarDeLista;
     $('ctxQueueRemove').hidden = !enCola;
@@ -4093,7 +4262,7 @@ function showCtx(x, y, ancla, contexto) {
     $('ctxQueueEnd').hidden = enCola;
     $('ctxAddTo').setAttribute('aria-expanded', 'false');
     $('ctxPls').hidden = true;
-    $('ctxEditTags').hidden = !contexto.pista?.path;
+    $('ctxEditTags').hidden = !contexto.pista.path || !!contexto.pista.youtubeRemota;
   }
   ctx.classList.add('active');
   ctx.scrollTop = 0;
@@ -4121,8 +4290,10 @@ function mostrarAvisoCtx(texto) {
 }
 
 function asegurarPistaCtx(contexto, accion) {
-  if (!contexto.preparar) { accion(contexto.pista); return; }
-  contexto.preparar().then(pista => {
+  const { pista } = contexto;
+  const preparar = contexto.preparar || (pista.youtubeRemota && (() => descargarPistaYoutube(pista, pista.youtubeCuenta, true)));
+  if (!preparar) { accion(pista); return; }
+  preparar().then(pista => {
     refrescarBibliotecaYoutube();
     accion(pista);
   }).catch(error => mostrarAvisoCtx(T.youtubeErrors[error] || T.youtubeErrors.descarga));
@@ -4205,10 +4376,11 @@ function ejecutarCtx(id, accion) {
 }
 
 ejecutarCtx('ctxPlay', contexto => contexto.reproducir());
-ejecutarCtx('ctxFavorite', contexto => asegurarPistaCtx(contexto, pista => {
-  toggleFavorite(pista.path);
+ejecutarCtx('ctxFavorite', contexto => {
+  const pista = contexto.pistaParaCola || contexto.pista;
+  toggleFavorite(pista.path, null, pista.youtubeRemota ? pista : null);
   syncImmFavorite();
-}));
+});
 ejecutarCtx('ctxEditPlaylist', ({ lista }) => openPlaylistEditor(lista.id));
 ejecutarCtx('ctxEditTags', contexto => { if (contexto.pista?.path) openTagEditor(contexto.pista); });
 ejecutarCtx('ctxPinPlaylist', ({ lista }, origen) => {
@@ -4239,19 +4411,18 @@ ejecutarCtx('ctxPlayNext', contexto => {
     moverEnCola(contexto.indiceCola, finDeSiguientes(), true);
     return;
   }
-  asegurarPistaCtx(contexto, pista => {
-    const destino = finDeSiguientes();
-    state.queue.splice(destino, 0, pista);
-    siguientesEnCola = new Set([destino, ...[...siguientesEnCola].map(i => i + Number(i >= destino))]);
-    actualizarCola();
-    anunciarCola(T.ctxNextDone, destino);
-  });
+  const pista = contexto.pistaParaCola || contexto.pista;
+  const destino = finDeSiguientes();
+  state.queue.splice(destino, 0, pista);
+  siguientesEnCola = new Set([destino, ...[...siguientesEnCola].map(i => i + Number(i >= destino))]);
+  actualizarCola();
+  anunciarCola(T.ctxNextDone, destino);
 });
-ejecutarCtx('ctxQueueEnd', contexto => asegurarPistaCtx(contexto, pista => {
-  state.queue.push(pista);
+ejecutarCtx('ctxQueueEnd', contexto => {
+  state.queue.push(contexto.pistaParaCola || contexto.pista);
   actualizarCola();
   mostrarAvisoCtx(T.ctxEndDone);
-}));
+});
 
 // ── Modal ──────────────────────────────────────────────────────────────────
 // Un solo diálogo sirve para los dos casos: el prompt de siempre (un input) y
@@ -4519,7 +4690,11 @@ function applyTranslations() {
   setSbLabel('[data-view="stats"]', T.stats);
   setSbLabel('[data-view="settings"]', T.settings);
   setSbLabel('[data-view="library"]', T.library);
-  $('searchInput').placeholder = T.searchPlaceholder;
+  traducirBusquedaYoutube();
+  $('youtubeDataSaverLabel').textContent = T.youtubeDataSaver;
+  $('youtubeDataSaverHelp').textContent = T.youtubeDataHelp;
+  $('saltarSilenciosLabel').textContent = T.saltarSilencios;
+  $('saltarSilenciosHelp').textContent = T.saltarSilenciosHelp;
   const setLastText = (id, text) => {
     const el = $(id);
     const nodes = [...el.childNodes].filter(n => n.nodeType === 3);
@@ -4587,7 +4762,7 @@ function applyTranslations() {
     storageArtwork: 'storageArtwork', storageLyrics: 'storageLyrics', storageOther: 'storageOther', storageCache: 'storageCache',
     settingsYoutubeHelp: 'settingsYoutubeHelp', settingsPlaybackHelp: 'settingsPlaybackHelp', settingsLibraryHelp: 'settingsLibraryHelp',
     artistPhotosLabel: 'artistPhotos', artistPhotosHelp: 'artistPhotosHelp',
-    discordLabel: 'discord', discordHelp: 'discordHelp',
+    discordLabel: 'discord', discordHelp: 'discordHelp', discordPreviewLabel: 'discordPreview',
     explicitLabel: 'explicitBadge', explicitHelp: 'explicitBadgeHelp',
     smartRecentLabel: 'smartRecent', smartUnplayedLabel: 'smartUnplayed',
     smartTopMonthLabel: 'smartTopMonth', homeStatsLabel: 'homeStats', clearSmartBtn: 'clearFilter',
@@ -4720,8 +4895,11 @@ async function init() {
   $('queueEndSelect').value = state.queue_end;
   $('autoplayStartToggle').checked = state.autoplay_start;
   $('fadePauseToggle').checked = state.fade_pause;
+  $('saltarSilenciosToggle').checked = state.saltar_silencios;
   $('artistPhotosToggle').checked = state.online_artist_art;
-  $('discordAppId').value = state.discord_app_id;
+  $('discordToggle').checked = state.discord_habilitado;
+  pintarEstadoDiscord(state.discord_habilitado ? 'buscando' : 'desactivado');
+  $('discordPreviewProgress').setAttribute('aria-label', T.position);
   $('explicitToggle').checked = state.explicit_badge;
   aplicarMarcaExplicita();
   paintCrossfade();
@@ -4751,11 +4929,8 @@ async function init() {
   const agregadas = archivosIniciales.length ? await importarRutas(archivosIniciales) : [];
   if (agregadas.length) {
     await playTracklist(agregadas, 0);
-  } else if (state.music_folders.length || state.imported_tracks.length) {
+  } else if (savedPlayback) {
     restaurarReproduccion();
-  } else {
-    $('emptyState').classList.add('show');
-    $('trackTable').style.display = 'none';
   }
 }
 
@@ -4763,6 +4938,14 @@ $('replayGainToggle').addEventListener('change', evento => {
   state.replay_gain = evento.target.checked;
   sincronizarAjustesReplay();
   setVolume(state.volume);
+  saveState();
+});
+
+$('saltarSilenciosToggle').addEventListener('change', evento => {
+  state.saltar_silencios = evento.target.checked;
+  const pista = state.queue[state.current_index];
+  if (pista && playbackLoaded) prepararSilencios(pista, audio);
+  discardPreload();
   saveState();
 });
 

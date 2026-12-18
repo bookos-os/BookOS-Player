@@ -1,11 +1,14 @@
 use crate::{read_track_meta_inner, TrackMeta};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, LazyLock, Mutex};
+use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 
@@ -69,6 +72,7 @@ pub(crate) enum Fallo {
     Sesion,
     Red,
     Limite,
+    Cancelada,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -279,6 +283,85 @@ pub(crate) fn cerrar_sesion_youtube() -> Result<(), Fallo> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(_) => Err(Fallo::Disco),
     }
+}
+
+#[tauri::command]
+pub(crate) async fn buscar_youtube_music(
+    consulta: String,
+    idioma: String,
+) -> Result<Vec<Entrada>, Fallo> {
+    let consulta = consulta.trim().to_owned();
+    if consulta.is_empty() || consulta.chars().count() > 200 {
+        return Err(Fallo::Consulta);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let salida = ejecutar_conector("buscar", &idioma, consulta.as_bytes())?;
+        let mut pistas: Vec<Entrada> =
+            serde_json::from_slice(&salida).map_err(|_| Fallo::Consulta)?;
+        completar_rutas(&mut pistas)?;
+        Ok(pistas)
+    })
+    .await
+    .map_err(|_| Fallo::Consulta)?
+}
+
+#[tauri::command]
+pub(crate) async fn fuente_audio_youtube(id: String, ahorrar_datos: bool) -> Result<String, Fallo> {
+    if id.len() != 11 || !caracteres_id(&id) {
+        return Err(Fallo::Enlace);
+    }
+    let formato = if ahorrar_datos && conexion_medida().await {
+        "bestaudio[tbr<=80][protocol=https]/worstaudio[protocol=https]"
+    } else {
+        "bestaudio[ext=m4a][protocol=https]/bestaudio[ext=webm][protocol=https]"
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        // WebKit necesita una URL de audio con rangos. Una lista DASH o HLS
+        // requeriría su propio reproductor y no sirve como fuente del fundido.
+        let salida = yt_dlp()
+            .args(["--no-playlist", "--format", formato, "--get-url"])
+            .arg(format!("https://www.youtube.com/watch?v={id}"))
+            .output()
+            .map_err(|_| Fallo::Herramienta)?;
+        if !salida.status.success() {
+            return Err(Fallo::Descarga);
+        }
+        let texto = String::from_utf8(salida.stdout).map_err(|_| Fallo::Consulta)?;
+        let url = Url::parse(texto.trim()).map_err(|_| Fallo::Consulta)?;
+        if url.scheme() != "https"
+            || !url
+                .host_str()
+                .is_some_and(|host| host.ends_with(".googlevideo.com"))
+        {
+            return Err(Fallo::Consulta);
+        }
+        Ok(url.into())
+    })
+    .await
+    .map_err(|_| Fallo::Consulta)?
+}
+
+#[cfg(target_os = "linux")]
+async fn conexion_medida() -> bool {
+    let Ok(conexion) = zbus::Connection::system().await else {
+        return false;
+    };
+    let Ok(proxy) = zbus::Proxy::new(
+        &conexion,
+        "org.freedesktop.NetworkManager",
+        "/org/freedesktop/NetworkManager",
+        "org.freedesktop.NetworkManager",
+    )
+    .await
+    else {
+        return false;
+    };
+    matches!(proxy.get_property::<u32>("Metered").await, Ok(1 | 3))
+}
+
+#[cfg(not(target_os = "linux"))]
+async fn conexion_medida() -> bool {
+    false
 }
 
 #[tauri::command]
@@ -1076,6 +1159,28 @@ fn avance_transferencia(linea: &str) -> Option<AvanceDescarga> {
     })
 }
 
+static DESCARGAS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[tauri::command]
+pub(crate) fn cancelar_descarga_youtube(id: String) -> Result<bool, Fallo> {
+    let descargas = DESCARGAS.lock().map_err(|_| Fallo::Descarga)?;
+    if let Some(cancelada) = descargas.get(&id) {
+        cancelada.store(true, Ordering::Relaxed);
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+fn comprobar_cancelacion(cancelada: &AtomicBool) -> Result<(), Fallo> {
+    if cancelada.load(Ordering::Relaxed) {
+        Err(Fallo::Cancelada)
+    } else {
+        Ok(())
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn descargar_pista_youtube(
     id: String,
@@ -1089,7 +1194,16 @@ pub(crate) async fn descargar_pista_youtube(
     if id.len() != 11 || !caracteres_id(&id) {
         return Err(Fallo::Enlace);
     }
-    tauri::async_runtime::spawn_blocking(move || {
+    let cancelada = Arc::new(AtomicBool::new(false));
+    {
+        let mut descargas = DESCARGAS.lock().map_err(|_| Fallo::Descarga)?;
+        if descargas.contains_key(&id) {
+            return Err(Fallo::Descarga);
+        }
+        descargas.insert(id.clone(), Arc::clone(&cancelada));
+    }
+    let activa = id.clone();
+    let resultado = tauri::async_runtime::spawn_blocking(move || {
         let carpeta = carpeta_audio()?;
         let destino = carpeta.join(&id);
         if let Some(archivo) = archivo_publicado(&destino) {
@@ -1103,6 +1217,7 @@ pub(crate) async fn descargar_pista_youtube(
         // validado llega al catálogo mediante un renombrado en el mismo disco.
         let calidad = calidad.unwrap_or_default();
         let intentar = |origen: &str| {
+            comprobar_cancelacion(&cancelada)?;
             let temporal = temporal_youtube(&carpeta, &id)?;
             let resultado = preparar_audio(
                 origen,
@@ -1112,6 +1227,7 @@ pub(crate) async fn descargar_pista_youtube(
                 calidad,
                 usar_sesion == Some(true),
                 Some(&progreso),
+                &cancelada,
             );
             limpiar_temporal(&temporal);
             resultado
@@ -1122,7 +1238,10 @@ pub(crate) async fn descargar_pista_youtube(
         };
         // Retirada o con límite de edad: se prueba la misma canción en otra
         // subida, pero se guarda con el id de la lista para que la encuentre.
-        let Some(titulo) = titulo else { return Err(error) };
+        comprobar_cancelacion(&cancelada)?;
+        let Some(titulo) = titulo else {
+            return Err(error);
+        };
         let pedido = serde_json::json!({ "id": id, "titulo": titulo, "artista": artista });
         let salida = ejecutar_conector("alternativas", "en", pedido.to_string().as_bytes())?;
         let alternativas: Vec<String> =
@@ -1138,8 +1257,12 @@ pub(crate) async fn descargar_pista_youtube(
         }
         Err(error)
     })
-    .await
-    .map_err(|_| Fallo::Descarga)?
+    .await;
+    DESCARGAS
+        .lock()
+        .map_err(|_| Fallo::Descarga)?
+        .remove(&activa);
+    resultado.map_err(|_| Fallo::Descarga)?
 }
 
 fn preparar_audio(
@@ -1150,8 +1273,9 @@ fn preparar_audio(
     calidad: CalidadDescarga,
     usar_sesion: bool,
     canal: Option<&Channel<AvanceDescarga>>,
+    cancelada: &AtomicBool,
 ) -> Result<TrackMeta, Fallo> {
-    let extension = match descargar_audio(id, temporal, None, canal)? {
+    let extension = match descargar_audio(id, temporal, None, canal, cancelada)? {
         Some(extension) => extension,
         None if usar_sesion => {
             let cookies = cookies_de_youtube()?.ok_or(Fallo::Sesion)?;
@@ -1159,7 +1283,7 @@ fn preparar_audio(
             crear_archivo_privado(&ruta)?
                 .write_all(cookies.as_bytes())
                 .map_err(|_| Fallo::Disco)?;
-            let descarga = descargar_audio(id, temporal, Some(&ruta), canal);
+            let descarga = descargar_audio(id, temporal, Some(&ruta), canal, cancelada);
             fs::remove_file(ruta).map_err(|_| Fallo::Disco)?;
             descarga?.ok_or(Fallo::Sesion)?
         }
@@ -1179,6 +1303,7 @@ fn preparar_audio(
     let destino = destino.with_extension(extension);
     let base = temporal.join("audio");
     descargar_portada_musical(portada, &base);
+    comprobar_cancelacion(cancelada)?;
     fs::rename(archivo, &destino).map_err(|_| Fallo::Disco)?;
     publicar_portada(&base, &destino);
     pista.path = destino.to_string_lossy().into_owned();
@@ -1190,7 +1315,9 @@ fn descargar_audio(
     temporal: &Path,
     cookies: Option<&Path>,
     canal: Option<&Channel<AvanceDescarga>>,
+    cancelada: &AtomicBool,
 ) -> Result<Option<&'static str>, Fallo> {
+    comprobar_cancelacion(cancelada)?;
     notificar(canal, AvanceDescarga::Preparando);
     let mut proceso = yt_dlp();
     if let Some(ruta) = cookies {
@@ -1239,13 +1366,34 @@ fn descargar_audio(
         .take()
         .expect("stdout está configurado como tubería");
     let mut extension = None;
-    for linea in BufReader::new(stdout).lines().map_while(Result::ok) {
+    // El extractor pasa varios segundos sin escribir, así que la cancelación
+    // tiene su propio plazo y no depende de que llegue la siguiente línea.
+    let (enviar, recibir) = mpsc::channel();
+    let lector = std::thread::spawn(move || {
+        for linea in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if enviar.send(linea).is_err() {
+                break;
+            }
+        }
+    });
+    loop {
+        if comprobar_cancelacion(cancelada).is_err() {
+            let _ = hijo.kill();
+            let _ = hijo.wait();
+            return Err(Fallo::Cancelada);
+        }
+        let linea = match recibir.recv_timeout(Duration::from_millis(150)) {
+            Ok(linea) => linea,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         if let Some(avance) = avance_transferencia(&linea) {
             notificar(canal, avance);
         } else if let Some(&formato) = FORMATOS.iter().find(|&&ext| ext == linea.trim()) {
             extension = Some(formato);
         }
     }
+    lector.join().map_err(|_| Fallo::Descarga)?;
     if hijo.wait().map_err(|_| Fallo::Descarga)?.success() {
         return extension.map(Some).ok_or(Fallo::Descarga);
     }

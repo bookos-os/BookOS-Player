@@ -188,6 +188,8 @@ pub struct PlayerState {
     /// Portada https de la actual; Discord no puede leer las locales.
     #[serde(default)]
     pub discord_art: String,
+    #[serde(default)]
+    pub discord_video_id: String,
 }
 
 impl PlayerState {

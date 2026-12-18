@@ -225,6 +225,96 @@ struct TrackMeta {
     album_peak: Option<f64>,
 }
 
+#[derive(Default, Serialize)]
+struct Silencios {
+    intro: Option<f64>,
+    final_desde: Option<f64>,
+}
+
+fn bordes_silenciosos(informe: &str, duracion: f64) -> Silencios {
+    let mut resultado = Silencios::default();
+    let mut inicio = None;
+    for linea in informe.lines() {
+        if let Some((_, valor)) = linea.split_once("silence_start: ") {
+            inicio = valor.trim().parse::<f64>().ok();
+        }
+        if let (Some(desde), Some((_, datos))) = (inicio, linea.split_once("silence_end: ")) {
+            inicio = None;
+            let Some(hasta) = datos
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<f64>().ok())
+            else {
+                continue;
+            };
+            if desde <= 0.05 && hasta < duracion - 0.1 {
+                resultado.intro = Some(hasta);
+            }
+            if desde > 0.05 && hasta >= duracion - 0.1 {
+                resultado.final_desde = Some(desde);
+            }
+        }
+    }
+    resultado
+}
+
+#[tauri::command]
+async fn detectar_silencios(ruta: String, duracion: f64) -> Result<Silencios, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !duracion.is_finite() || duracion < 2.0 || !std::path::Path::new(&ruta).is_file() {
+            return Ok(Silencios::default());
+        }
+        // Leer solo los bordes evita decodificar la canción entera al empezar.
+        // Una pausa interior o un tramo completamente mudo se conserva.
+        let analizar = |inicio: f64, longitud: f64| {
+            let salida = std::process::Command::new("ffmpeg")
+                .args([
+                    "-hide_banner",
+                    "-nostats",
+                    "-nostdin",
+                    "-protocol_whitelist",
+                    "file",
+                    "-ss",
+                ])
+                .arg(inicio.to_string())
+                .arg("-i")
+                .arg(&ruta)
+                .arg("-t")
+                .arg(longitud.to_string())
+                .args([
+                    "-vn",
+                    "-af",
+                    "silencedetect=n=-55dB:d=0.35",
+                    "-f",
+                    "null",
+                    "-",
+                ])
+                .output()
+                .map_err(|error| error.to_string())?;
+            if !salida.status.success() {
+                return Err("FFmpeg no pudo analizar los silencios".to_owned());
+            }
+            Ok(bordes_silenciosos(
+                &String::from_utf8_lossy(&salida.stderr),
+                longitud,
+            ))
+        };
+        let ventana = duracion.min(10.0);
+        let primero = analizar(0.0, ventana)?;
+        if duracion <= ventana {
+            return Ok(primero);
+        }
+        let comienzo = duracion - ventana;
+        let ultimo = analizar(comienzo, ventana)?;
+        Ok(Silencios {
+            intro: primero.intro,
+            final_desde: ultimo.final_desde.map(|punto| punto + comienzo),
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[derive(Deserialize)]
 struct EditableMeta {
     path: String,
@@ -1008,8 +1098,8 @@ static MPRIS: OnceLock<mpris::Mpris> = OnceLock::new();
 
 /// El front empuja aquí su estado en cada cambio de pista, cola o ajuste.
 #[tauri::command]
-async fn mpris_publish(mut state: mpris::PlayerState) -> Result<(), String> {
-    discord::publicar(&state);
+async fn mpris_publish(app: tauri::AppHandle, mut state: mpris::PlayerState) -> Result<(), String> {
+    discord::publicar(&app, &state);
     let Some(m) = MPRIS.get() else { return Ok(()) };
     state.cache_artwork()?;
     if let Some(t) = usize::try_from(state.index).ok().and_then(|i| state.queue.get_mut(i)) {
@@ -1196,6 +1286,7 @@ fn main() {
             read_track_meta,
             save_track_meta,
             read_audio_quality,
+            detectar_silencios,
             audio_output::read_audio_output,
             read_local_lyrics,
             descargar_letra,
@@ -1206,8 +1297,11 @@ fn main() {
             youtube::iniciar_sesion_youtube,
             youtube::cerrar_sesion_youtube,
             youtube::leer_biblioteca_youtube,
+            youtube::buscar_youtube_music,
+            youtube::fuente_audio_youtube,
             youtube::foto_artista_youtube,
             youtube::descargar_pista_youtube,
+            youtube::cancelar_descarga_youtube,
             youtube::recuperar_portada_youtube,
             youtube::preparar_video_inmersivo,
             youtube::leer_almacenamiento,
@@ -1260,8 +1354,22 @@ fn bookos_palette_css() -> String {
 
 #[cfg(test)]
 mod pruebas_rutas {
-    use super::{filtrar_rutas_audio, save_track_meta_inner, EditableMeta};
+    use super::{bordes_silenciosos, filtrar_rutas_audio, save_track_meta_inner, EditableMeta};
     use std::ffi::OsString;
+
+    #[test]
+    fn salta_los_bordes_y_respeta_las_pausas_interiores() {
+        let informe = "silence_start: 0\nsilence_end: 1.5 | silence_duration: 1.5\n\
+            silence_start: 4\nsilence_end: 5 | silence_duration: 1\n\
+            silence_start: 8.5\nsilence_end: 10 | silence_duration: 1.5";
+        let silencios = bordes_silenciosos(informe, 10.0);
+        assert_eq!(silencios.intro, Some(1.5));
+        assert_eq!(silencios.final_desde, Some(8.5));
+
+        let solo_silencio = bordes_silenciosos("silence_start: 0\nsilence_end: 10", 10.0);
+        assert_eq!(solo_silencio.intro, None);
+        assert_eq!(solo_silencio.final_desde, None);
+    }
 
     #[test]
     fn guarda_y_relee_etiquetas_wav() {

@@ -4,7 +4,7 @@ const historialDescargasYoutube = new Map();
 const estadosYoutube = new Map();
 const colaDescargasYoutube = [];
 let descargasActivasYoutube = 0;
-let peticionReproducirYoutube = 0;
+let descargasYoutubePausadas = false;
 let sesionYoutube = 'comprobando';
 let ocupadaSesionYoutube = false;
 let faseSincronizacionYoutube = null;
@@ -12,6 +12,146 @@ let errorCuentaYoutube = null;
 let ultimaRevisionYoutube = null;
 let generacionYoutube = 0;
 const sincronizacionesPublicas = new Map();
+const urlsAudioYoutube = new Map();
+
+Object.assign(TRADUCCIONES.es, {
+  searchWhere: 'Buscar en', searchYoutubePlaceholder: 'Buscar en YouTube Music…',
+  youtubeSearchHint: 'Busca una canción, álbum o artista.',
+  youtubeSearchWaiting: 'Buscando en YouTube Music…',
+  youtubeSearchEmpty: 'No se encontraron canciones ni vídeos.',
+  youtubeSearchCount: n => n === 1 ? '1 resultado' : `${n} resultados`,
+  youtubeSaveTrack: 'Añadir', youtubeSavedTrack: 'En biblioteca', youtubePlay: 'Escuchar',
+  youtubePauseQueue: 'Pausar cola', youtubeResumeQueue: 'Reanudar cola', youtubeCancelJob: 'Cancelar',
+  youtubeCancelledJob: 'Descarga cancelada',
+  youtubeDataSaver: 'Ahorrar datos al escuchar', youtubeDataHelp: 'Baja la calidad en redes medidas por NetworkManager',
+  saltarSilencios: 'Saltar silencios', saltarSilenciosHelp: 'Al principio y al final de las canciones guardadas',
+});
+Object.assign(TRADUCCIONES.en, {
+  searchWhere: 'Search in', searchYoutubePlaceholder: 'Search YouTube Music…',
+  youtubeSearchHint: 'Search for a song, album or artist.',
+  youtubeSearchWaiting: 'Searching YouTube Music…',
+  youtubeSearchEmpty: 'No songs or videos found.',
+  youtubeSearchCount: n => n === 1 ? '1 result' : `${n} results`,
+  youtubeSaveTrack: 'Add', youtubeSavedTrack: 'In library', youtubePlay: 'Listen',
+  youtubePauseQueue: 'Pause queue', youtubeResumeQueue: 'Resume queue', youtubeCancelJob: 'Cancel',
+  youtubeCancelledJob: 'Download cancelled',
+  youtubeDataSaver: 'Use less data while listening', youtubeDataHelp: 'Lowers quality on networks marked as metered by NetworkManager',
+  saltarSilencios: 'Skip silence', saltarSilenciosHelp: 'At the start and end of saved songs',
+});
+TRADUCCIONES.es.youtubeErrors.cancelada = TRADUCCIONES.es.youtubeCancelledJob;
+TRADUCCIONES.en.youtubeErrors.cancelada = TRADUCCIONES.en.youtubeCancelledJob;
+
+let busquedaYoutube = { consulta: '' };
+let consultandoYoutube = false;
+
+function traducirBusquedaYoutube() {
+  $('searchSources').setAttribute('aria-label', T.searchWhere);
+  $('searchLocal').textContent = T.library;
+  const etiqueta = buscarEnYoutube ? T.searchYoutubePlaceholder : T.searchPlaceholder;
+  $('searchInput').placeholder = etiqueta;
+  $('searchInput').setAttribute('aria-label', etiqueta);
+  if (currentView === 'youtube-search') pintarBusquedaYoutube();
+}
+
+function prepararBusquedaYoutube(consulta) {
+  if (busquedaYoutube.consulta !== consulta || busquedaYoutube.error) {
+    busquedaYoutube = { consulta };
+    pintarBusquedaYoutube();
+  }
+}
+
+async function solicitarBusquedaYoutube(consulta) {
+  const peticion = busquedaYoutube;
+  if (!consulta || consulta !== peticion.consulta || peticion.resultados || consultandoYoutube) return;
+  consultandoYoutube = true;
+  try {
+    peticion.resultados = await invoke('buscar_youtube_music', { consulta, idioma: LANG });
+  } catch (error) {
+    peticion.error = error;
+  } finally {
+    consultandoYoutube = false;
+    if (peticion === busquedaYoutube) pintarBusquedaYoutube();
+    else if (buscarEnYoutube && currentView === 'youtube-search') solicitarBusquedaYoutube(busquedaYoutube.consulta);
+  }
+}
+
+function pistaRemotaYoutube(entrada, cuenta = false) {
+  return {
+    ...entrada, path: `bookos-youtube://${entrada.id}`, youtubeRemota: true,
+    youtubeCuenta: !!cuenta, replay_gain: null,
+  };
+}
+
+function pistaReproducibleYoutube(entrada) {
+  return library.find(pista => pista.path === entrada.path) || pistaRemotaYoutube(entrada);
+}
+
+function resolverAudioYoutube(id, renovar) {
+  const ahorrarDatos = state.youtube_ahorrar_datos;
+  const pedir = () => invoke('fuente_audio_youtube', { id, ahorrarDatos });
+  if (ahorrarDatos) return pedir();
+  const anterior = urlsAudioYoutube.get(id);
+  if (!renovar && anterior && Date.now() - anterior.fecha < 5 * 60_000) return anterior.promesa;
+  const promesa = pedir().catch(error => {
+    if (urlsAudioYoutube.get(id)?.promesa === promesa) urlsAudioYoutube.delete(id);
+    throw error;
+  });
+  // Reutilizar la URL también permite que WebKit reaproveche sus rangos al repetir.
+  urlsAudioYoutube.delete(id);
+  urlsAudioYoutube.set(id, { fecha: Date.now(), promesa });
+  if (urlsAudioYoutube.size > 32) urlsAudioYoutube.delete(urlsAudioYoutube.keys().next().value);
+  return promesa;
+}
+
+function pintarBusquedaYoutube() {
+  if (currentView !== 'youtube-search') return;
+  const { consulta, resultados, error } = busquedaYoutube;
+  $('youtubeSearchStatus').textContent = !consulta ? T.youtubeSearchHint
+    : error ? (T.youtubeErrors[error] || T.youtubeErrors.consulta)
+      : !resultados ? T.youtubeSearchWaiting
+        : resultados.length ? T.youtubeSearchCount(resultados.length) : T.youtubeSearchEmpty;
+  $('youtubeSearchResults').replaceChildren(...(resultados || []).map((entrada, indice) => {
+    const fila = document.createElement('article');
+    fila.className = 'youtube-search-row';
+    const pista = pistaReproducibleYoutube(entrada);
+    fila.innerHTML = `<div class="tr-title-wrap">${miniaturaFila(pista)}
+      <div class="youtube-search-copy"><div class="tr-title">${esc(pista.title)}</div>
+      <div class="tr-artist">${esc([pista.artist, pista.album].filter(Boolean).join(' · ') || '—')}</div></div></div>
+      <button class="btn-action" type="button"></button>
+      <button class="btn-action" type="button"></button>
+      <button class="btn-action youtube-search-menu" type="button">${$('qpMenuIcon').innerHTML}</button>`;
+    const [escuchar, guardar, menu] = fila.querySelectorAll('button');
+    marcarExplicita(fila, pista);
+    const reproducir = () => playTracklist(resultados.map(pistaReproducibleYoutube), indice);
+    const preparar = () => descargarPistaYoutube(entrada, true, true).then(guardada => {
+      entrada.path = guardada.path;
+      return guardada;
+    });
+    escuchar.textContent = T.youtubePlay;
+    escuchar.setAttribute('aria-label', `${T.youtubePlay}: ${pista.title}`);
+    escuchar.addEventListener('click', reproducir);
+    const guardada = !pista.youtubeRemota;
+    guardar.textContent = guardada ? T.youtubeSavedTrack : T.youtubeSaveTrack;
+    guardar.disabled = guardada || descargasYoutube.has(entrada.id);
+    guardar.setAttribute('aria-label', `${guardar.textContent}: ${pista.title}`);
+    guardar.addEventListener('click', () => {
+      guardar.disabled = true;
+      preparar().then(refrescarBibliotecaYoutube).catch(error => {
+        mostrarAvisoCtx(T.youtubeErrors[error] || T.youtubeErrors.descarga);
+      }).finally(pintarBusquedaYoutube);
+    });
+    menu.setAttribute('aria-label', `${T.ctxMore}: ${pista.title}`);
+    const contexto = () => ({
+      pista: guardada ? pista : entrada, pistaParaCola: pista, reproducir, preparar: guardada ? null : preparar,
+    });
+    enlazarMenuContextual(fila, menu, contexto);
+    menu.addEventListener('click', () => {
+      const caja = menu.getBoundingClientRect();
+      showCtx(caja.left, caja.bottom, menu, contexto());
+    });
+    return fila;
+  }));
+}
 
 function estadoListaYoutube(lista) {
   const estado = estadosYoutube.get(lista.id);
@@ -102,6 +242,7 @@ function refrescarBibliotecaYoutube() {
   else if (currentView === 'home') renderHome();
   else if (currentView === 'favorites') renderFavorites();
   else if (currentView === 'library') renderListasBiblioteca();
+  else if (currentView === 'youtube-search') pintarBusquedaYoutube();
 }
 
 function origenDeListaLocal(lista) {
@@ -296,8 +437,8 @@ function textoDescarga(avance) {
 
 function pintarDescargaPista(fila, avance) {
   const boton = fila.querySelector('button');
-  boton.disabled = !!avance;
-  boton.textContent = avance ? textoDescarga(avance) : T.youtubePlay;
+  boton.textContent = T.youtubePlay;
+  boton.title = avance ? textoDescarga(avance) : '';
   boton.setAttribute('aria-label', `${boton.textContent}: ${fila.querySelector('.tr-title').textContent}`);
 }
 
@@ -324,17 +465,17 @@ function pintarTransferenciasYoutube(id) {
 
 function ejecutarDescargasYoutube() {
   // Dos procesos dejan margen para navegar y reproducir mientras se prepara el audio.
-  while (descargasActivasYoutube < 2 && colaDescargasYoutube.length) {
+  while (!descargasYoutubePausadas && descargasActivasYoutube < 2 && colaDescargasYoutube.length) {
     descargasActivasYoutube++;
     colaDescargasYoutube.shift()();
   }
 }
 
-function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
+function descargarPistaYoutube(entrada, cuenta, prioritaria = false, calidad = state.youtube_quality) {
   const anterior = descargasYoutube.get(entrada.id);
   if (anterior) return anterior.promesa;
   historialDescargasYoutube.delete(entrada.id);
-  const trabajo = { entrada, cuenta, avance: { fase: 'cola' } };
+  const trabajo = { entrada, cuenta, calidad, avance: { fase: 'cola' } };
   trabajo.promesa = new Promise((resolver, rechazar) => {
     const ejecutar = async () => {
       const actualizar = avance => {
@@ -353,6 +494,7 @@ function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
         pista.artist ||= entrada.artist;
         pista.album ||= entrada.album;
         pista.artwork = entrada.artwork;
+        pista.youtube_id = entrada.id;
         pista.tipo_youtube = entrada.tipo_youtube;
         pista.explicit = !!entrada.explicit;
         const [[, portada] = []] = await invoke('read_covers', { paths: [pista.path] }).catch(() => []);
@@ -368,12 +510,13 @@ function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
         historialDescargasYoutube.set(entrada.id, { entrada, cuenta, estado: 'completada' });
         resolver(pista);
       } catch (error) {
-        historialDescargasYoutube.set(entrada.id, { entrada, cuenta, estado: 'error', error });
+        if (error !== 'cancelada') historialDescargasYoutube.set(entrada.id, { entrada, cuenta, estado: 'error', error });
         rechazar(error);
       } finally {
         // El historial es de esta sesión; limitarlo evita retener toda una biblioteca.
         if (historialDescargasYoutube.size > 50) historialDescargasYoutube.delete(historialDescargasYoutube.keys().next().value);
         descargasYoutube.delete(entrada.id);
+        saveState();
         descargasActivasYoutube--;
         pintarTransferenciasYoutube(entrada.id);
         ejecutarDescargasYoutube();
@@ -381,12 +524,46 @@ function descargarPistaYoutube(entrada, cuenta, prioritaria = false) {
     };
     if (prioritaria) colaDescargasYoutube.unshift(ejecutar);
     else colaDescargasYoutube.push(ejecutar);
+    trabajo.cancelar = async () => {
+      const posicion = colaDescargasYoutube.indexOf(ejecutar);
+      if (posicion === -1) return invoke('cancelar_descarga_youtube', { id: entrada.id });
+      colaDescargasYoutube.splice(posicion, 1);
+      descargasYoutube.delete(entrada.id);
+      rechazar('cancelada');
+      saveState();
+      pintarTransferenciasYoutube(entrada.id);
+      return true;
+    };
   });
-  trabajo.calidad = state.youtube_quality;
   descargasYoutube.set(entrada.id, trabajo);
+  saveState();
   pintarTransferenciasYoutube(entrada.id);
   ejecutarDescargasYoutube();
   return trabajo.promesa;
+}
+
+function serializarDescargasYoutube() {
+  if (state.descargas_youtube) return state.descargas_youtube;
+  return {
+    pausada: descargasYoutubePausadas,
+    pendientes: [...descargasYoutube.values()].map(({ entrada, cuenta, calidad }) => ({ entrada, cuenta, calidad })),
+    listas: [...estadosYoutube].filter(([, estado]) => estado.total).map(([id]) => id),
+  };
+}
+
+function restaurarDescargasYoutube({ pausada = false, pendientes = [], listas = [] } = {}) {
+  descargasYoutubePausadas = true;
+  for (const { entrada, cuenta, calidad } of pendientes) {
+    descargarPistaYoutube(entrada, cuenta, false, calidad).then(refrescarBibliotecaYoutube).catch(error => {
+      if (error !== 'cancelada') console.warn('No se pudo completar la descarga restaurada', error);
+    });
+  }
+  for (const id of listas) {
+    const lista = state.playlists.find(lista => lista.id === id && lista.youtube);
+    if (lista) descargarPendientesYoutube(lista);
+  }
+  descargasYoutubePausadas = pausada;
+  ejecutarDescargasYoutube();
 }
 
 async function descargarPendientesYoutube(lista, generacion = generacionYoutube) {
@@ -413,29 +590,9 @@ async function descargarPendientesYoutube(lista, generacion = generacionYoutube)
   await Promise.all([trabajar(), trabajar()]);
   estado.total = 0;
   // Se añaden en el orden de la lista remota, aunque las descargas terminen en distinto orden.
-  if (state.playlists.includes(lista) && incorporarDescargas(lista)) saveState();
+  if (state.playlists.includes(lista)) incorporarDescargas(lista);
+  saveState();
   refrescarBibliotecaYoutube();
-}
-
-async function reproducirDesdeYoutube(entrada, lista, aleatorio = state.shuffle) {
-  const peticion = ++peticionReproducirYoutube;
-  const carga = _loadGen;
-  try {
-    const pista = await descargarPistaYoutube(entrada, lista.youtube.account, true);
-    refrescarBibliotecaYoutube();
-    if (peticion !== peticionReproducirYoutube || carga !== _loadGen || activePlaylistId !== lista.id || currentView !== 'playlist') return;
-    const porRuta = new Map(library.map(pista => [pista.path, pista]));
-    const cola = lista.youtube.entries.map(fila => porRuta.get(fila.path)).filter(Boolean);
-    const indice = cola.findIndex(fila => fila.path === pista.path);
-    if (indice >= 0) {
-      if (aleatorio) state.shuffle = true;
-      syncShuffleRepeatUI();
-      playTracklist(cola, indice);
-    }
-  } catch (error) {
-    if (!estadosYoutube.get(lista.id)?.total) estadosYoutube.set(lista.id, { error });
-    if (activePlaylistId === lista.id && currentView === 'playlist') pintarEstadoYoutube(lista);
-  }
 }
 
 async function revisarListasYoutube(manual = false) {
@@ -498,6 +655,7 @@ async function iniciarYoutube() {
   $('youtubeSyncToggle').checked = state.youtube_sync;
   $('youtubeDownloadToggle').checked = state.youtube_auto_download;
   $('youtubeQuality').value = state.youtube_quality;
+  $('youtubeDataSaver').checked = state.youtube_ahorrar_datos;
   try {
     sesionYoutube = await invoke('tiene_sesion_youtube') ? 'guardada' : 'sin_sesion';
     if (sesionYoutube === 'guardada') {
@@ -510,10 +668,20 @@ async function iniciarYoutube() {
     errorCuentaYoutube = error;
   }
   pintarCuentaYoutube();
+  const pendientes = state.descargas_youtube;
+  delete state.descargas_youtube;
+  restaurarDescargasYoutube(pendientes);
   sincronizarYoutubeAutomaticamente();
   setInterval(sincronizarYoutubeAutomaticamente, intervaloYoutube);
   window.addEventListener('online', sincronizarYoutubeAutomaticamente);
 }
+
+$('youtubeDataSaver').addEventListener('change', evento => {
+  state.youtube_ahorrar_datos = evento.target.checked;
+  urlsAudioYoutube.clear();
+  discardPreload();
+  saveState();
+});
 
 $('youtubeSession').addEventListener('paste', evento => {
   const texto = evento.clipboardData.getData('text/plain').trim();

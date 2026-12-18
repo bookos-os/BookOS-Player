@@ -50,7 +50,11 @@
               <path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
             </svg>
             <input class="sb-search" id="searchInput" type="text" placeholder="Buscar en biblioteca…" autocomplete="off"
-              spellcheck="false">
+              spellcheck="false" maxlength="200">
+          </div>
+          <div class="search-sources" role="group" id="searchSources" aria-label="Buscar en">
+            <button type="button" class="btn-action" id="searchLocal" aria-pressed="true">Biblioteca</button>
+            <button type="button" class="btn-action" id="searchYoutube" aria-pressed="false">YouTube Music</button>
           </div>
 
           <div class="sb-card">
@@ -306,6 +310,14 @@
           <div class="track-table" id="adTrackTable"></div>
         </div>
 
+        <div class="view" id="view-youtube-search">
+          <div class="view-header">
+            <h1 class="view-title" id="youtubeSearchHeading" tabindex="-1">YouTube Music</h1>
+          </div>
+          <p class="youtube-search-status" id="youtubeSearchStatus" role="status"></p>
+          <div class="youtube-search-results" id="youtubeSearchResults"></div>
+        </div>
+
         <!-- Artists view -->
         <div class="view" id="view-artists">
           <div class="view-header">
@@ -472,7 +484,10 @@
         <div class="view" id="view-downloads">
           <div class="view-header">
             <div><h1 class="view-title" id="downloadsTitle">Descargas</h1><p class="downloads-subtitle" id="downloadsSubtitle">Tu música, lista para escuchar sin conexión.</p></div>
-            <button class="btn-action" type="button" id="downloadsClear" disabled>Limpiar historial</button>
+            <div class="downloads-actions">
+              <button class="btn-action" type="button" id="downloadsPause">Pausar cola</button>
+              <button class="btn-action" type="button" id="downloadsClear" disabled>Limpiar historial</button>
+            </div>
           </div>
           <div class="downloads-content">
             <div class="downloads-summary" id="downloadsSummary" role="status"></div>
@@ -526,6 +541,7 @@
                 <span id="statsPlayLabel">Reproducir tu resumen</span>
                 <svg class="stats-play-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
+              <button class="btn-action" id="statsSummaryBtn" type="button">Ver tu resumen</button>
               <div class="stats-tops">
                 <section aria-labelledby="statsTopTitle">
                   <h2 class="stats-titulo" id="statsTopTitle">Canciones principales</h2>
@@ -609,7 +625,7 @@
               </button>
               <button class="settings-category" type="button" data-settings-panel="playback" aria-controls="settingsPlaybackPanel">
                 <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16M8 5v6m8 2v6"/></svg></span>
-                <span class="settings-category-copy"><span id="settingsPlaybackLabel">Reproducción</span><small id="settingsPlaybackHelp">Apariencia, volumen y fundido</small></span>
+                <span class="settings-category-copy"><span id="settingsPlaybackLabel">Reproducción</span><small id="settingsPlaybackHelp">Volumen, fundidos y Discord</small></span>
               </button>
               <button class="settings-category" type="button" data-settings-panel="library" aria-controls="settingsLibraryPanel">
                 <span class="settings-category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 3h9v10H3z"/></svg></span>
@@ -699,6 +715,12 @@
                   aria-labelledby="youtubeDownloadToggleLabel" aria-describedby="youtubeDownloadToggleHelp">
               </div>
               <div class="settings-row">
+                <label class="sr-label" for="youtubeDataSaver"><span class="sr-title" id="youtubeDataSaverLabel">Ahorrar datos al escuchar</span>
+                  <span class="sr-sub" id="youtubeDataSaverHelp">Baja la calidad en redes medidas por NetworkManager</span></label>
+                <input class="replay-gain-toggle" id="youtubeDataSaver" type="checkbox" role="switch"
+                  aria-labelledby="youtubeDataSaverLabel" aria-describedby="youtubeDataSaverHelp">
+              </div>
+              <div class="settings-row">
                 <label class="sr-label" for="youtubeQuality"><span class="sr-title" id="youtubeQualityLabel">Calidad de descarga</span>
                   <span class="sr-sub" id="youtubeQualityHelp">Se aplica a las próximas descargas</span></label>
                 <span class="settings-select-wrap">
@@ -754,6 +776,12 @@
                 </div>
               </div>
               <div class="settings-row">
+                <label class="sr-label" for="saltarSilenciosToggle"><span class="sr-title" id="saltarSilenciosLabel">Saltar silencios</span>
+                  <span class="sr-sub" id="saltarSilenciosHelp">Al principio y al final de las canciones guardadas</span></label>
+                <input class="replay-gain-toggle" type="checkbox" id="saltarSilenciosToggle" role="switch"
+                  aria-labelledby="saltarSilenciosLabel" aria-describedby="saltarSilenciosHelp">
+              </div>
+              <div class="settings-row">
                 <label class="sr-label" for="fadePauseToggle"><span class="sr-title" id="fadePauseTitle">Fundido al pausar</span>
                   <span class="sr-sub" id="fadePauseSub">Suaviza el corte al pausar y reanudar</span></label>
                 <input class="replay-gain-toggle" type="checkbox" id="fadePauseToggle" role="switch"
@@ -778,6 +806,24 @@
                   </svg>
                 </span>
               </div>
+              <div class="settings-row">
+                <label class="sr-label" for="discordToggle">
+                  <span class="sr-title" id="discordLabel">Discord Rich Presence</span>
+                  <span class="sr-sub" id="discordHelp">Comparte lo que escuchas con la aplicación de escritorio de Discord.</span>
+                  <span class="sr-sub" id="discordStatus" role="status">Desactivado</span>
+                </label>
+                <input class="replay-gain-toggle" id="discordToggle" type="checkbox" role="switch"
+                  aria-labelledby="discordLabel" aria-describedby="discordHelp discordStatus">
+              </div>
+              <div class="discord-preview" id="discordPreview" hidden>
+                <img id="discordPreviewArt" alt="" hidden>
+                <div class="discord-preview-copy">
+                  <p class="sr-sub" id="discordPreviewLabel">Vista previa de Discord</p>
+                  <p id="discordPreviewTitle"></p>
+                  <p class="sr-sub" id="discordPreviewArtist"></p>
+                  <progress id="discordPreviewProgress" aria-label="Progreso de reproducción"></progress>
+                </div>
+              </div>
             </section>
 
             <section class="settings-card settings-general" id="settingsLibraryPanel" aria-labelledby="settingsTitle" hidden>
@@ -787,13 +833,6 @@
                   <span class="sr-sub" id="artistPhotosHelp">Busca fotos en YouTube Music al mostrar un artista de tu biblioteca.</span>
                 </label>
                 <input type="checkbox" class="replay-gain-toggle" id="artistPhotosToggle" role="switch" aria-labelledby="artistPhotosLabel" aria-describedby="artistPhotosHelp">
-              </div>
-              <div class="settings-row">
-                <label class="sr-label" for="discordAppId">
-                  <span class="sr-title" id="discordLabel">Discord Rich Presence</span>
-                  <span class="sr-sub" id="discordHelp">Muestra en Discord lo que suena. Pega el ID de tu aplicación (discord.com/developers); vacío lo desactiva.</span>
-                </label>
-                <input class="settings-input" id="discordAppId" type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="discordHelp">
               </div>
               <div class="settings-row">
                 <label class="sr-label" for="explicitToggle">
@@ -1389,6 +1428,25 @@
   <!-- Dos elementos: el crossfade necesita dos pistas sonando a la vez -->
   <audio id="audioEl" preload="auto"></audio>
   <audio id="audioEl2" preload="auto"></audio>
+  <dialog class="stats-summary-dialog" id="statsSummaryDialog" aria-labelledby="statsSummaryTitle">
+    <header>
+      <h2 id="statsSummaryTitle">Tu resumen</h2>
+      <button class="btn-action" id="statsSummaryClose" type="button">Cerrar</button>
+    </header>
+    <canvas id="statsSummaryCanvas" width="1080" height="1920" role="img"></canvas>
+    <div class="stats-summary-actions">
+      <div>
+        <button class="btn-action" id="statsSummaryPrevious" type="button">Anterior</button>
+        <output id="statsSummaryPage" aria-live="polite"></output>
+        <button class="btn-action" id="statsSummaryNext" type="button">Siguiente</button>
+      </div>
+      <div>
+        <button class="btn-action" id="statsSummaryCopy" type="button" hidden>Copiar imagen</button>
+        <button class="btn-primary" id="statsSummarySave" type="button">Guardar PNG</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="main.js"></script>
   <script src="youtube.js"></script>
   <script src="artwork.js"></script>

@@ -18,7 +18,8 @@ function crearFilaDescarga(entrada) {
     <div class="download-copy"><h3></h3><p class="download-artist"></p></div>
     <span class="download-state"></span>
     <div class="download-progress" role="progressbar"><span></span></div>
-    <p class="download-detail"></p><button class="btn-action download-retry" type="button" hidden></button>`;
+    <p class="download-detail"></p><button class="btn-action download-retry" type="button" hidden></button>
+    <button class="btn-action download-cancel" type="button" hidden></button>`;
   fila.querySelector('h3').textContent = entrada.title || entrada.id;
   fila.querySelector('.download-artist').textContent = entrada.artist || '—';
   fila.querySelector('.download-progress').setAttribute('aria-label', entrada.title || entrada.id);
@@ -27,6 +28,13 @@ function crearFilaDescarga(entrada) {
     if (!trabajo) return;
     descargarPistaYoutube(trabajo.entrada, trabajo.cuenta)
       .catch(error => mostrarAvisoCtx(T.youtubeErrors[error] || T.youtubeErrors.descarga));
+  });
+  fila.querySelector('.download-cancel').addEventListener('click', async () => {
+    try {
+      if (await descargasYoutube.get(entrada.id)?.cancelar()) mostrarAvisoCtx(T.youtubeCancelledJob);
+    } catch (error) {
+      mostrarAvisoCtx(T.youtubeErrors[error] || T.youtubeErrors.descarga);
+    }
   });
   return fila;
 }
@@ -43,6 +51,8 @@ function pintarPaginaDescargas() {
   $('downloadsSummary').hidden = !trabajos.length && !historial.length;
   $('downloadsEmpty').hidden = !!(trabajos.length || historial.length);
   $('downloadsClear').disabled = !historial.length;
+  $('downloadsPause').textContent = descargasYoutubePausadas ? T.youtubeResumeQueue : T.youtubePauseQueue;
+  $('downloadsPause').disabled = !trabajos.length && !descargasYoutubePausadas;
   const filas = new Map([...document.querySelectorAll('[data-download-id]')].map(fila => [fila.dataset.downloadId, fila]));
   for (const [nombre, grupo] of [['Active', activas], ['Queued', cola], ['History', historial]]) {
     const contenedor = $('downloads' + nombre);
@@ -76,10 +86,20 @@ function pintarPaginaDescargas() {
       const reintentar = fila.querySelector('.download-retry');
       reintentar.hidden = estado !== 'error';
       reintentar.textContent = T.youtubeRetry;
+      const cancelar = fila.querySelector('.download-cancel');
+      cancelar.hidden = !!estado;
+      cancelar.textContent = T.youtubeCancelJob;
     }
   }
   for (const fila of filas.values()) fila.remove();
 }
+
+$('downloadsPause').addEventListener('click', () => {
+  descargasYoutubePausadas = !descargasYoutubePausadas;
+  saveState();
+  ejecutarDescargasYoutube();
+  pintarPaginaDescargas();
+});
 
 $('downloadsClear').addEventListener('click', () => {
   historialDescargasYoutube.clear();

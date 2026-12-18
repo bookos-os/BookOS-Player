@@ -7,11 +7,24 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::OnceLock;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
 
 const SALUDO: u32 = 0;
 const ORDEN: u32 = 1;
 const CIERRE: u32 = 2;
+const PING: u32 = 3;
+const PONG: u32 = 4;
+
+#[derive(Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Estado {
+    Desactivado,
+    SinCliente,
+    Rechazado,
+    Conectado,
+    Publicando,
+}
 
 struct Pedido {
     app_id: String,
@@ -20,7 +33,7 @@ struct Pedido {
 }
 
 /// No bloquea: el socket lo atiende un hilo propio.
-pub(crate) fn publicar(estado: &crate::mpris::PlayerState) {
+pub(crate) fn publicar(app: &AppHandle, estado: &crate::mpris::PlayerState) {
     static CANAL: OnceLock<Sender<Pedido>> = OnceLock::new();
     // Sin identificador nunca se arranca el hilo; después sí hay que avisarle
     // de que se ha borrado.
@@ -29,7 +42,8 @@ pub(crate) fn publicar(estado: &crate::mpris::PlayerState) {
     }
     let canal = CANAL.get_or_init(|| {
         let (envio, recibo) = mpsc::channel::<Pedido>();
-        std::thread::spawn(move || atender(recibo));
+        let app = app.clone();
+        std::thread::spawn(move || atender(recibo, &app));
         envio
     });
     let ahora = SystemTime::now()
@@ -51,7 +65,9 @@ fn texto(t: &str) -> String {
 }
 
 fn actividad(estado: &crate::mpris::PlayerState, ahora_ms: i64) -> Value {
-    let pista = usize::try_from(estado.index).ok().and_then(|i| estado.queue.get(i));
+    let pista = usize::try_from(estado.index)
+        .ok()
+        .and_then(|i| estado.queue.get(i));
     let Some(pista) = pista.filter(|_| estado.status == "Playing") else {
         return Value::Null;
     };
@@ -75,6 +91,14 @@ fn actividad(estado: &crate::mpris::PlayerState, ahora_ms: i64) -> Value {
             actividad["assets"]["large_text"] = texto(&pista.album).into();
         }
     }
+    let video = &estado.discord_video_id;
+    if video.len() == 11
+        && video
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+    {
+        actividad["details_url"] = format!("https://music.youtube.com/watch?v={video}").into();
+    }
     actividad
 }
 
@@ -82,18 +106,42 @@ fn actividad(estado: &crate::mpris::PlayerState, ahora_ms: i64) -> Value {
 /// salto de verdad (buscar en la canción) merece otro envío.
 fn equivalentes(a: &Value, b: &Value) -> bool {
     let inicio = |v: &Value| v["timestamps"]["start"].as_i64().unwrap_or(0);
+    let duracion = |v: &Value| v["timestamps"]["end"].as_i64().map(|fin| fin - inicio(v));
     (inicio(a) - inicio(b)).abs() < 2000
-        && ["details", "state", "assets"].iter().all(|k| a[k] == b[k])
+        && duracion(a) == duracion(b)
+        && ["details", "state", "assets", "details_url"]
+            .iter()
+            .all(|k| a[k] == b[k])
         && a.is_null() == b.is_null()
 }
 
-fn atender(recibo: mpsc::Receiver<Pedido>) {
-    let mut conexion: Option<(String, UnixStream)> = None;
+fn atender(recibo: mpsc::Receiver<Pedido>, app: &AppHandle) {
+    let mut conexion = None;
+    let mut app_id = String::new();
     let mut enviado = Value::Null;
-    let mut pedido = Pedido { app_id: String::new(), actividad: Value::Null };
+    let mut pedido = Pedido {
+        app_id: String::new(),
+        actividad: Value::Null,
+    };
+    let mut proxima_conexion = Instant::now();
+    let mut proximo_envio = Instant::now();
+    let mut proximo_ping = Instant::now();
+    let mut nonce = 0u64;
+    let mut ultimo_estado = None;
+    let mut informar = |id: &str, estado| {
+        if ultimo_estado
+            .as_ref()
+            .is_some_and(|(anterior, valor)| anterior == id && *valor == estado)
+        {
+            return;
+        }
+        ultimo_estado = Some((id.to_owned(), estado));
+        if let Err(error) = app.emit("discord://estado", json!({ "id": id, "estado": estado })) {
+            log::warn!("No se pudo actualizar el estado de Discord: {error}");
+        }
+    };
     loop {
-        // El plazo sirve para reintentar si Discord se abre a mitad de canción.
-        match recibo.recv_timeout(Duration::from_secs(15)) {
+        match recibo.recv_timeout(Duration::from_secs(1)) {
             Ok(nuevo) => pedido = nuevo,
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
@@ -101,48 +149,122 @@ fn atender(recibo: mpsc::Receiver<Pedido>) {
         while let Ok(nuevo) = recibo.try_recv() {
             pedido = nuevo;
         }
-        if conexion.as_ref().is_some_and(|(id, _)| *id != pedido.app_id) {
+        let ahora = Instant::now();
+        if app_id != pedido.app_id {
             // Al cerrar el socket Discord retira la actividad.
             conexion = None;
             enviado = Value::Null;
+            app_id.clone_from(&pedido.app_id);
+            proxima_conexion = ahora;
+            proximo_envio = ahora;
         }
-        if pedido.app_id.is_empty() || equivalentes(&enviado, &pedido.actividad) {
+        if app_id.is_empty() {
+            informar(&app_id, Estado::Desactivado);
+            continue;
+        }
+        if !app_id.parse::<u64>().is_ok_and(|id| id > 0) {
+            informar(&app_id, Estado::Rechazado);
             continue;
         }
         if conexion.is_none() {
-            conexion = conectar(&pedido.app_id).ok().map(|s| (pedido.app_id.clone(), s));
+            if ahora < proxima_conexion {
+                continue;
+            }
+            proxima_conexion = ahora + Duration::from_secs(10);
+            match conectar(&app_id) {
+                Ok(socket) => {
+                    conexion = Some(socket);
+                    proximo_ping = ahora + Duration::from_secs(10);
+                    informar(&app_id, Estado::Conectado);
+                }
+                Err(error) => {
+                    informar(&app_id, estado_error(&error));
+                    continue;
+                }
+            }
         }
-        let Some((_, socket)) = conexion.as_mut() else { continue };
-        let orden = json!({
-            "cmd": "SET_ACTIVITY",
-            "args": { "pid": std::process::id(), "activity": pedido.actividad },
-            "nonce": "bookos",
-        });
-        match intercambiar(socket, ORDEN, &orden) {
-            Ok(()) => {
+        let Some(socket) = conexion.as_mut() else {
+            continue;
+        };
+        let resultado = if ahora >= proximo_envio && !equivalentes(&enviado, &pedido.actividad) {
+            nonce += 1;
+            let orden = json!({
+                "cmd": "SET_ACTIVITY",
+                "args": { "pid": std::process::id(), "activity": pedido.actividad },
+                "nonce": nonce.to_string(),
+            });
+            let resultado = intercambiar(socket, ORDEN, &orden);
+            if resultado.is_ok() {
                 enviado = pedido.actividad.clone();
-                // Discord admite 5 cambios cada 20 s; lo que llegue entretanto
-                // se junta y sale solo lo último.
-                std::thread::sleep(Duration::from_secs(4));
+                informar(
+                    &app_id,
+                    if enviado.is_null() {
+                        Estado::Conectado
+                    } else {
+                        Estado::Publicando
+                    },
+                );
             }
-            Err(e) => {
-                log::warn!("Discord: {e}");
-                conexion = None;
-                enviado = Value::Null;
-            }
+            // Discord admite 5 cambios por 20 s. Mientras tanto queda el último pedido.
+            proximo_envio = ahora + Duration::from_secs(4);
+            resultado
+        } else if ahora >= proximo_ping {
+            // Si el cliente reinicia con la misma canción, la deduplicación
+            // seguiría comparando contra lo que recibió el socket anterior.
+            proximo_ping = ahora + Duration::from_secs(10);
+            intercambiar(socket, PING, &json!({}))
+        } else {
+            continue;
+        };
+        if let Err(error) = resultado {
+            informar(&app_id, estado_error(&error));
+            log::warn!("Se interrumpió el Rich Presence de Discord: {error}");
+            conexion = None;
+            enviado = Value::Null;
         }
     }
 }
 
+fn estado_error(error: &io::Error) -> Estado {
+    if error.kind() == io::ErrorKind::PermissionDenied {
+        Estado::Rechazado
+    } else {
+        Estado::SinCliente
+    }
+}
+
 fn conectar(app_id: &str) -> io::Result<UnixStream> {
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    // Paquete normal, Flatpak, Snap y Vesktop dejan el socket en sitios distintos.
-    let carpetas = ["", "app/com.discordapp.Discord", "snap.discord", ".flatpak/dev.vencord.Vesktop/xdg-run"];
-    let mut socket = carpetas
-        .iter()
-        .flat_map(|carpeta| (0..10).map(move |n| (carpeta, n)))
-        .find_map(|(carpeta, n)| UnixStream::connect(base.join(carpeta).join(format!("discord-ipc-{n}"))).ok())
-        .ok_or(io::ErrorKind::NotFound)?;
+    let bases = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .filter(|ruta| !ruta.is_empty())
+        .map(PathBuf::from)
+        .chain([PathBuf::from("/tmp")]);
+    let carpetas = [
+        "",
+        "app/com.discordapp.Discord",
+        "app/dev.vencord.Vesktop",
+        "snap.discord",
+        ".flatpak/dev.vencord.Vesktop/xdg-run",
+    ];
+    let mut ultimo_error = io::Error::from(io::ErrorKind::NotFound);
+    for base in bases {
+        for carpeta in carpetas {
+            for n in 0..10 {
+                let ruta = base.join(carpeta).join(format!("discord-ipc-{n}"));
+                if let Ok(socket) = UnixStream::connect(ruta) {
+                    match saludar(socket, app_id) {
+                        Ok(socket) => return Ok(socket),
+                        Err(error) => ultimo_error = error,
+                    }
+                }
+            }
+        }
+    }
+    Err(ultimo_error)
+}
+
+fn saludar(mut socket: UnixStream, app_id: &str) -> io::Result<UnixStream> {
     socket.set_read_timeout(Some(Duration::from_secs(3)))?;
     socket.set_write_timeout(Some(Duration::from_secs(3)))?;
     intercambiar(&mut socket, SALUDO, &json!({ "v": 1, "client_id": app_id }))?;
@@ -151,24 +273,60 @@ fn conectar(app_id: &str) -> io::Result<UnixStream> {
 
 /// Envía y consume la respuesta: sin leerlas, el búfer acabaría lleno.
 fn intercambiar(socket: &mut UnixStream, operacion: u32, cuerpo: &Value) -> io::Result<()> {
-    let datos = cuerpo.to_string().into_bytes();
+    escribir_trama(socket, operacion, cuerpo.to_string().as_bytes())?;
+    for _ in 0..16 {
+        let (tipo, datos) = leer_trama(socket)?;
+        if tipo == PING {
+            escribir_trama(socket, PONG, &datos)?;
+            continue;
+        }
+        if tipo == PONG && operacion == PING {
+            return Ok(());
+        }
+        let respuesta: Value = serde_json::from_slice(&datos)?;
+        if tipo == CIERRE || respuesta["evt"] == "ERROR" {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                respuesta["data"]["message"]
+                    .as_str()
+                    .unwrap_or("Discord rechazó la petición"),
+            ));
+        }
+        if tipo == ORDEN
+            && (operacion == SALUDO && respuesta["evt"] == "READY"
+                || operacion == ORDEN && respuesta["nonce"] == cuerpo["nonce"])
+        {
+            return Ok(());
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidData,
+        "Discord no confirmó la petición",
+    ))
+}
+
+fn escribir_trama(socket: &mut UnixStream, operacion: u32, datos: &[u8]) -> io::Result<()> {
     let mut trama = Vec::with_capacity(8 + datos.len());
     trama.extend(operacion.to_le_bytes());
     trama.extend((datos.len() as u32).to_le_bytes());
-    trama.extend(datos);
-    socket.write_all(&trama)?;
+    trama.extend_from_slice(datos);
+    socket.write_all(&trama)
+}
 
+fn leer_trama(socket: &mut UnixStream) -> io::Result<(u32, Vec<u8>)> {
     let mut cabecera = [0; 8];
     socket.read_exact(&mut cabecera)?;
     let [a, b, c, d, e, f, g, h] = cabecera;
-    let largo = u32::from_le_bytes([e, f, g, h]).min(64 * 1024);
+    let largo = u32::from_le_bytes([e, f, g, h]);
+    if largo > 64 * 1024 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Respuesta de Discord demasiado grande",
+        ));
+    }
     let mut respuesta = vec![0; largo as usize];
     socket.read_exact(&mut respuesta)?;
-    let respuesta = String::from_utf8_lossy(&respuesta);
-    if u32::from_le_bytes([a, b, c, d]) == CIERRE || respuesta.contains("\"evt\":\"ERROR\"") {
-        return Err(io::Error::other(respuesta.into_owned()));
-    }
-    Ok(())
+    Ok((u32::from_le_bytes([a, b, c, d]), respuesta))
 }
 
 #[cfg(test)]
@@ -198,5 +356,71 @@ mod pruebas {
         assert!(equivalentes(&a, &cerca));
         assert!(!equivalentes(&a, &lejos));
         assert!(!equivalentes(&a, &Value::Null));
+    }
+
+    #[test]
+    fn confirma_el_saludo_y_responde_al_ping_antes_de_publicar() {
+        let (cliente, mut servidor) = UnixStream::pair().expect("par de sockets");
+        let id = "123456789012345678";
+        let par = std::thread::spawn(move || {
+            let (tipo, datos) = leer_trama(&mut servidor).expect("saludo del cliente");
+            assert_eq!(tipo, SALUDO);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&datos).expect("saludo JSON")["client_id"],
+                id
+            );
+            escribir_trama(&mut servidor, PING, b"{}").expect("envía el ping");
+            assert_eq!(
+                leer_trama(&mut servidor).expect("respuesta al ping"),
+                (PONG, b"{}".to_vec())
+            );
+            escribir_trama(&mut servidor, ORDEN, br#"{"evt":"READY"}"#)
+                .expect("confirma el saludo");
+            let (_, datos) = leer_trama(&mut servidor).expect("petición de actividad");
+            let peticion: Value = serde_json::from_slice(&datos).expect("petición JSON");
+            assert_eq!(peticion["cmd"], "SET_ACTIVITY");
+            escribir_trama(&mut servidor, ORDEN, br#"{"nonce":"anterior","evt":null}"#)
+                .expect("acuse antiguo");
+            escribir_trama(&mut servidor, ORDEN, br#"{"nonce":"1","evt":null}"#)
+                .expect("acuse actual");
+        });
+        let mut cliente = saludar(cliente, id).expect("Discord confirma el saludo");
+        intercambiar(
+            &mut cliente,
+            ORDEN,
+            &json!({ "cmd": "SET_ACTIVITY", "nonce": "1" }),
+        )
+        .expect("Discord confirma la actividad");
+        par.join().expect("el servidor completó el intercambio");
+    }
+
+    #[test]
+    fn publica_la_escucha_y_la_retira_al_pausar() {
+        let mut estado = crate::mpris::PlayerState {
+            status: "Playing".into(),
+            position: 15_000_000,
+            discord_video_id: "FGBhQbmPwH8".into(),
+            queue: vec![crate::mpris::Track {
+                title: "Canción".into(),
+                artist: "Artista".into(),
+                length: 60_000_000,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let publicada = actividad(&estado, 100_000);
+        assert_eq!(publicada["type"], 2);
+        assert_eq!(publicada["details"], "Canción");
+        assert_eq!(publicada["state"], "Artista");
+        assert_eq!(
+            publicada["details_url"],
+            "https://music.youtube.com/watch?v=FGBhQbmPwH8"
+        );
+        assert_eq!(
+            publicada["timestamps"],
+            json!({ "start": 85_000, "end": 145_000 })
+        );
+        estado.status = "Paused".into();
+        assert_eq!(actividad(&estado, 100_000), Value::Null);
     }
 }

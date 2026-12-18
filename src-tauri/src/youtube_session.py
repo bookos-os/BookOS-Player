@@ -148,11 +148,23 @@ def pistas(entradas):
             ) or None,
             "album": (pista.get("album") or {}).get("name"),
             "artwork": portada(pista),
-            "tipo_youtube": TIPOS_YOUTUBE.get(pista.get("videoType")),
+            "tipo_youtube": TIPOS_YOUTUBE.get(
+                pista.get("videoType"), {"song": "cancion", "video": "video"}.get(pista.get("resultType"))
+            ),
             "explicit": bool(pista.get("isExplicit")),
         }
         for pista in entradas if pista.get("videoId")
     ]
+
+
+def buscar(yt, consulta):
+    vistos = set()
+    resultados = []
+    for pista in pistas(r for r in yt.search(consulta) if r.get("resultType") in ("song", "video")):
+        if pista["id"] not in vistos:
+            vistos.add(pista["id"])
+            resultados.append(pista)
+    return resultados[:20]
 
 
 def estado_http(error):
@@ -205,6 +217,8 @@ def principal():
         return alternativas(YTMusic(language=sys.argv[2]), json.loads(texto))
     if accion == "video":
         return videoclip(YTMusic(language=sys.argv[2]), texto.strip())
+    if accion == "buscar":
+        return buscar(YTMusic(language=sys.argv[2]), texto)
     try:
         cabeceras = cabeceras_sesion(texto)
     except (CookieError, TypeError, ValueError, YTMusicUserError):
