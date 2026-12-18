@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actualizacion_instalacion_interrumpida">Android closed the installer without confirming the update. You can try again.</string>
+    <string name="actualizacion_instalacion_cancelada">The installation was cancelled. No update was installed.</string>
+    <string name="actualizacion_ver_progreso">View progress</string>
+</resources>

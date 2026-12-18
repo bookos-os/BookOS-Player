@@ -222,6 +222,9 @@ fun PantallaAjustes() {
                 }
             }
             item {
+                Seccion("Discord", Tono.TERCIARIO) { fila { TarjetaDiscord() } }
+            }
+            item {
                 Seccion(stringResource(R.string.apariencia), Tono.TERCIARIO) {
                     fila {
                         Opcion(
@@ -332,9 +335,14 @@ private fun TarjetaActualizacion() {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val disponible = estado as? EstadoActualizacion.Disponible
-            if (disponible != null) {
-                Button(onClick = { ui.app.actualizador.mostrarAviso(disponible.info) }) { Text(stringResource(R.string.instalar)) }
+            when (val e = estado) {
+                is EstadoActualizacion.Disponible -> Button(onClick = { ui.app.actualizador.mostrarAviso(e.info) }) {
+                    Text(stringResource(R.string.instalar))
+                }
+                is EstadoActualizacion.Descargando -> TextButton(onClick = { ui.app.actualizador.mostrarAviso(e.info) }) {
+                    Text(stringResource(R.string.actualizacion_ver_progreso))
+                }
+                else -> Unit
             }
             OutlinedButton(
                 onClick = { ui.app.actualizador.comprobar() },

@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,6 +12,31 @@ plugins {
 val firma = Properties().apply {
     val archivo = File(System.getProperty("user.home"), ".config/bookos-player/android-firma.properties")
     if (archivo.isFile) archivo.inputStream().use(::load)
+}
+
+// Opt-in for publisher builds only. The public identifier and SDK do not
+// belong in user settings. Keep the official AAR out of this checkout.
+val discordAar = providers.gradleProperty("bookosDiscordSdkAar")
+    .orElse(providers.environmentVariable("BOOKOS_DISCORD_ANDROID_AAR")).orNull?.let(::File)
+val discordId = providers.gradleProperty("bookosDiscordAppId")
+    .orElse(providers.environmentVariable("BOOKOS_DISCORD_APP_ID")).orNull
+val discordAbis = discordAar?.let { aar ->
+    require(aar.isAbsolute && aar.isFile && aar.extension == "aar") {
+        "BookOS Discord: provide the absolute path to the official Android AAR."
+    }
+    ZipFile(aar).use { zip ->
+        val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64").filter { abi ->
+            zip.getEntry("jni/$abi/libdiscord_partner_sdk.so") != null ||
+                zip.getEntry("prefab/modules/discord_partner_sdk/libs/android.$abi/libdiscord_partner_sdk.so") != null
+        }
+        require(abis.isNotEmpty()) { "BookOS Discord: the official AAR must contain Android libraries." }
+        abis
+    }
+}.orEmpty()
+if (discordAar != null) {
+    require(discordId?.matches(Regex("[1-9][0-9]{16,19}")) == true && discordId?.toULongOrNull() != null) {
+        "BookOS Discord: set the public Application ID in the build configuration."
+    }
 }
 
 android {
@@ -29,6 +55,24 @@ android {
         versionName = "0.8.6"
         // Permite probar el aviso con el código actual sin rebajar el código de instalación.
         providers.gradleProperty("versionPrueba").orNull?.let { versionName = it }
+    }
+
+    if (discordAar == null) {
+        sourceSets.named("main") { kotlin.directories += "src/noDiscord/java" }
+    } else {
+        flavorDimensions += "presence"
+        productFlavors {
+            create("discord") {
+                dimension = "presence"
+                manifestPlaceholders["bookosDiscordScheme"] = "discord-$discordId"
+                buildConfigField("String", "BOOKOS_DISCORD_APPLICATION", "\"$discordId\"")
+                ndk { abiFilters.addAll(discordAbis) }
+                externalNativeBuild {
+                    cmake { arguments += "-DANDROID_STL=c++_shared" }
+                }
+            }
+        }
+        externalNativeBuild { cmake { path = file("src/discord/cpp/CMakeLists.txt") } }
     }
 
     signingConfigs {
@@ -54,7 +98,7 @@ android {
         }
     }
 
-    // Un APK por arquitectura no ahorra nada: no hay código nativo propio.
+    // Sin Discord opcional la aplicación no contiene código nativo propio.
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
@@ -64,6 +108,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        prefab = discordAar != null
     }
 
     androidResources {
@@ -84,6 +129,10 @@ base {
 }
 
 dependencies {
+    if (discordAar != null) {
+        implementation(files(discordAar))
+        implementation("androidx.browser:browser:1.8.0")
+    }
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(bookos_discord_android LANGUAGES CXX)
+find_package(discord_partner_sdk REQUIRED CONFIG)
+get_filename_component(SHARED_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src-tauri/native" ABSOLUTE)
+add_library(bookos_discord_android SHARED discord_jni.cpp "${SHARED_SOURCE}/discord_social.cpp")
+target_compile_features(bookos_discord_android PRIVATE cxx_std_17)
+target_include_directories(bookos_discord_android PRIVATE "${SHARED_SOURCE}")
+target_link_libraries(bookos_discord_android PRIVATE discord_partner_sdk::discord_partner_sdk)

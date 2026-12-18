@@ -397,4 +397,24 @@
     <string name="saltar_silencios_detalle">At the start and end of each song</string>
     <string name="ahorrar_datos">Save data on mobile networks</string>
     <string name="ahorrar_datos_detalle">Lower streaming quality; Wi-Fi always gets the best</string>
+    <!-- Discord listening activity -->
+    <string name="discord_titulo">Share music on Discord</string>
+    <string name="discord_detalle">Show the track, artist, cover and progress on your profile while you listen. Sharing is optional.</string>
+    <string name="discord_actividad">Listening</string>
+    <string name="discord_no_disponible">Discord is not available in this build.</string>
+    <string name="discord_comprobando">Checking whether your account is linked…</string>
+    <string name="discord_desconectado">You are not sharing music.</string>
+    <string name="discord_autorizando">Authorize BookOS Player in Discord or in your browser.</string>
+    <string name="discord_conectando">Connecting to Discord…</string>
+    <string name="discord_listo">Account linked. Your activity appears when you play music.</string>
+    <string name="discord_compartiendo">Sharing what you listen to.</string>
+    <string name="discord_desvinculando">Unlinking your account…</string>
+    <string name="discord_error">Discord could not be updated. Check your connection and try again.</string>
+    <string name="discord_almacen">Secure storage could not be used. Unlink and sign in again.</string>
+    <string name="discord_revocacion">Music is no longer shared. Remove BookOS Player in Discord Settings → Authorized Apps to revoke access.</string>
+    <string name="discord_caducado">Authorization expired. Sign in again to continue sharing.</string>
+    <string name="discord_reintentar">Reconnect</string>
+    <string name="discord_entrar">Sign in with Discord</string>
+    <string name="discord_salir">Unlink Discord</string>
+    <string name="discord_cancelar">Cancel</string>
 </resources>

@@ -409,4 +409,24 @@
     <string name="saltar_silencios_detalle">Al principio y al final de cada canción</string>
     <string name="ahorrar_datos">Ahorrar datos con red móvil</string>
     <string name="ahorrar_datos_detalle">Menos calidad en streaming; con wifi, siempre la máxima</string>
+    <!-- Discord listening activity -->
+    <string name="discord_titulo">Compartir música en Discord</string>
+    <string name="discord_detalle">Muestra la canción, el artista, la portada y el progreso en tu perfil mientras escuchas. Tú decides si compartir.</string>
+    <string name="discord_actividad">Escuchando</string>
+    <string name="discord_no_disponible">Discord no está disponible en esta versión.</string>
+    <string name="discord_comprobando">Comprobando si tu cuenta está vinculada…</string>
+    <string name="discord_desconectado">No estás compartiendo música.</string>
+    <string name="discord_autorizando">Autoriza BookOS Player en Discord o en el navegador.</string>
+    <string name="discord_conectando">Conectando con Discord…</string>
+    <string name="discord_listo">Cuenta vinculada. La actividad aparece cuando reproduces música.</string>
+    <string name="discord_compartiendo">Compartiendo lo que escuchas.</string>
+    <string name="discord_desvinculando">Desvinculando la cuenta…</string>
+    <string name="discord_error">No se pudo actualizar Discord. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="discord_almacen">No se pudo usar el almacén seguro. Desvincula y vuelve a iniciar sesión.</string>
+    <string name="discord_revocacion">Ya no se comparte música. Para retirar el permiso, quita BookOS Player en Ajustes de Discord → Aplicaciones autorizadas.</string>
+    <string name="discord_caducado">La autorización caducó. Inicia sesión de nuevo para seguir compartiendo.</string>
+    <string name="discord_reintentar">Volver a conectar</string>
+    <string name="discord_entrar">Iniciar sesión con Discord</string>
+    <string name="discord_salir">Desvincular Discord</string>
+    <string name="discord_cancelar">Cancelar</string>
 </resources>

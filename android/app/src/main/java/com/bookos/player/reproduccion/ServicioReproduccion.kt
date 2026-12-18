@@ -43,6 +43,7 @@ import androidx.media3.session.SessionResult
 import com.bookos.player.MainActivity
 import com.bookos.player.R
 import com.bookos.player.app
+import com.bookos.player.discord.ActividadDiscord
 import com.bookos.player.datos.cancionDeYouTube
 import com.bookos.player.datos.Cancion
 import com.bookos.player.datos.ColaGuardada
@@ -177,6 +178,7 @@ class ServicioReproduccion : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        app.discord.reproduccion(null)
         guardarCola()
         cerrarEscucha()
         app.estadisticas.guardar()
@@ -381,6 +383,7 @@ class ServicioReproduccion : MediaSessionService() {
                 nuevo.addListener(oyente)
                 sesion.setPlayer(ReproductorConFundido(nuevo))
                 oyente.onMediaItemTransition(nuevo.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+                actualizarDiscord()
                 animarCruce(restante)
             }
 
@@ -677,6 +680,20 @@ class ServicioReproduccion : MediaSessionService() {
     }
 
     // ── Eventos del reproductor ─────────────────────────────────────────────
+    private fun actualizarDiscord() {
+        val metadata = exo.mediaMetadata
+        if (!exo.isPlaying) {
+            // Buffering is transient; a real pause/stop removes the card.
+            if (!exo.playWhenReady || exo.playbackState != Player.STATE_BUFFERING) app.discord.reproduccion(null)
+            return
+        }
+        app.discord.reproduccion(ActividadDiscord.de(
+            metadata.title?.toString(), metadata.artist?.toString(), metadata.albumTitle?.toString(),
+            metadata.artworkUri?.toString(), System.currentTimeMillis(), exo.currentPosition,
+            exo.duration, exo.playbackParameters.speed,
+        ))
+    }
+
     private val oyente = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (entrante != null) terminarCruce()
@@ -751,6 +768,10 @@ class ServicioReproduccion : MediaSessionService() {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) actualizarDiscord()
             vigilanteSilencios.run()
             precargarSiguiente()
         }
