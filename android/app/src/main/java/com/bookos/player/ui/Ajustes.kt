@@ -122,6 +122,16 @@ fun PantallaAjustes() {
                             cambiar { x -> x.copy(fundidoPausa = it) }
                         }
                     }
+                    fila {
+                        Interruptor(R.drawable.ic_skip_next_relleno, stringResource(R.string.saltar_silencios), stringResource(R.string.saltar_silencios_detalle), a.saltarSilencios) {
+                            cambiar { x -> x.copy(saltarSilencios = it) }
+                        }
+                    }
+                    fila {
+                        Interruptor(R.drawable.ic_cloud_download, stringResource(R.string.ahorrar_datos), stringResource(R.string.ahorrar_datos_detalle), a.ahorrarDatos) {
+                            cambiar { x -> x.copy(ahorrarDatos = it) }
+                        }
+                    }
                     fila { FundidoCruzado(a.fundidoCruzadoSeg) { seg -> cambiar { it.copy(fundidoCruzadoSeg = seg) } } }
                     fila {
                         Interruptor(R.drawable.ic_play_arrow, stringResource(R.string.reproducir_al_abrir), stringResource(R.string.reproducir_al_abrir_detalle), a.reproducirAlAbrir) {

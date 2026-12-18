@@ -127,7 +127,7 @@ fun PantallaInicio() = ConBiblioteca { bib ->
                 TituloSeccion(stringResource(if (recientes.isEmpty()) R.string.anadidas_recientemente else R.string.escuchado_recientemente))
             }
             itemsIndexed(cancionesInicio, key = { _, c -> c.ruta }) { i, c ->
-                FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(cancionesInicio, i) })
+                FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(cancionesInicio, i) }, huecoVideo = cancionesInicio.any { it.esVideo })
             }
         }
     }
@@ -409,7 +409,7 @@ fun PantallaBusqueda() = ConBiblioteca { bib ->
                 // y componer miles de filas para nada daba tirones al teclear.
                 val visibles = canciones.take(200)
                 itemsIndexed(visibles, key = { _, c -> c.ruta }) { i, c ->
-                    FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(visibles, i) })
+                    FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(visibles, i) }, huecoVideo = visibles.any { it.esVideo })
                 }
             }
         }

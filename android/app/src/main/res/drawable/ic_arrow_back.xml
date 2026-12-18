@@ -1,10 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por herramientas/iconos.py desde flecha-izquierda.svg: no editar a mano. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960"
-    android:autoMirrored="true">
-  <path
-      android:fillColor="@android:color/white"
-      android:pathData="M313,520L509,716Q521,728 520.5,744Q520,760 508,772Q496,783 480,783.5Q464,784 452,772L188,508Q182,502 179.5,495Q177,488 177,480Q177,472 179.5,465Q182,458 188,452L452,188Q463,177 479.5,177Q496,177 508,188Q520,200 520,216.5Q520,233 508,245L313,440L760,440Q777,440 788.5,451.5Q800,463 800,480Q800,497 788.5,508.5Q777,520 760,520L313,520Z"/>
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="@android:color/white" android:fillType="evenOdd"
+      android:pathData="M10.75,3.27L10.95,3.26L11.14,3.29L11.36,3.35L11.48,3.41L11.61,3.48L11.77,3.60L12.00,3.86L12.09,4.02L12.15,4.17L12.22,4.48L12.21,4.86L12.15,5.08L12.08,5.23L11.99,5.39L11.84,5.58L6.81,10.61L6.83,10.64L21.14,10.64L21.36,10.66L21.64,10.76L21.86,10.88L22.05,11.05L22.21,11.23L22.34,11.48L22.43,11.80L22.44,11.98L22.43,12.20L22.37,12.45L22.25,12.70L22.08,12.92L21.86,13.12L21.64,13.24L21.36,13.34L21.14,13.36L6.83,13.36L6.81,13.39L11.84,18.42L11.99,18.61L12.08,18.77L12.15,18.92L12.21,19.14L12.22,19.52L12.15,19.83L12.09,19.98L12.00,20.14L11.90,20.27L11.77,20.40L11.61,20.52L11.48,20.59L11.36,20.65L11.14,20.71L10.86,20.74L10.58,20.71L10.30,20.62L10.05,20.47L9.83,20.27L2.51,12.95L2.38,12.80L2.22,12.52L2.16,12.33L2.13,12.05L2.13,11.83L2.16,11.67L2.22,11.48L2.38,11.20L2.51,11.05L9.89,3.67L10.08,3.51L10.30,3.38L10.58,3.29Z"/>
 </vector>

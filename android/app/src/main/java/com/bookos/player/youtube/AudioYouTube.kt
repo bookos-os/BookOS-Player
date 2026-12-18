@@ -1,5 +1,6 @@
 package com.bookos.player.youtube
 
+import android.net.ConnectivityManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import android.content.Context
@@ -57,19 +58,34 @@ class AudioYouTube(private val contexto: Context) : ResolvingDataSource.Resolver
         })
     }
 
-    fun fuente(id: String): Fuente {
+    /** Si toca pedir calidad baja: lo quiere así y la red es de las que se pagan. */
+    private fun ahorrando(): Boolean = contexto.app.estado.ajustes.value.ahorrarDatos &&
+        contexto.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    fun fuente(id: String, ahorro: Boolean = false): Fuente {
         if (!ID_VIDEO.matches(id)) throw IOException("Identificador de YouTube inválido")
-        cache.get(id)?.takeIf { System.currentTimeMillis() - it.creadoMs < 30 * 60_000 }?.let { return it }
+        cache.get("$id:$ahorro")?.takeIf { System.currentTimeMillis() - it.creadoMs < 30 * 60_000 }?.let { return it }
         val pista = try {
             StreamInfo.getInfo("https://www.youtube.com/watch?v=$id").audioStreams
                 .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.format != null }
-                .maxByOrNull { it.averageBitrate }
+                .let { pistas ->
+                    // Unos 70 kbps en Opus: la mitad de datos que la mejor.
+                    val tope = if (ahorro) 80 else Int.MAX_VALUE
+                    pistas.filter { it.averageBitrate <= tope }.maxByOrNull { it.averageBitrate }
+                        ?: pistas.minByOrNull { it.averageBitrate }
+                }
                 ?: throw IOException("YouTube no ofrece audio reproducible para esta canción")
         } catch (e: org.schabi.newpipe.extractor.exceptions.ExtractionException) {
-            throw IOException("No se pudo obtener el audio de YouTube", e)
+            throw IOException("No se pudo obtener el audio de YouTube: ${e.message}", e)
         }
         val formato = pista.format ?: throw IOException("El audio no indica su formato")
-        return Fuente(Uri.parse(pista.content), formato.suffix, System.currentTimeMillis()).also { cache.put(id, it) }
+        return Fuente(Uri.parse(pista.content), formato.suffix, System.currentTimeMillis()).also { cache.put("$id:$ahorro", it) }
+    }
+
+    /** Para volver a pedir la URL cuando YouTube rechaza la guardada. */
+    fun olvidar(id: String) {
+        cache.remove("$id:true")
+        cache.remove("$id:false")
     }
 
     /** [referencia] es el audio del videoclip cuando no es la propia pista y hay que alinearlos. */
@@ -89,7 +105,7 @@ class AudioYouTube(private val contexto: Context) : ResolvingDataSource.Resolver
             // AVC tiene decodificación por hardware también en los Android antiguos.
             val pista = (clip.videoOnlyStreams + clip.videoStreams).asSequence()
                 .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
-                    it.height in 1..720 && it.format == MediaFormat.MPEG_4 && it.codec.orEmpty().startsWith("avc1") }
+                    it.height in 1..(if (ahorrando()) 360 else 720) && it.format == MediaFormat.MPEG_4 && it.codec.orEmpty().startsWith("avc1") }
                 .maxWithOrNull(compareBy({ it.height }, { it.isVideoOnly() }, { it.bitrate }))
                 ?: return null
             val referencia = if (clip === original) null else clip.audioStreams
@@ -130,7 +146,15 @@ class AudioYouTube(private val contexto: Context) : ResolvingDataSource.Resolver
         val archivo = contexto.app.descargasYouTube.archivo(id)
         val biblioteca = (contexto.app.biblioteca.flujo.value as? com.bookos.player.datos.EstadoBiblioteca.Lista)?.porRuta.orEmpty()
         val copiada = contexto.app.sincronizador.rutasPosibles(id).firstNotNullOfOrNull(biblioteca::get)
-        return dataSpec.withUri(archivo?.let(Uri::fromFile) ?: copiada?.uri ?: fuente(id).uri)
+        (archivo?.let(Uri::fromFile) ?: copiada?.uri)?.let { return dataSpec.withUri(it) }
+        val cacheAudio = contexto.app.cacheAudio
+        val ahorro = ahorrando()
+        // Lo que ya está entero suena sin preguntar nada a YouTube, también sin red.
+        cacheAudio.completa(id, ahorro)?.let {
+            return dataSpec.buildUpon().setUri(Uri.parse("https://cache.invalid/$id")).setKey(it).build()
+        }
+        val uri = fuente(id, ahorro).uri
+        return dataSpec.buildUpon().setUri(uri).setKey(cacheAudio.clave(id, ahorro, uri)).build()
     }
 
     companion object {

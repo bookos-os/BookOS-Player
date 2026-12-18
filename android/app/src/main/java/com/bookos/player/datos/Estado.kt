@@ -55,6 +55,10 @@ data class Ajustes(
     /** Los videoclips pesan decenas de MB cada uno: copiarlos es opcional. */
     val copiarVideoclips: Boolean = false,
     val pestanas: List<Pestana> = Pestana.PREDETERMINADAS,
+    /** Solo al principio y al final: las pausas de dentro son parte de la canción. */
+    val saltarSilencios: Boolean = true,
+    /** Con red medida, el audio y el vídeo en streaming se piden en baja. */
+    val ahorrarDatos: Boolean = true,
 )
 
 /**
@@ -261,6 +265,8 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 .put("fotosArtistas", a.fotosArtistas)
                 .put("marcarExplicitas", a.marcarExplicitas)
                 .put("copiarVideoclips", a.copiarVideoclips)
+                .put("saltarSilencios", a.saltarSilencios)
+                .put("ahorrarDatos", a.ahorrarDatos)
                 .put("pestanas", JSONArray(a.pestanas.map { it.name })))
             .put("favoritos", JSONArray(_favoritos.value))
             .put("listas", JSONArray(_listas.value.map { l ->
@@ -308,6 +314,8 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                 ganancia = enumO(a.optString("ganancia"), base.ganancia),
                 preampDb = a.optInt("preampDb", base.preampDb).coerceIn(-6, 6),
                 fundidoPausa = a.optBoolean("fundidoPausa", base.fundidoPausa),
+                saltarSilencios = a.optBoolean("saltarSilencios", base.saltarSilencios),
+                ahorrarDatos = a.optBoolean("ahorrarDatos", base.ahorrarDatos),
                 reproducirAlAbrir = a.optBoolean("reproducirAlAbrir", base.reproducirAlAbrir),
                 finCola = enumO(a.optString("finCola"), base.finCola),
                 carpetasExcluidas = a.optJSONArray("carpetasExcluidas").textos().toSet(),

@@ -391,7 +391,6 @@
     <string name="cola_quitada">Canción quitada de la cola</string>
     <string name="cola_vaciada">Se han quitado las canciones pendientes</string>
     <string name="cola_reordenada">Cola reordenada</string>
-    <string name="orden_sin_aleatorio">Desactiva aleatorio para ordenar</string>
     <plurals name="canciones_quitadas">
         <item quantity="one">%1$d canción quitada de la lista</item>
         <item quantity="many">%1$d canciones quitadas de la lista</item>
@@ -405,4 +404,9 @@
     <string name="compartir">Compartir</string>
     <string name="imagen_guardada">Imagen guardada</string>
     <string name="imagen_no_guardada">No se pudo guardar la imagen</string>
+    <string name="cancion_saltada">No se pudo reproducir «%1$s», paso a la siguiente</string>
+    <string name="saltar_silencios">Saltar silencios</string>
+    <string name="saltar_silencios_detalle">Al principio y al final de cada canción</string>
+    <string name="ahorrar_datos">Ahorrar datos con red móvil</string>
+    <string name="ahorrar_datos_detalle">Menos calidad en streaming; con wifi, siempre la máxima</string>
 </resources>

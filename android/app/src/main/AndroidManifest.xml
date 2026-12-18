@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 17: sin él, el sistema corta en silencio las conexiones al
          ordenador de la red de casa (time-out desde la app, aunque desde
          adb shell el puerto contesta). Visto en un Redmi 9 con Android 17. -->

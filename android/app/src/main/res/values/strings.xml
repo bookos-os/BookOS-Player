@@ -380,7 +380,6 @@
     <string name="cola_quitada">Song removed from queue</string>
     <string name="cola_vaciada">Upcoming songs removed</string>
     <string name="cola_reordenada">Queue reordered</string>
-    <string name="orden_sin_aleatorio">Turn shuffle off to reorder</string>
     <plurals name="canciones_quitadas">
         <item quantity="one">%1$d song removed from playlist</item>
         <item quantity="other">%1$d songs removed from playlist</item>
@@ -393,4 +392,9 @@
     <string name="compartir">Share</string>
     <string name="imagen_guardada">Image saved</string>
     <string name="imagen_no_guardada">Couldn’t save the image</string>
+    <string name="cancion_saltada">Couldn\'t play “%1$s”, skipping</string>
+    <string name="saltar_silencios">Skip silences</string>
+    <string name="saltar_silencios_detalle">At the start and end of each song</string>
+    <string name="ahorrar_datos">Save data on mobile networks</string>
+    <string name="ahorrar_datos_detalle">Lower streaming quality; Wi-Fi always gets the best</string>
 </resources>

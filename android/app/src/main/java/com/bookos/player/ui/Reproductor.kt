@@ -218,6 +218,14 @@ class Reproductor(private val contexto: Context) {
     fun mover(desde: Int, hasta: Int): (() -> Unit)? {
         val c = controlador ?: return null
         if (desde !in 0 until c.mediaItemCount || hasta !in 0 until c.mediaItemCount || desde == hasta || desde == c.currentMediaItemIndex || hasta == c.currentMediaItemIndex) return null
+        if (c.shuffleModeEnabled) {
+            val orden = colaEnOrden(c).map { it.indice }
+            val antes = orden.indexOf(desde)
+            // Para deshacer: el vecino junto al que estaba, del lado contrario al movimiento.
+            val vecino = orden.getOrNull(if (orden.indexOf(hasta) > antes) antes + 1 else antes - 1) ?: return null
+            moverEnBarajado(c, desde, hasta)
+            return { con { moverEnBarajado(it, desde, vecino) } }
+        }
         val item = c.getMediaItemAt(desde)
         c.moveMediaItem(desde, hasta)
         return { con { actual ->
@@ -228,6 +236,11 @@ class Reproductor(private val contexto: Context) {
             if (posicion != null) actual.moveMediaItem(posicion, desde.coerceIn(pendientes.first, pendientes.last))
         } }
     }
+    private fun moverEnBarajado(c: MediaController, desde: Int, hasta: Int) {
+        val args = Bundle().apply { putInt("desde", desde); putInt("hasta", hasta) }
+        c.sendCustomCommand(SessionCommand(ServicioReproduccion.ORDEN_MOVER, Bundle.EMPTY), args)
+    }
+
     fun vaciarCola() = con { it.clearMediaItems() }
 
     fun alternarFavoritaActual() = con {

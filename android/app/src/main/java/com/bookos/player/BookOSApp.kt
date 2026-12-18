@@ -40,6 +40,7 @@ class BookOSApp : Application() {
     val sincronizador by lazy { Sincronizador(this, ambito) }
     val youtube by lazy { YouTubeMusic(this) }
     val audioYouTube by lazy { AudioYouTube(this) }
+    val cacheAudio by lazy { com.bookos.player.reproduccion.CacheAudio(this) }
     val descargasYouTube by lazy { DescargasYouTube(this, ambito) }
 
     /** Lo que el servicio sabe de la pista en curso y la interfaz no puede leer por la sesión. */

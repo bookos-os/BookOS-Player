@@ -729,7 +729,7 @@ fun PantallaFavoritos() = ConBiblioteca { bib ->
                 item { EstadoVacio(R.drawable.ic_favorite, stringResource(R.string.sin_favoritos), stringResource(R.string.sin_favoritos_detalle)) }
             }
             itemsIndexed(canciones, key = { _, c -> c.ruta }) { i, c ->
-                FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(canciones, i) })
+                FilaCancion(c, c.ruta == actual.ruta, { ui.reproductor.reproducir(canciones, i) }, huecoVideo = canciones.any { it.esVideo })
             }
         }
     }
@@ -755,6 +755,7 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
     val canciones by produceState(initialValue = todas, key1 = todas, key2 = consulta, key3 = orden) {
         value = withContext(Dispatchers.Default) { cancionesDeLista(todas, consulta, orden) }
     }
+    val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
     BackHandler(enabled = buscar && ui.seleccion.isEmpty()) { buscar = false; consulta = "" }
     var menu by remember { mutableStateOf(false) }
     var renombrar by remember { mutableStateOf(false) }
@@ -806,7 +807,6 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
             }
         },
     ) { relleno ->
-        val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
         LazyColumn(Modifier.fillMaxSize(), state = desplazamientoLista, contentPadding = relleno) {
             if (buscar) stickyHeader(key = "buscar") {
                 Surface { CampoBusquedaLista(consulta) { consulta = it } }

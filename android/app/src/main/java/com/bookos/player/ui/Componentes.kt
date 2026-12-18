@@ -246,11 +246,11 @@ fun FilaCancion(
     numero: Int? = null,
     extras: List<AccionMenu> = emptyList(),
     final: (@Composable () -> Unit)? = null,
+    huecoVideo: Boolean = c.esVideo,
     seleccionMultiple: Boolean = true,
     // En la cola la fila ya se desliza para quitarla: dos gestos horizontales chocarían.
     deslizarSiguiente: Boolean = true,
     // En una lista con vídeos todas las filas reservan su ancho, para que los títulos queden alineados.
-    huecoVideo: Boolean = c.esVideo,
 ) {
     val ui = LocalInterfaz.current
     val teclado = LocalSoftwareKeyboardController.current
@@ -296,7 +296,7 @@ fun FilaCancion(
                     if (desliz >= umbral) {
                         haptica.performHapticFeedback(HapticFeedbackType.Confirm)
                         ui.reproductor.reproducirDespues(listOf(c))
-                        ui.avisar(avisoSiguiente)
+                        ui.avisarBreve(avisoSiguiente)
                     }
                     // Un solo retorno por gesto evita que el último movimiento lo cancele.
                     retorno = alcance.launch {
@@ -332,8 +332,10 @@ fun FilaCancion(
                 color = if (activa) colores.primary else colores.onSurfaceVariant,
             )
         } else {
-            Box(Modifier.width(if (huecoVideo) 80.dp else 48.dp), contentAlignment = Alignment.Center) {
-                Caratula(c, if (c.esVideo) Modifier.size(80.dp, 45.dp) else Modifier.size(48.dp))
+            // Todas arrancan en la misma línea; la de vídeo sobresale por la
+            // derecha, que es lo que la distingue. El hueco fijo alinea los títulos.
+            Box(Modifier.width(if (huecoVideo) 80.dp else 56.dp), contentAlignment = Alignment.CenterStart) {
+                Caratula(c, if (c.esVideo) Modifier.size(80.dp, 45.dp) else Modifier.size(56.dp))
             }
             Spacer(Modifier.width(16.dp))
         }
@@ -460,7 +462,7 @@ fun MenuCancion(c: Cancion, abierto: Boolean, alCerrar: () -> Unit, extras: List
     // «Más opciones» que escondía ir al álbum o al artista detrás de un toque más.
     val siguiente = OpcionMenu(R.drawable.ic_queue_play_next, stringResource(R.string.reproducir_a_continuacion)) {
         ui.reproductor.reproducirDespues(listOf(c))
-        ui.avisar(avisoSiguiente)
+        ui.avisarBreve(avisoSiguiente)
     }
     // Fila de acciones rápidas arriba, como el prototipo: lo que más se toca. La
     // tercera es la propia de quien abre el menú (el temporizador en el reproductor).
@@ -477,7 +479,7 @@ fun MenuCancion(c: Cancion, abierto: Boolean, alCerrar: () -> Unit, extras: List
             siguiente.takeIf { it !in rapidas },
             OpcionMenu(R.drawable.ic_queue_music, stringResource(R.string.anadir_a_cola)) {
                 ui.reproductor.anadirACola(listOf(c))
-                ui.avisar(avisoCola)
+                ui.avisarBreve(avisoCola)
             },
             if (c.uriRemota == null) null else OpcionMenu(if (guardada) R.drawable.ic_check else R.drawable.ic_download, stringResource(if (guardada) R.string.sin_conexion else R.string.descargar)) {
                 if (!guardada) ui.app.descargasYouTube.encolar(listOf(c))

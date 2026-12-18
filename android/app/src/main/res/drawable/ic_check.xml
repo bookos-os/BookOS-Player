@@ -1,9 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por herramientas/iconos.py desde comprobar.svg: no editar a mano. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-  <path
-      android:fillColor="@android:color/white"
-      android:pathData="M382,720L154,492L211,435L382,606L749,239L806,296L382,720Z"/>
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="@android:color/white" android:fillType="evenOdd"
+      android:pathData="M20.25,4.42L20.48,4.40L20.70,4.41L20.89,4.45L21.05,4.50L21.23,4.60L21.36,4.69L21.55,4.87L21.65,5.02L21.74,5.17L21.81,5.33L21.86,5.58L21.87,5.77L21.87,5.92L21.81,6.17L21.75,6.33L21.65,6.52L21.52,6.67L10.25,19.08L10.02,19.31L9.77,19.47L9.55,19.55L9.39,19.59L9.20,19.60L8.95,19.59L8.80,19.56L8.61,19.49L8.39,19.36L8.23,19.24L2.54,13.55L2.38,13.36L2.25,13.14L2.16,12.89L2.13,12.73L2.14,12.39L2.19,12.14L2.25,11.98L2.39,11.77L2.52,11.62L2.67,11.47L2.83,11.38L3.02,11.29L3.23,11.23L3.45,11.21L3.70,11.22L3.86,11.26L4.05,11.32L4.27,11.45L4.45,11.61L9.08,16.23L9.11,16.26L9.14,16.24L19.52,4.83L19.70,4.66L19.80,4.60L20.05,4.48Z"/>
 </vector>

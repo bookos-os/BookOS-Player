@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.key
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.clipToBounds
@@ -755,9 +756,11 @@ private fun CaratulaPaginada(c: Cancion, sangre: Boolean, modifier: Modifier) {
                     if (sangre && proporcion != null) Box(movida.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Caratula(
                             cancion,
-                            Modifier.padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxWidth().aspectRatio(proporcion).then(compartida),
+                            // De borde a borde y fundida por arriba y abajo: como tarjeta
+                            // flotaba suelta en mitad de la pantalla.
+                            Modifier.fillMaxWidth().aspectRatio(proporcion).then(compartida).fundidoInferior(desde = 0.7f, arriba = 0.3f),
                             LADO_COMPLETO,
-                            RoundedCornerShape(32.dp),
+                            RectangleShape,
                         )
                     } else Caratula(
                         cancion,
@@ -1206,6 +1209,11 @@ private fun PanelCola(modifier: Modifier) {
         val repeticiones = HashMap<String, Int>()
         siguientes.map { val n = repeticiones.getOrDefault(it.ruta, 0); repeticiones[it.ruta] = n + 1; "${it.ruta}#$n" }
     }
+    // LazyColumn sigue a la primera fila visible: al subir otra por encima,
+    // la recién colocada quedaba escondida. Aquí se mantiene el puesto.
+    remember(claves) {
+        Snapshot.withoutReadObservation { lista.requestScrollToItem(lista.firstVisibleItemIndex, lista.firstVisibleItemScrollOffset) }
+    }
     var arrastrando by remember { mutableStateOf<Int?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
 
@@ -1218,7 +1226,6 @@ private fun PanelCola(modifier: Modifier) {
                 }) { Text(stringResource(R.string.vaciar)) }
             }
         }
-        if (estado.aleatorio) Text(stringResource(R.string.orden_sin_aleatorio), Modifier.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (siguientes.isEmpty()) {
             EstadoVacio(R.drawable.ic_queue_music, stringResource(R.string.cola_vacia), modifier = Modifier.weight(1f))
             return@Column
@@ -1257,37 +1264,34 @@ private fun PanelCola(modifier: Modifier) {
                         c = c,
                         seleccionMultiple = false,
                         deslizarSiguiente = false,
+                        huecoVideo = siguientes.any { porRuta[it.ruta]?.esVideo == true },
                         activa = false,
                         secundaria = if (entrada.manual) {
                             listOf(c.artista, stringResource(R.string.cola_anadida_por_ti)).filter { it.isNotBlank() }.joinToString(" · ")
                         } else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "),
                         alPulsar = { ui.reproductor.saltarA(entrada.indice) },
                         final = {
-                            // Con aleatorio la cola mostrada es el barajado y no
-                            // el orden real: mover ahí no significaría nada.
-                            if (!estado.aleatorio) {
-                                Box(
-                                    Modifier.size(48.dp).pointerInput(entrada) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                arrastrando = pos; dy = 0f
-                                                centroInicial = lista.layoutInfo.visibleItemsInfo.firstOrNull { it.index == pos }?.let { it.offset + it.size / 2f } ?: 0f
-                                            },
-                                            onDragEnd = {
-                                                val centro = centroInicial + dy
-                                                val destino = lista.layoutInfo.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - centro) }?.index ?: pos
-                                                if (destino != pos) ui.reproductor.mover(entrada.indice, siguientes[destino].indice)?.let {
-                                                    ui.avisarConDeshacer(ui.app.getString(R.string.cola_reordenada), it)
-                                                }
-                                                arrastrando = null
-                                                dy = 0f
-                                            },
-                                            onDragCancel = { arrastrando = null; dy = 0f },
-                                        ) { _, arrastre -> dy += arrastre.y }
-                                    },
-                                    contentAlignment = Alignment.Center,
-                                ) { Icono(R.drawable.ic_drag_handle, stringResource(R.string.mover)) }
-                            }
+                            Box(
+                                Modifier.size(48.dp).pointerInput(entrada) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            arrastrando = pos; dy = 0f
+                                            centroInicial = lista.layoutInfo.visibleItemsInfo.firstOrNull { it.index == pos }?.let { it.offset + it.size / 2f } ?: 0f
+                                        },
+                                        onDragEnd = {
+                                            val centro = centroInicial + dy
+                                            val destino = lista.layoutInfo.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - centro) }?.index ?: pos
+                                            if (destino != pos) ui.reproductor.mover(entrada.indice, siguientes[destino].indice)?.let {
+                                                ui.avisarConDeshacer(ui.app.getString(R.string.cola_reordenada), it)
+                                            }
+                                            arrastrando = null
+                                            dy = 0f
+                                        },
+                                        onDragCancel = { arrastrando = null; dy = 0f },
+                                    ) { _, arrastre -> dy += arrastre.y }
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) { Icono(R.drawable.ic_drag_handle, stringResource(R.string.mover)) }
                         },
                     )
                 }

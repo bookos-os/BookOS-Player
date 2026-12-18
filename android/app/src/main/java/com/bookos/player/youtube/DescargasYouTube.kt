@@ -285,7 +285,15 @@ class DescargasYouTube(private val contexto: Context, private val ambito: Corout
                 actualizar(ProgresoDescarga(pista), notificar)
                 var fallo: IOException? = null
                 try {
-                    descargar(pista) { bytes, total -> actualizar(ProgresoDescarga(pista, bytes, total), notificar) }
+                    val avance = { bytes: Long, total: Long -> actualizar(ProgresoDescarga(pista, bytes, total), notificar) }
+                    try {
+                        descargar(pista, avance)
+                    } catch (e: IOException) {
+                        // YouTube rechaza URLs firmadas a ratos (403): una nueva suele pasar.
+                        coroutineContext.ensureActive()
+                        contexto.app.audioYouTube.olvidar(pista.ruta.substringAfter("://"))
+                        descargar(pista, avance)
+                    }
                     synchronized(cerrojo) { _disponibles.value = _disponibles.value + pista.ruta.substringAfter("://") }
                 } catch (e: IOException) {
                     coroutineContext.ensureActive()

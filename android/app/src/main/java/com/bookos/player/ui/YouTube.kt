@@ -161,6 +161,7 @@ fun PantallaListaYouTube(id: String, titulo: String) {
     val canciones by produceState(initialValue = todas, key1 = todas, key2 = consulta, key3 = orden) {
         value = withContext(Dispatchers.Default) { cancionesDeLista(todas, consulta, orden) }
     }
+    val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
     val pendientes = canciones.any { it.uriRemota != null && it.ruta.substringAfter("://") !in disponibles }
     PantallaBase(titulo = titulo, acciones = {
         IconButton(onClick = { buscar = !buscar; if (!buscar) consulta = "" }) { Icono(R.drawable.ic_search, stringResource(R.string.buscar_en_lista)) }
@@ -173,7 +174,6 @@ fun PantallaListaYouTube(id: String, titulo: String) {
                 stringResource(if (pendientes) R.string.descargar_lista else R.string.sin_conexion))
         }
     }) { relleno ->
-        val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
         when (carga) {
             Carga.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Cargando() }
             is Carga.Fallo -> EstadoVacio(

@@ -22,7 +22,7 @@ fun BarraSeleccion(modifier: Modifier = Modifier) {
                 ui.app.estado.registrarRemotas(canciones)
                 ui.reproductor.anadirACola(canciones)
                 ui.salirSeleccion()
-                ui.avisar(ui.app.getString(R.string.aviso_en_cola))
+                ui.avisarBreve(ui.app.getString(R.string.aviso_en_cola))
             }) { Icono(R.drawable.ic_queue_music, stringResource(R.string.anadir_a_cola)) }
             if (canciones.any { it.uriRemota != null }) IconButton(onClick = {
                 ui.app.descargasYouTube.encolar(canciones)

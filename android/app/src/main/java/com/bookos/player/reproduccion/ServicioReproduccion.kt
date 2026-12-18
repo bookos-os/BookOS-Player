@@ -1,5 +1,12 @@
 package com.bookos.player.reproduccion
 
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import java.io.IOException
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.DataSpec
+import android.util.Log
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
@@ -8,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -102,7 +110,8 @@ class ServicioReproduccion : MediaSessionService() {
     private lateinit var sesion: MediaSession
 
     private fun fuentes() = DefaultMediaSourceFactory(
-        ResolvingDataSource.Factory(DefaultDataSource.Factory(this), app.audioYouTube),
+        // Los archivos van directos; solo lo que llega por red pasa por la caché.
+        ResolvingDataSource.Factory(DefaultDataSource.Factory(this, app.cacheAudio.fuente()), app.audioYouTube),
     )
 
     /** Volumen de ReplayGain; el fundido y el temporizador lo multiplican. */
@@ -281,21 +290,38 @@ class ServicioReproduccion : MediaSessionService() {
     private var volumenSaliente = 1f
     private var indiceTrasCruce = C.INDEX_UNSET
 
+    /** La pista cuya siguiente no abrió: sin esto se reintentaría en bucle. */
+    private var cruceFallido: String? = null
+
     private val comprobarCruce = object : Runnable {
         override fun run() {
-            if (!exo.isPlaying || saliente != null || entrante != null) return
+            principal.removeCallbacks(this)
+            if (!exo.isPlaying || saliente != null) return
             val segundos = app.estado.ajustes.value.fundidoCruzadoSeg
             if (segundos == 0) return
             val duracion = exo.duration
             // Con canciones de menos del triple del fundido se solaparía media canción.
             if (duracion == C.TIME_UNSET || duracion < segundos * 3_000L || !exo.hasNextMediaItem() ||
-                exo.repeatMode == Player.REPEAT_MODE_ONE || exo.pauseAtEndOfMediaItems
+                exo.repeatMode == Player.REPEAT_MODE_ONE || exo.pauseAtEndOfMediaItems ||
+                exo.currentMediaItem?.mediaId == cruceFallido
             ) {
                 principal.postDelayed(this, 1_000)
                 return
             }
-            val restante = duracion - exo.currentPosition
-            if (restante <= segundos * 1_000L) empezarCruce(restante) else principal.postDelayed(this, minOf(1_000L, restante - segundos * 1_000L))
+            val falta = duracion - exo.currentPosition - segundos * 1_000L
+            val preparada = entrante
+            val espera = when {
+                falta > ANTELACION_CRUCE -> minOf(1_000L, falta - ANTELACION_CRUCE)
+                // La entrante se abre con margen: pedirla a YouTube tarda entre
+                // 2 y 6 s, y eso se comía el fundido o lo dejaba en un corte.
+                preparada == null -> { prepararCruce(); 100L }
+                falta > 0 -> minOf(1_000L, falta)
+                else -> {
+                    if (preparada.playbackState == Player.STATE_READY) preparada.play()
+                    100L
+                }
+            }
+            principal.postDelayed(this, espera.coerceAtLeast(20))
         }
     }
 
@@ -304,7 +330,7 @@ class ServicioReproduccion : MediaSessionService() {
         if (exo.isPlaying && app.estado.ajustes.value.fundidoCruzadoSeg > 0) comprobarCruce.run()
     }
 
-    private fun empezarCruce(duracionMs: Long) {
+    private fun prepararCruce() {
         val anterior = exo
         val siguiente = anterior.nextMediaItemIndex
         val nuevo = ExoPlayer.Builder(this)
@@ -316,6 +342,8 @@ class ServicioReproduccion : MediaSessionService() {
             .build()
         entrante = nuevo
         nuevo.volume = 0f
+        // Una intro muda dentro del fundido se oiría como un bajón de volumen.
+        nuevo.skipSilenceEnabled = app.estado.ajustes.value.saltarSilencios
         nuevo.repeatMode = anterior.repeatMode
         nuevo.shuffleModeEnabled = anterior.shuffleModeEnabled
         nuevo.playbackParameters = anterior.playbackParameters
@@ -332,15 +360,13 @@ class ServicioReproduccion : MediaSessionService() {
             nuevo.setShuffleOrder(DefaultShuffleOrder(orden.toIntArray(), System.nanoTime()))
         }
         nuevo.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY && entrante === nuevo) nuevo.play()
-            }
-
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying || entrante !== nuevo) return
                 nuevo.removeListener(this)
                 entrante = null
-                val restante = (anterior.duration - anterior.currentPosition).coerceIn(1L, duracionMs)
+                val fundido = app.estado.ajustes.value.fundidoCruzadoSeg * 1_000L
+                val restante = (anterior.duration - anterior.currentPosition).coerceIn(1L, fundido.coerceAtLeast(1L))
+                Log.i("BookOS.Cruce", "fundido de $restante ms sobre $fundido")
                 cerrarEscucha()
                 volumenSaliente = volumenBase
                 anterior.removeListener(oyente)
@@ -361,6 +387,7 @@ class ServicioReproduccion : MediaSessionService() {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if (entrante === nuevo) {
                     entrante = null
+                    cruceFallido = anterior.currentMediaItem?.mediaId
                     nuevo.release()
                     // La cola principal seguirá por su camino normal y mostrará
                     // el error de la pista si tampoco puede abrirla al llegar a ella.
@@ -378,8 +405,11 @@ class ServicioReproduccion : MediaSessionService() {
                 val t = ((SystemClock.uptimeMillis() - inicio) / duracionMs.toFloat()).coerceIn(0f, 1f)
                 // Igual potencia: con rampas lineales el volumen total bajaba a
                 // la mitad justo en el centro del fundido.
-                factorCruce = kotlin.math.sqrt(t)
-                s.volume = volumenSaliente * factorTemporizador * kotlin.math.sqrt(1f - t)
+                // Cuarto de seno y coseno: la potencia se mantiene igual y, a
+                // diferencia de la raíz cuadrada, la que entra no arranca de golpe.
+                val angulo = t * (Math.PI / 2).toFloat()
+                factorCruce = kotlin.math.sin(angulo)
+                s.volume = volumenSaliente * factorTemporizador * kotlin.math.cos(angulo)
                 aplicarVolumen()
                 if (t < 1f) principal.postDelayed(this, 50) else terminarCruce()
             }
@@ -493,16 +523,31 @@ class ServicioReproduccion : MediaSessionService() {
     private fun colocarEnBarajado(desde: Int, cuantos: Int, alFinal: Boolean) {
         if (!exo.shuffleModeEnabled || cuantos == 0) return
         val nuevos = (desde until desde + cuantos).toList()
+        val orden = ordenBarajado().apply { removeAll(nuevos.toSet()) }
+        val tras = if (alFinal) orden.size else orden.indexOf(desde - 1) + 1
+        orden.addAll(tras, nuevos)
+        exo.setShuffleOrder(DefaultShuffleOrder(orden.toIntArray(), System.nanoTime()))
+    }
+
+    private fun ordenBarajado(): MutableList<Int> {
         val linea = exo.currentTimeline
         val orden = ArrayList<Int>()
         var i = linea.getFirstWindowIndex(true)
         while (i != C.INDEX_UNSET) {
-            if (i !in nuevos) orden += i
+            orden += i
             i = linea.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
         }
-        val tras = if (alFinal) orden.size else orden.indexOf(desde - 1) + 1
-        orden.addAll(tras, nuevos)
+        return orden
+    }
+
+    /** Con aleatorio se reordena el barajado: la lista original no se toca. */
+    private fun moverEnBarajado(desde: Int, hasta: Int) {
+        val orden = ordenBarajado()
+        val destino = orden.indexOf(hasta)
+        if (destino < 0 || !orden.remove(desde)) return
+        orden.add(destino, desde)
         exo.setShuffleOrder(DefaultShuffleOrder(orden.toIntArray(), System.nanoTime()))
+        reiniciarPreparacion()
     }
 
     private var pasoFundido: Runnable? = null
@@ -702,9 +747,19 @@ class ServicioReproduccion : MediaSessionService() {
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             terminarCruce()
+            saltarFallida()
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            vigilanteSilencios.run()
+            precargarSiguiente()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                reintentada = null
+                fallosSeguidos = 0
+            }
             if (playbackState != Player.STATE_ENDED) return
             if (app.estado.ajustes.value.finCola == FinCola.ALEATORIO && seguirAlAzar()) return
             // Parar: se vuelve al principio de la cola, en pausa, como en escritorio.
@@ -730,6 +785,75 @@ class ServicioReproduccion : MediaSessionService() {
                 guardarCola()
             }
         }
+    }
+
+    /**
+     * ExoPlayer salta silencios en cualquier punto, así que solo se enciende
+     * cerca de los bordes: las pausas de mitad de canción se respetan.
+     */
+    private val vigilanteSilencios = object : Runnable {
+        override fun run() {
+            principal.removeCallbacks(this)
+            val posicion = exo.currentPosition
+            val duracion = exo.duration
+            // Con fundido cruzado el silencio del final lo tapa la que entra, y
+            // saltarlo adelantaba la posición y acortaba el fundido en 2 s.
+            val enBorde = posicion < BORDE_SILENCIO || app.estado.ajustes.value.fundidoCruzadoSeg == 0 &&
+                duracion != C.TIME_UNSET && duracion - posicion < BORDE_SILENCIO
+            val saltar = enBorde && app.estado.ajustes.value.saltarSilencios
+            if (exo.skipSilenceEnabled != saltar) exo.skipSilenceEnabled = saltar
+            if (exo.isPlaying) principal.postDelayed(this, 500)
+        }
+    }
+
+    private var precargada: String? = null
+    private var precarga: Job? = null
+    @Volatile private var escritor: CacheWriter? = null
+
+    /** La siguiente de YouTube se baja mientras suena esta: el cambio no espera a la red. */
+    private fun precargarSiguiente() {
+        val siguiente = exo.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET && exo.isPlaying }
+            ?.let { exo.getMediaItemAt(it).mediaId }
+            ?.takeIf { it.startsWith("bookos-youtube://") }
+        if (siguiente == precargada) return
+        precargada = siguiente
+        precarga?.cancel()
+        escritor?.cancel()
+        if (siguiente == null) return
+        precarga = ambito.launch(Dispatchers.IO) {
+            // La que suena llena antes su búfer.
+            delay(8_000)
+            try {
+                val pista = app.audioYouTube.resolveDataSpec(DataSpec(Uri.parse(siguiente)))
+                if (pista.uri.scheme == "https") app.cacheAudio.precargar(pista) {
+                    ensureActive()
+                    escritor = it
+                }
+            } catch (e: IOException) {
+                Log.w("BookOS.Precarga", "No se pudo adelantar $siguiente", e)
+            }
+        }
+    }
+
+    private var reintentada: String? = null
+    private var fallosSeguidos = 0
+
+    /**
+     * Una pista que no abre no puede dejar la cola parada. A las de YouTube se
+     * les da antes una URL nueva; el tope evita recorrer la cola entera sin red.
+     */
+    private fun saltarFallida() {
+        val pista = exo.currentMediaItem ?: return
+        if (pista.mediaId.startsWith("bookos-youtube://") && reintentada != pista.mediaId) {
+            reintentada = pista.mediaId
+            app.audioYouTube.olvidar(pista.mediaId.substringAfter("://"))
+            exo.prepare()
+            return
+        }
+        if (!exo.hasNextMediaItem() || ++fallosSeguidos > MAXIMO_FALLOS) return
+        Toast.makeText(this, getString(R.string.cancion_saltada, pista.mediaMetadata.title), Toast.LENGTH_LONG).show()
+        exo.seekToNextMediaItem()
+        exo.prepare()
     }
 
     // ── Botones de la notificación y la pantalla de bloqueo ────────────────
@@ -759,6 +883,7 @@ class ServicioReproduccion : MediaSessionService() {
             val ordenes = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommand(ORDEN_FAVORITA, Bundle.EMPTY))
                 .add(SessionCommand(ORDEN_ALEATORIO, Bundle.EMPTY))
+                .add(SessionCommand(ORDEN_MOVER, Bundle.EMPTY))
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(ordenes)
@@ -774,6 +899,7 @@ class ServicioReproduccion : MediaSessionService() {
             when (customCommand.customAction) {
                 ORDEN_FAVORITA -> exo.currentMediaItem?.mediaId?.let(app.estado::alternarFavorita)
                 ORDEN_ALEATORIO -> exo.shuffleModeEnabled = !exo.shuffleModeEnabled
+                ORDEN_MOVER -> moverEnBarajado(args.getInt("desde"), args.getInt("hasta"))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -852,8 +978,12 @@ class ServicioReproduccion : MediaSessionService() {
     companion object {
         const val ORDEN_FAVORITA = "bookos.favorita"
         const val ORDEN_ALEATORIO = "bookos.aleatorio"
+        const val ORDEN_MOVER = "bookos.mover"
         private val ATRIBUTOS = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         private const val DURACION_FUNDIDO = 200L
+        private const val MAXIMO_FALLOS = 5
+        private const val BORDE_SILENCIO = 10_000L
+        private const val ANTELACION_CRUCE = 12_000L
         private const val FUNDIDO_TEMPORIZADOR = 30_000L
         // La tarjeta en vivo y la pantalla de bloqueo la pintan a todo el ancho:
         // a 512 px se veía borrosa en 1080. El sistema la encoge si no cabe.

@@ -135,10 +135,15 @@ class Interfaz(val app: BookOSApp, val reproductor: Reproductor, navegacion: Est
             return
         }
         val texto = app.resources.getQuantityString(R.plurals.canciones_anadidas, nuevas, nuevas)
+        avisarBreve(texto, 1800)
+    }
+
+    /** Para confirmar un gesto: se quita solo enseguida y no tapa el mini reproductor. */
+    fun avisarBreve(texto: String, ms: Int = 1000) {
         val accesibilidad = app.getSystemService(AccessibilityManager::class.java)
         val duracion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && accesibilidad != null) {
-            accesibilidad.getRecommendedTimeoutMillis(1800, AccessibilityManager.FLAG_CONTENT_TEXT)
-        } else if (accesibilidad?.isTouchExplorationEnabled == true) 4000 else 1800
+            accesibilidad.getRecommendedTimeoutMillis(ms, AccessibilityManager.FLAG_CONTENT_TEXT)
+        } else if (accesibilidad?.isTouchExplorationEnabled == true) 4000 else ms
         avisos.currentSnackbarData?.dismiss()
         app.ambito.launch {
             withTimeoutOrNull(duracion.toLong()) {
