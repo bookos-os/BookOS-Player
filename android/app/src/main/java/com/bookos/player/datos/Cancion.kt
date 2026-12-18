@@ -28,6 +28,8 @@ data class Cancion(
     val uri: Uri get() = uriRemota?.let(Uri::parse) ?: ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val carpeta: String get() = ruta.substringBeforeLast('/', "")
     val artistaPrincipal: String get() = artistaAlbum.ifBlank { artista }
+    /** YouTube Music sirve las portadas de canciones desde googleusercontent y las de vídeos desde i.ytimg. */
+    val esVideo: Boolean get() = miniaturaRemota?.startsWith("https://i.ytimg.com/") == true
 }
 
 data class Album(

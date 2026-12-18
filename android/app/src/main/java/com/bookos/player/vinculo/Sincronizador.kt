@@ -34,9 +34,10 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import android.net.Uri
 
 /** [tramos]: [segundo de la canción, desfase del vídeo desde ahí], como en escritorio. */
-data class Videoclip(val archivo: File, val tramos: List<Pair<Double, Double>>) {
+data class Videoclip(val uri: Uri, val tramos: List<Pair<Double, Double>>) {
     /** Dónde va el vídeo para ese punto de la canción: el desfase del último tramo ya empezado. */
     fun tiempoVideoMs(audioMs: Long): Long {
         val desfase = tramos.lastOrNull { (desde, _) -> desde * 1000 <= audioMs }?.second ?: 0.0
@@ -123,7 +124,7 @@ class Sincronizador(private val contexto: Context, private val ambito: Coroutine
                 (0 until arr.length()).map { i -> arr.getJSONArray(i).let { it.getDouble(0) to it.getDouble(1) } }
             }.getOrNull()
         }.orEmpty()
-        return Videoclip(video, tramos)
+        return Videoclip(Uri.fromFile(video), tramos)
     }
 
     /** Dónde estaría en el móvil la canción de YouTube con ese id si se copió del ordenador. */

@@ -14,6 +14,9 @@ import com.bookos.player.vinculo.Videoclip
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,21 +67,91 @@ class DescargasYouTube(private val contexto: Context, private val ambito: Corout
         return EXTENSIONES.asSequence().map { File(carpeta, "$id.$it") }.firstOrNull { it.isFile && it.length() > 0 }
     }
 
+    /**
+     * No espera a la descarga: si el videoclip no está guardado devuelve su URL
+     * para verlo ya, y lo guarda por detrás para la próxima vez.
+     */
     suspend fun prepararVideoclip(id: String): Videoclip? = withContext(Dispatchers.IO) {
-        descargaVideo.withLock {
-            contexto.app.sincronizador.videoclipCopiado(id)?.let { return@withLock it }
-            val destino = File(carpetaVideo, "$id.mp4")
-            if (destino.isFile && destino.length() > 0) return@withLock Videoclip(destino, emptyList())
-            val uri = contexto.app.audioYouTube.fuenteVideo(id) ?: return@withLock null
+        contexto.app.sincronizador.videoclipCopiado(id)?.let { return@withContext it }
+        val destino = File(carpetaVideo, "$id.mp4")
+        if (destino.isFile && destino.length() > 0) return@withContext Videoclip(Uri.fromFile(destino), emptyList())
+        var uri = contexto.app.audioYouTube.fuenteVideo(id)?.uri ?: return@withContext null
+        // YouTube rechaza con 403 algunas URL recién firmadas (pasó en 1 de cada
+        // 3 pruebas): se comprueba con dos bytes antes de dársela al reproductor.
+        if (!responde(uri)) uri = contexto.app.audioYouTube.fuenteVideo(id, nueva = true)?.uri ?: return@withContext null
+        guardarVideoclip(uri, destino)
+        Videoclip(uri, emptyList())
+    }
+
+    /**
+     * Dónde va cada tramo de la canción dentro del videoclip. El oficial lleva
+     * intro y escenas que la canción no tiene, y sin esto se ve desfasado. Tarda
+     * más que abrir el vídeo, así que se pide aparte y se guarda junto a él.
+     */
+    suspend fun mapaVideoclip(id: String): List<Pair<Double, Double>> = withContext(Dispatchers.IO) {
+        val guardado = File(carpetaVideo, "$id.tramos.json")
+        if (guardado.isFile) {
+            val a = JSONArray(guardado.readText())
+            return@withContext List(a.length()) { i -> a.getJSONArray(i).let { it.getDouble(0) to it.getDouble(1) } }
+        }
+        val fuente = contexto.app.audioYouTube.fuenteVideo(id) ?: return@withContext emptyList()
+        val tramos = fuente.referencia?.let { referencia ->
+            val cancion = audioGuardado(id) ?: return@withContext emptyList()
             carpetaVideo.mkdirs()
-            val temporal = File(carpetaVideo, "$id.parcial")
+            val temporal = File.createTempFile(id, ".referencia", carpetaVideo)
             try {
-                transferirAudioYouTube(uri, temporal, {}, { _, _ -> }, medio = "vídeo")
-                coroutineContext.ensureActive()
-                if (!temporal.renameTo(destino)) throw IOException("No se pudo guardar el videoclip")
-                Videoclip(destino, emptyList())
+                try {
+                    bajarVideo(referencia, temporal)
+                } catch (e: IOException) {
+                    // El mismo 403 ocasional que con el vídeo.
+                    bajarVideo(contexto.app.audioYouTube.fuenteVideo(id, nueva = true)?.referencia ?: throw e, temporal)
+                }
+                coroutineScope {
+                    val suya = async(Dispatchers.Default) { ataques(contexto, Uri.fromFile(temporal)) }
+                    alinear(ataques(contexto, cancion), suya.await())
+                }
             } finally {
                 temporal.delete()
+            }
+        }.orEmpty()
+        carpetaVideo.mkdirs()
+        guardado.writeText(JSONArray(tramos.map { JSONArray(listOf(it.first, it.second)) }).toString())
+        tramos
+    }
+
+    /** La canción tal como suena: la descarga del móvil o la copiada del ordenador. */
+    private fun audioGuardado(id: String): Uri? {
+        val biblioteca = (contexto.app.biblioteca.flujo.value as? com.bookos.player.datos.EstadoBiblioteca.Lista)?.porRuta.orEmpty()
+        return archivo(id)?.let(Uri::fromFile)
+            ?: contexto.app.sincronizador.rutasPosibles(id).firstNotNullOfOrNull(biblioteca::get)?.uri
+    }
+
+    private fun responde(uri: Uri): Boolean {
+        val con = URL(uri.toString()).openConnection() as HttpURLConnection
+        return try {
+            con.connectTimeout = 15_000
+            con.readTimeout = 20_000
+            con.setRequestProperty("Range", "bytes=0-1")
+            con.responseCode == HttpURLConnection.HTTP_PARTIAL
+        } finally {
+            con.disconnect()
+        }
+    }
+
+    private fun guardarVideoclip(uri: Uri, destino: File) {
+        ambito.launch(Dispatchers.IO) {
+            descargaVideo.withLock {
+                if (destino.isFile && destino.length() > 0) return@withLock
+                val temporal = File(carpetaVideo, "${destino.nameWithoutExtension}.parcial")
+                try {
+                    carpetaVideo.mkdirs()
+                    bajarVideo(uri, temporal)
+                    if (!temporal.renameTo(destino)) throw IOException("No se pudo guardar el videoclip")
+                } catch (e: IOException) {
+                    android.util.Log.w("BookOS.Video", "El videoclip no quedó guardado", e)
+                } finally {
+                    temporal.delete()
+                }
             }
         }
     }
@@ -396,4 +469,54 @@ internal suspend fun transferirAudioYouTube(
         } while (bytes < total)
     }
     progreso(bytes, if (total > 0) total else bytes)
+}
+
+/**
+ * El videoclip en bloques de 1 MB (más grandes, YouTube los frena) pedidos a la
+ * vez, uno por núcleo. Sin tamaño en la URL no hay forma de repartirlos.
+ */
+private suspend fun bajarVideo(uri: Uri, temporal: File) {
+    val total = uri.getQueryParameter("clen")?.toLongOrNull()?.takeIf { it > 0 }
+        ?: return transferirAudioYouTube(uri, temporal, {}, { _, _ -> }, medio = "vídeo")
+    val bloque = 1024 * 1024L
+    val bloques = (total + bloque - 1) / bloque
+    val siguiente = java.util.concurrent.atomic.AtomicLong()
+    java.io.RandomAccessFile(temporal, "rw").use { archivo ->
+        archivo.setLength(total)
+        val canal = archivo.channel
+        coroutineScope {
+            List(Runtime.getRuntime().availableProcessors()) {
+                async(Dispatchers.IO) {
+                    val bufer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = siguiente.getAndIncrement()
+                        if (n >= bloques) break
+                        var posicion = n * bloque
+                        val fin = minOf(posicion + bloque, total) - 1
+                        val con = URL(uri.toString()).openConnection() as HttpURLConnection
+                        try {
+                            con.connectTimeout = 15_000
+                            con.readTimeout = 20_000
+                            con.setRequestProperty("Range", "bytes=$posicion-$fin")
+                            con.setRequestProperty("Accept-Encoding", "identity")
+                            if (con.responseCode != HttpURLConnection.HTTP_PARTIAL) throw IOException("YouTube respondió ${con.responseCode}")
+                            con.inputStream.use { entrada ->
+                                while (true) {
+                                    ensureActive()
+                                    val leidos = entrada.read(bufer)
+                                    if (leidos < 0) break
+                                    if (posicion + leidos > fin + 1) throw IOException("El rango de vídeo contiene datos de más")
+                                    val trozo = java.nio.ByteBuffer.wrap(bufer, 0, leidos)
+                                    while (trozo.hasRemaining()) posicion += canal.write(trozo, posicion)
+                                }
+                            }
+                            if (posicion != fin + 1) throw IOException("La descarga de vídeo llegó incompleta")
+                        } finally {
+                            con.disconnect()
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+    }
 }

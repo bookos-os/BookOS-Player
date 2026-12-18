@@ -90,5 +90,13 @@
         <receiver
             android:name=".actualizacion.ReceptorInstalacion"
             android:exported="false" />
+        <!-- Para pasar la imagen del resumen a la app con la que se comparte. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.compartir"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rutas_compartir" />
+        </provider>
     </application>
 </manifest>

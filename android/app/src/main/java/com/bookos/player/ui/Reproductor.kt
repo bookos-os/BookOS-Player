@@ -125,7 +125,8 @@ class Reproductor(private val contexto: Context) {
         contexto.app.estado.registrarRemotas(canciones)
         con { c ->
             // El servicio rehace el barajado con la primera canción en cabeza.
-            c.shuffleModeEnabled = aleatorio
+            // El aleatorio solo lo quita su botón: «Reproducir» y tocar una canción lo respetan.
+            if (aleatorio) c.shuffleModeEnabled = true
             c.setMediaItems(canciones.map { it.aMediaItem() }, if (aleatorio) canciones.indices.random() else desde, 0)
             c.prepare()
             c.play()

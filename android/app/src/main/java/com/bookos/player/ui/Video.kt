@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.bookos.player.ui
 
 import android.net.Uri
@@ -44,6 +46,10 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.bookos.player.R
 import com.bookos.player.vinculo.Videoclip
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import android.util.Log
@@ -59,8 +65,50 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.media3.common.PlaybackException
 import com.bookos.player.datos.Cancion
 
+/**
+ * googlevideo frena la petición de un archivo entero (598 KB en 20,5 s) pero no
+ * las de 1 MB (382 ms): ExoPlayer cree leer seguido y por debajo van bloques.
+ */
+private class FuentePorBloques(private val origen: DataSource) : DataSource by origen {
+    private var pedido: DataSpec? = null
+    private var posicion = 0L
+    private var fin = 0L
+
+    override fun open(dataSpec: DataSpec): Long {
+        // Sin tamaño en la URL no se sabe dónde acaba el último bloque.
+        val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull() ?: return origen.open(dataSpec)
+        pedido = dataSpec
+        posicion = dataSpec.position
+        fin = if (dataSpec.length == C.LENGTH_UNSET.toLong()) total else posicion + dataSpec.length
+        abrirBloque(dataSpec)
+        return fin - dataSpec.position
+    }
+
+    private fun abrirBloque(spec: DataSpec) {
+        origen.open(spec.buildUpon().setPosition(posicion).setLength(minOf(1024 * 1024L, fin - posicion)).build())
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val spec = pedido ?: return origen.read(buffer, offset, length)
+        if (posicion >= fin) return C.RESULT_END_OF_INPUT
+        var leidos = origen.read(buffer, offset, length)
+        if (leidos == C.RESULT_END_OF_INPUT) {
+            origen.close()
+            abrirBloque(spec)
+            leidos = origen.read(buffer, offset, length)
+        }
+        if (leidos > 0) posicion += leidos
+        return leidos
+    }
+
+    override fun close() {
+        pedido = null
+        origen.close()
+    }
+}
+
 /** El reproductor del videoclip, mudo y a remolque de la canción; [proporcion] se conoce al cargar el vídeo. */
-class VideoSincronizado(val exo: ExoPlayer) {
+class VideoSincronizado(val exo: ExoPlayer, val remoto: Boolean) {
     var proporcion by mutableFloatStateOf(16f / 9f)
     var fallo by mutableStateOf(false)
 }
@@ -71,17 +119,22 @@ class VideoSincronizado(val exo: ExoPlayer) {
  * la selección de pistas, así ni se decodifica ni pide el foco de audio.
  */
 @Composable
-fun rememberVideo(clip: Videoclip, reproduciendo: Boolean): VideoSincronizado {
+fun rememberVideo(clip: Videoclip, reproduciendo: Boolean, tramos: List<Pair<Double, Double>>): VideoSincronizado {
     val contexto = LocalContext.current
     val rep = LocalInterfaz.current.reproductor
     val video = remember(clip) {
-        val exo = ExoPlayer.Builder(contexto).build().apply {
+        val remoto = clip.uri.scheme != "file"
+        val constructor = ExoPlayer.Builder(contexto)
+        if (remoto) constructor.setMediaSourceFactory(
+            DefaultMediaSourceFactory(DataSource.Factory { FuentePorBloques(DefaultHttpDataSource.Factory().createDataSource()) }),
+        )
+        val exo = constructor.build().apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_OFF
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(clip.archivo)))
+            setMediaItem(MediaItem.fromUri(clip.uri))
             prepare()
         }
-        VideoSincronizado(exo)
+        VideoSincronizado(exo, remoto)
     }
     DisposableEffect(video) {
         val oyente = object : Player.Listener {
@@ -92,7 +145,7 @@ fun rememberVideo(clip: Videoclip, reproduciendo: Boolean): VideoSincronizado {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Log.w("BookOS.Video", "Videoclip ilegible: ${clip.archivo.name}", error)
+                Log.w("BookOS.Video", "Videoclip ilegible: ${clip.uri.lastPathSegment}", error)
                 video.fallo = true
             }
         }
@@ -100,6 +153,7 @@ fun rememberVideo(clip: Videoclip, reproduciendo: Boolean): VideoSincronizado {
         onDispose { video.exo.removeListener(oyente) }
     }
     val sonando by rememberUpdatedState(reproduciendo)
+    val alineado by rememberUpdatedState(clip.copy(tramos = tramos))
     val ciclo = LocalLifecycleOwner.current.lifecycle
     // Se libera aquí y no en un DisposableEffect: al salir de la composición
     // Compose suelta los efectos antes de que esta corrutina cancelada llegue a
@@ -110,7 +164,7 @@ fun rememberVideo(clip: Videoclip, reproduciendo: Boolean): VideoSincronizado {
                 try {
                     while (true) {
                         val exo = video.exo
-                        val objetivo = clip.tiempoVideoMs(rep.posicionMs)
+                        val objetivo = alineado.tiempoVideoMs(rep.posicionMs)
                         val duracion = exo.duration
                         val acabado = duracion != C.TIME_UNSET && objetivo >= duracion
                         // Mismo margen que escritorio (0,35 s): buscar a cada pequeño
@@ -179,7 +233,7 @@ fun PanelVideo(video: VideoSincronizado, c: Cancion, modifier: Modifier = Modifi
             Caratula(c.albumId, c.id, Modifier.fillMaxWidth(0.6f).aspectRatio(1f), LADO_GRANDE, RoundedCornerShape(32.dp))
             Spacer(Modifier.height(16.dp))
             Text(
-                stringResource(R.string.video_no_compatible),
+                stringResource(if (video.remoto) R.string.videoclip_error_descarga else R.string.video_no_compatible),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

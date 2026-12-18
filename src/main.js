@@ -187,6 +187,7 @@ const TRADUCCIONES = {
     downloadsDone: 'Descargada', downloadsFailed: 'No se pudo descargar',
     downloadsSummary: (activas, cola, terminadas, fallidas) => `${activas} en curso · ${cola} en cola · ${terminadas} completadas${fallidas ? ` · ${fallidas} con error` : ''}`,
     settingsPlayback: 'Reproducción', settingsLibrary: 'Biblioteca', artistPhotos: 'Fotos de artistas en línea',
+    discord: 'Discord Rich Presence', discordHelp: 'Muestra en Discord lo que suena. Pega el ID de tu aplicación (discord.com/developers); vacío lo desactiva.',
     explicitBadge: 'Marcar contenido explícito', explicitBadgeHelp: 'Muestra una E junto a las canciones que YouTube Music marca como explícitas.', explicit: 'Explícita',
     settingsYoutubeHelp: 'Cuenta, sincronización y descargas', settingsPlaybackHelp: 'Volumen, fundidos y cola',
     settingsLibraryHelp: 'Carpetas y fotos de artistas',
@@ -372,6 +373,7 @@ const TRADUCCIONES = {
     downloadsDone: 'Downloaded', downloadsFailed: 'Couldn’t download',
     downloadsSummary: (active, queued, done, failed) => `${active} in progress · ${queued} queued · ${done} completed${failed ? ` · ${failed} failed` : ''}`,
     settingsPlayback: 'Playback', settingsLibrary: 'Library', artistPhotos: 'Online artist photos',
+    discord: 'Discord Rich Presence', discordHelp: 'Shows what is playing on Discord. Paste your application ID (discord.com/developers); leave empty to disable.',
     explicitBadge: 'Mark explicit content', explicitBadgeHelp: 'Shows an E next to songs YouTube Music marks as explicit.', explicit: 'Explicit',
     settingsYoutubeHelp: 'Account, sync and downloads', settingsPlaybackHelp: 'Volume, fades and queue',
     settingsLibraryHelp: 'Folders and artist photos',
@@ -446,7 +448,7 @@ let state = {
   imported_tracks: [],
   added_at: {}, played_at: {}, replay_gain: false, playback_position: 0,
   replay_gain_mode: 'track', replay_preamp: 0, queue_end: 'stop', autoplay_start: false, fade_pause: false,
-  youtube_sync: true, youtube_auto_download: false, youtube_quality: 'original', online_artist_art: true, explicit_badge: true,
+  youtube_sync: true, youtube_auto_download: false, youtube_quality: 'original', online_artist_art: true, explicit_badge: true, discord_app_id: '',
 };
 
 // Personalización de listas. El estado se guarda como JSON sin esquema
@@ -769,7 +771,7 @@ function flushState() {
 async function loadState() {
   const s = await invoke('load_state').catch(() => ({}));
   ['theme', 'playlists', 'music_folders', 'volume', 'crossfade', 'shuffle', 'repeat', 'favorites', 'history', 'imported_tracks',
-    'added_at', 'played_at', 'replay_gain', 'replay_gain_mode', 'replay_preamp', 'queue_end', 'autoplay_start', 'fade_pause', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'online_artist_art', 'explicit_badge'].forEach(k => {
+    'added_at', 'played_at', 'replay_gain', 'replay_gain_mode', 'replay_preamp', 'queue_end', 'autoplay_start', 'fade_pause', 'youtube_sync', 'youtube_auto_download', 'youtube_quality', 'online_artist_art', 'explicit_badge', 'discord_app_id'].forEach(k => {
     if (s[k] !== undefined) state[k] = s[k];
   });
   // Migración de listas creadas antes de la personalización
@@ -1753,8 +1755,8 @@ function showPlaylistView(id) {
     if (!tracks.length) return;
     const primera = tracks[aleatorio ? Math.floor(Math.random() * tracks.length) : 0];
     if (primera.path) {
-      state.shuffle = aleatorio;
-      syncShuffleRepeatUI();
+      // El aleatorio solo lo quita su botón: «Reproducir» lo respeta.
+      if (aleatorio) { state.shuffle = true; syncShuffleRepeatUI(); }
       playTracklist(reproducibles, reproducibles.indexOf(primera));
     } else {
       reproducirDesdeYoutube(primera, pl, aleatorio);
@@ -3884,6 +3886,12 @@ $('youtubeTransfersBtn').addEventListener('click', () => {
   showView('downloads');
 });
 $('openDownloadsBtn').addEventListener('click', () => showView('downloads'));
+$('discordAppId').addEventListener('change', evento => {
+  state.discord_app_id = evento.target.value.replace(/\D/g, '');
+  evento.target.value = state.discord_app_id;
+  saveState();
+  window.bookosMprisPublish?.();
+});
 $('artistPhotosToggle').addEventListener('change', evento => {
   state.online_artist_art = evento.target.checked;
   saveState();
@@ -4579,6 +4587,7 @@ function applyTranslations() {
     storageArtwork: 'storageArtwork', storageLyrics: 'storageLyrics', storageOther: 'storageOther', storageCache: 'storageCache',
     settingsYoutubeHelp: 'settingsYoutubeHelp', settingsPlaybackHelp: 'settingsPlaybackHelp', settingsLibraryHelp: 'settingsLibraryHelp',
     artistPhotosLabel: 'artistPhotos', artistPhotosHelp: 'artistPhotosHelp',
+    discordLabel: 'discord', discordHelp: 'discordHelp',
     explicitLabel: 'explicitBadge', explicitHelp: 'explicitBadgeHelp',
     smartRecentLabel: 'smartRecent', smartUnplayedLabel: 'smartUnplayed',
     smartTopMonthLabel: 'smartTopMonth', homeStatsLabel: 'homeStats', clearSmartBtn: 'clearFilter',
@@ -4712,6 +4721,7 @@ async function init() {
   $('autoplayStartToggle').checked = state.autoplay_start;
   $('fadePauseToggle').checked = state.fade_pause;
   $('artistPhotosToggle').checked = state.online_artist_art;
+  $('discordAppId').value = state.discord_app_id;
   $('explicitToggle').checked = state.explicit_badge;
   aplicarMarcaExplicita();
   paintCrossfade();

@@ -151,6 +151,8 @@ fun PantallaEstadisticas() = ConBiblioteca { bib ->
     var periodo by rememberSaveable { mutableStateOf(Periodo.MES) }
     val resumen = remember(bib, version, periodo) { ui.app.estadisticas.resumen(periodo, bib.porRuta) }
     val numero = remember { NumberFormat.getInstance() }
+    var verResumen by rememberSaveable { mutableStateOf(false) }
+    if (verResumen && resumen != null) TuResumen(resumen, periodo) { verResumen = false }
 
     PantallaBase(titulo = stringResource(R.string.estadisticas)) { relleno ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding() + 24.dp)) {
@@ -213,7 +215,12 @@ fun PantallaEstadisticas() = ConBiblioteca { bib ->
                                 )
                                 Spacer(Modifier.height(16.dp))
                                 val reproducibles = resumen.canciones.mapNotNull { it.enBiblioteca }
-                                Button(onClick = { ui.reproductor.reproducir(reproducibles.take(50)) }, enabled = reproducibles.isNotEmpty()) {
+                                Button(onClick = { verResumen = true }) {
+                                    Icono(R.drawable.ic_bar_chart, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.ver_resumen))
+                                }
+                                androidx.compose.material3.OutlinedButton(onClick = { ui.reproductor.reproducir(reproducibles.take(50)) }, enabled = reproducibles.isNotEmpty()) {
                                     Icono(R.drawable.ic_play_arrow_relleno, null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.reproducir_resumen))

@@ -397,4 +397,12 @@
         <item quantity="many">%1$d canciones quitadas de la lista</item>
         <item quantity="other">%1$d canciones quitadas de la lista</item>
     </plurals>
+    <string name="ver_resumen">Ver tu resumen</string>
+    <string name="tu_resumen">Tu resumen</string>
+    <string name="tu_cancion">Tu canción número uno</string>
+    <string name="ultimos_siete_dias">Últimos 7 días</string>
+    <string name="guardar_imagen">Guardar</string>
+    <string name="compartir">Compartir</string>
+    <string name="imagen_guardada">Imagen guardada</string>
+    <string name="imagen_no_guardada">No se pudo guardar la imagen</string>
 </resources>

@@ -21,6 +21,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
  * Carátulas en miniatura con una caché acotada en bytes.
@@ -237,7 +238,26 @@ class Caratulas(private val contexto: Context) {
         opciones.inSampleSize = muestra
         // RGB_565 a mitad de memoria: una portada no tiene transparencia.
         opciones.inPreferredConfig = Bitmap.Config.RGB_565
-        return decodificar(opciones)
+        return decodificar(opciones)?.let(::sinFranjas)
+    }
+
+    /**
+     * Las miniaturas «hq» de YouTube son 4:3 con el vídeo 16:9 dentro y franjas
+     * negras arriba y abajo, que salían en la notificación, a pantalla completa
+     * y como bandas oscuras en el fondo difuminado. Solo se quitan si de verdad
+     * son negras: un vídeo 4:3 se queda entero.
+     */
+    private fun sinFranjas(imagen: Bitmap): Bitmap {
+        if (abs(imagen.width * 3 - imagen.height * 4) > 4) return imagen
+        val franja = imagen.height / 8
+        // Un par de píxeles de margen: el JPEG ensucia el borde de la franja.
+        val negra = listOf(2, franja - 4, imagen.height - franja + 3, imagen.height - 3).all { y ->
+            (0 until imagen.width step 8).all { x ->
+                val p = imagen.getPixel(x, y)
+                maxOf(android.graphics.Color.red(p), android.graphics.Color.green(p), android.graphics.Color.blue(p)) <= 28
+            }
+        }
+        return if (negra) Bitmap.createBitmap(imagen, 0, franja, imagen.width, imagen.height - 2 * franja) else imagen
     }
 }
 

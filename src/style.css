@@ -828,6 +828,17 @@ body {
 
 .tr-cover { object-fit: cover; }
 
+/* Los vídeos, en 16:9; las canciones, cuadradas. */
+.tr[data-tipo-youtube="video"] :is(.tr-cover, .tr-cover-ph) {
+  width: calc(var(--tr-cover-size) * 16 / 9);
+}
+
+/* Si la tabla mezcla ambos, la cuadrada se centra en el hueco ancho para que
+   los títulos no bailen de fila a fila. */
+.track-table:not([data-view="grid"]):has(.tr[data-tipo-youtube="video"]) .tr:not([data-tipo-youtube="video"]) :is(.tr-cover, .tr-cover-ph) {
+  margin-inline: calc(var(--tr-cover-size) * 7 / 18);
+}
+
 .tr-cover-ph {
   display: flex;
   align-items: center;
@@ -3866,6 +3877,13 @@ button.artist-card {
   aspect-ratio: 1;
   border-radius: 14px;
 }
+/* El margen es un porcentaje del ancho: la tarjeta conserva la altura del cuadrado. */
+.track-table[data-view="grid"] .tr[data-tipo-youtube="video"] :is(.tr-cover, .tr-cover-ph) {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-block: calc(100% * 7 / 32);
+}
+
 .track-table[data-view="grid"] .tr-title {
   white-space: normal;
   overflow-wrap: anywhere;

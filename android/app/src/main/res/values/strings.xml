@@ -385,4 +385,12 @@
         <item quantity="one">%1$d song removed from playlist</item>
         <item quantity="other">%1$d songs removed from playlist</item>
     </plurals>
+    <string name="ver_resumen">See your recap</string>
+    <string name="tu_resumen">Your recap</string>
+    <string name="tu_cancion">Your number one song</string>
+    <string name="ultimos_siete_dias">Last 7 days</string>
+    <string name="guardar_imagen">Save</string>
+    <string name="compartir">Share</string>
+    <string name="imagen_guardada">Image saved</string>
+    <string name="imagen_no_guardada">Couldn’t save the image</string>
 </resources>

@@ -806,6 +806,7 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
             }
         },
     ) { relleno ->
+        val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
         LazyColumn(Modifier.fillMaxSize(), state = desplazamientoLista, contentPadding = relleno) {
             if (buscar) stickyHeader(key = "buscar") {
                 Surface { CampoBusquedaLista(consulta) { consulta = it } }
@@ -837,6 +838,7 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
             itemsIndexed(canciones, key = { _, c -> c.ruta }) { i, c ->
                 FilaCancion(
                     c, c.ruta == actual.ruta, { ui.reproductor.reproducir(canciones, i) },
+                    huecoVideo = hayVideos,
                     extras = listOf(AccionMenu(R.drawable.ic_playlist_remove, quitar) {
                         ui.quitarDeLista(id, setOf(c.ruta))
                     }),

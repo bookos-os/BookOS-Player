@@ -87,6 +87,8 @@
       loop_status: REPEAT_TO_LOOP[state.repeat] || 'None',
       queue,
       index: idx,
+      discord_app_id: state.discord_app_id,
+      discord_art: state.queue?.[idx]?.artwork || '',
     };
   }
 

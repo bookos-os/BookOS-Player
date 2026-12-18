@@ -789,6 +789,13 @@
                 <input type="checkbox" class="replay-gain-toggle" id="artistPhotosToggle" role="switch" aria-labelledby="artistPhotosLabel" aria-describedby="artistPhotosHelp">
               </div>
               <div class="settings-row">
+                <label class="sr-label" for="discordAppId">
+                  <span class="sr-title" id="discordLabel">Discord Rich Presence</span>
+                  <span class="sr-sub" id="discordHelp">Muestra en Discord lo que suena. Pega el ID de tu aplicación (discord.com/developers); vacío lo desactiva.</span>
+                </label>
+                <input class="settings-input" id="discordAppId" type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="discordHelp">
+              </div>
+              <div class="settings-row">
                 <label class="sr-label" for="explicitToggle">
                   <span class="sr-title" id="explicitLabel">Marcar contenido explícito</span>
                   <span class="sr-sub" id="explicitHelp">Muestra una E junto a las canciones que YouTube Music marca como explícitas.</span>

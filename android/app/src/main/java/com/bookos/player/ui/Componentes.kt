@@ -249,6 +249,8 @@ fun FilaCancion(
     seleccionMultiple: Boolean = true,
     // En la cola la fila ya se desliza para quitarla: dos gestos horizontales chocarían.
     deslizarSiguiente: Boolean = true,
+    // En una lista con vídeos todas las filas reservan su ancho, para que los títulos queden alineados.
+    huecoVideo: Boolean = c.esVideo,
 ) {
     val ui = LocalInterfaz.current
     val teclado = LocalSoftwareKeyboardController.current
@@ -330,7 +332,9 @@ fun FilaCancion(
                 color = if (activa) colores.primary else colores.onSurfaceVariant,
             )
         } else {
-            Caratula(c, Modifier.size(48.dp))
+            Box(Modifier.width(if (huecoVideo) 80.dp else 48.dp), contentAlignment = Alignment.Center) {
+                Caratula(c, if (c.esVideo) Modifier.size(80.dp, 45.dp) else Modifier.size(48.dp))
+            }
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {

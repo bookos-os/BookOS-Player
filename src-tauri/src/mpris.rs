@@ -182,6 +182,12 @@ pub struct PlayerState {
     pub queue: Vec<Track>,
     #[serde(default)]
     pub index: i32,
+    /// Vacío: sin Rich Presence.
+    #[serde(default)]
+    pub discord_app_id: String,
+    /// Portada https de la actual; Discord no puede leer las locales.
+    #[serde(default)]
+    pub discord_art: String,
 }
 
 impl PlayerState {

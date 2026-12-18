@@ -5,6 +5,7 @@ mod bookos_activity;
 mod youtube;
 mod vinculo;
 mod audio_output;
+mod discord;
 
 use std::fs;
 use std::path::PathBuf;
@@ -1008,6 +1009,7 @@ static MPRIS: OnceLock<mpris::Mpris> = OnceLock::new();
 /// El front empuja aquí su estado en cada cambio de pista, cola o ajuste.
 #[tauri::command]
 async fn mpris_publish(mut state: mpris::PlayerState) -> Result<(), String> {
+    discord::publicar(&state);
     let Some(m) = MPRIS.get() else { return Ok(()) };
     state.cache_artwork()?;
     if let Some(t) = usize::try_from(state.index).ok().and_then(|i| state.queue.get_mut(i)) {

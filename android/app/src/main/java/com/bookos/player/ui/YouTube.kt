@@ -173,6 +173,7 @@ fun PantallaListaYouTube(id: String, titulo: String) {
                 stringResource(if (pendientes) R.string.descargar_lista else R.string.sin_conexion))
         }
     }) { relleno ->
+        val hayVideos = remember(canciones) { canciones.any { it.esVideo } }
         when (carga) {
             Carga.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Cargando() }
             is Carga.Fallo -> EstadoVacio(
@@ -187,7 +188,7 @@ fun PantallaListaYouTube(id: String, titulo: String) {
                 if (buscar && canciones.isEmpty()) item { EstadoVacio(R.drawable.ic_search, stringResource(R.string.listas_sin_resultados)) }
                 if (!buscar) item { BotonesReproducir(canciones, Modifier.padding(16.dp)) }
                 itemsIndexed(canciones, key = { i, c -> "$i:${c.ruta}" }) { i, c ->
-                    FilaCancion(c, activa = c.ruta == actual.ruta, alPulsar = { ui.reproductor.reproducir(canciones, i) })
+                    FilaCancion(c, activa = c.ruta == actual.ruta, alPulsar = { ui.reproductor.reproducir(canciones, i) }, huecoVideo = hayVideos)
                 }
             }
         }

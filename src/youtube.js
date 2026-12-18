@@ -428,7 +428,7 @@ async function reproducirDesdeYoutube(entrada, lista, aleatorio = state.shuffle)
     const cola = lista.youtube.entries.map(fila => porRuta.get(fila.path)).filter(Boolean);
     const indice = cola.findIndex(fila => fila.path === pista.path);
     if (indice >= 0) {
-      state.shuffle = aleatorio;
+      if (aleatorio) state.shuffle = true;
       syncShuffleRepeatUI();
       playTracklist(cola, indice);
     }

@@ -72,8 +72,14 @@ class AudioYouTube(private val contexto: Context) : ResolvingDataSource.Resolver
         return Fuente(Uri.parse(pista.content), formato.suffix, System.currentTimeMillis()).also { cache.put(id, it) }
     }
 
-    fun fuenteVideo(id: String): Uri? {
+    /** [referencia] es el audio del videoclip cuando no es la propia pista y hay que alinearlos. */
+    data class FuenteVideo(val uri: Uri, val referencia: Uri?, val creadoMs: Long)
+    private val cacheVideo = LruCache<String, FuenteVideo>(8)
+
+    /** [nueva] descarta la guardada: es para cuando YouTube la rechaza. */
+    fun fuenteVideo(id: String, nueva: Boolean = false): FuenteVideo? {
         require(ID_VIDEO.matches(id))
+        if (!nueva) cacheVideo.get(id)?.takeIf { System.currentTimeMillis() - it.creadoMs < 30 * 60_000 }?.let { return it }
         try {
             val original = StreamInfo.getInfo("https://www.youtube.com/watch?v=$id")
             val clip = if (original.esPistaDeAlbum()) {
@@ -86,7 +92,10 @@ class AudioYouTube(private val contexto: Context) : ResolvingDataSource.Resolver
                     it.height in 1..720 && it.format == MediaFormat.MPEG_4 && it.codec.orEmpty().startsWith("avc1") }
                 .maxWithOrNull(compareBy({ it.height }, { it.isVideoOnly() }, { it.bitrate }))
                 ?: return null
-            return Uri.parse(pista.content)
+            val referencia = if (clip === original) null else clip.audioStreams
+                .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.format == MediaFormat.M4A }
+                .minByOrNull { it.averageBitrate }?.let { Uri.parse(it.content) }
+            return FuenteVideo(Uri.parse(pista.content), referencia, System.currentTimeMillis()).also { cacheVideo.put(id, it) }
         } catch (e: ExtractionException) {
             throw IOException("No se pudo obtener el videoclip de YouTube", e)
         }

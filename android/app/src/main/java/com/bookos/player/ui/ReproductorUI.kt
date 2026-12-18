@@ -373,7 +373,19 @@ fun ReproductorCompleto() {
         }
     }
     val clip = (cargaVideo as? CargaVideoclip.Listo)?.clip
-    val video = clip?.takeIf { enVideo && vista == Vista.PORTADA }?.let { rememberVideo(it, estado.reproduciendo) }
+    // El mapa llega después que el vídeo: se ve ya y se recoloca al tenerlo. Los
+    // copiados del ordenador traen el suyo.
+    var tramos by remember(clip) { mutableStateOf(clip?.tramos.orEmpty()) }
+    LaunchedEffect(clip) {
+        if (clip == null || clip.tramos.isNotEmpty() || idVideo == null) return@LaunchedEffect
+        if (ui.app.sincronizador.videoclipCopiado(idVideo) != null) return@LaunchedEffect
+        try {
+            tramos = ui.app.descargasYouTube.mapaVideoclip(idVideo)
+        } catch (e: IOException) {
+            android.util.Log.w("BookOS.Video", "El videoclip se ve sin alinear", e)
+        }
+    }
+    val video = clip?.takeIf { enVideo && vista == Vista.PORTADA }?.let { rememberVideo(it, estado.reproduciendo, tramos) }
     BackHandler(vista != Vista.PORTADA) { vista = Vista.PORTADA }
     BarraEstadoOculta(ui.reproductorAbierto)
 
@@ -545,8 +557,9 @@ fun ReproductorCompleto() {
                     Box(Modifier.fillMaxSize()) {
                         if (v == Vista.PORTADA && c != null && !enVideo) {
                             CaratulaPaginada(c, sangre = !horizontal, Modifier.fillMaxSize())
-                            // El asa necesita contraste también sobre las carátulas claras.
-                            if (!horizontal) Box(
+                            // El asa necesita contraste también sobre las carátulas claras;
+                            // sin imagen debajo, el velo era una banda gris.
+                            if (!horizontal && rememberProporcionApaisada(c) == null) Box(
                                 Modifier.fillMaxWidth().height(96.dp)
                                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent))),
                             )
@@ -734,11 +747,23 @@ private fun CaratulaPaginada(c: Cancion, sangre: Boolean, modifier: Modifier) {
         ) {
             listOf(-1 to anterior, 0 to c, 1 to siguiente).forEach { (k, cancion) ->
                 if (cancion != null) key(k) {
-                    Caratula(
+                    val proporcion = rememberProporcionApaisada(cancion)
+                    val movida = Modifier.graphicsLayer { translationX = arrastre + k * paso }
+                    val compartida = if (k == 0) Modifier.caratulaCompartida() else Modifier
+                    // Una portada de vídeo a sangre perdía más de la mitad por
+                    // los lados: se enseña entera, como el panel del vídeo.
+                    if (sangre && proporcion != null) Box(movida.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Caratula(
+                            cancion,
+                            Modifier.padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxWidth().aspectRatio(proporcion).then(compartida),
+                            LADO_COMPLETO,
+                            RoundedCornerShape(32.dp),
+                        )
+                    } else Caratula(
                         cancion,
                         (if (sangre) Modifier.fillMaxSize() else Modifier.size(lado))
-                            .graphicsLayer { translationX = arrastre + k * paso }
-                            .then(if (k == 0) Modifier.caratulaCompartida() else Modifier)
+                            .then(movida)
+                            .then(compartida)
                             .then(if (sangre) Modifier.fundidoInferior() else Modifier),
                         if (sangre) LADO_COMPLETO else LADO_GRANDE,
                         forma,
@@ -747,6 +772,19 @@ private fun CaratulaPaginada(c: Cancion, sangre: Boolean, modifier: Modifier) {
             }
         }
     }
+}
+
+/**
+ * Ancho entre alto si la portada es apaisada (un vídeo), o null. Mientras no
+ * llega la imagen se supone 16:9 para los que vienen de un vídeo.
+ */
+@Composable
+private fun rememberProporcionApaisada(c: Cancion): Float? {
+    val caratulas = LocalInterfaz.current.app.caratulas
+    val proporcion by produceState(if (c.esVideo) 16f / 9f else null, c.ruta) {
+        caratulas.cargar(c, LADO_GRANDE)?.let { value = (it.width.toFloat() / it.height).takeIf { r -> r > 1.2f } }
+    }
+    return proporcion
 }
 
 /** Estrella y «⋯»: botones tonales de M3 sobre el fondo teñido, los mismos en todas las vistas. */

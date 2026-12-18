@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.CacheBitmapLoader
+import com.bookos.player.datos.miniaturaGrande
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -839,7 +840,10 @@ class ServicioReproduccion : MediaSessionService() {
         }
         override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = hilo.submit<Bitmap> {
             val imagen = if (uri.scheme == "https") kotlinx.coroutines.runBlocking {
-                app.caratulas.cargar(uri.toString(), LADO_NOTIFICACION)
+                // La URL de la pista suele ser la pequeña (120 px en YouTube
+                // Music); maxresdefault no existe en todos los vídeos.
+                val grande = miniaturaGrande(uri.toString())
+                app.caratulas.cargar(grande, LADO_NOTIFICACION) ?: app.caratulas.cargar(uri.toString(), LADO_NOTIFICACION)
             } else app.caratulas.cargarSincrono(uri, LADO_NOTIFICACION)
             imagen ?: error("Sin carátula")
         }
@@ -851,8 +855,8 @@ class ServicioReproduccion : MediaSessionService() {
         private val ATRIBUTOS = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         private const val DURACION_FUNDIDO = 200L
         private const val FUNDIDO_TEMPORIZADOR = 30_000L
-        // 512 px: lo que pinta la pantalla de bloqueo a pantalla completa en
-        // un 1080p sin que se note el escalado; más solo gasta memoria.
-        private const val LADO_NOTIFICACION = 512
+        // La tarjeta en vivo y la pantalla de bloqueo la pintan a todo el ancho:
+        // a 512 px se veía borrosa en 1080. El sistema la encoge si no cabe.
+        private const val LADO_NOTIFICACION = 1080
     }
 }

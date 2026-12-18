@@ -677,53 +677,80 @@ pub(crate) async fn preparar_video_inmersivo(
         };
 
         let temporal = temporal_youtube(path.parent().ok_or(Fallo::Disco)?, id)?;
-        if falta_mapa {
-            // Sin mapa el vídeo se sigue viendo, solo que alineado desde cero.
-            match mapa_videoclip(&path, &id_video, &temporal) {
-                Ok(tramos) => {
-                    let datos = serde_json::to_vec(&tramos).expect("los tramos son números finitos");
-                    fs::write(&mapa, datos).map_err(|_| Fallo::Disco)?;
-                }
-                Err(_) => log::warn!("No se pudo alinear el videoclip {id_video} con {id}"),
-            }
-        }
-        if let Some(ruta) = video {
-            limpiar_temporal(&temporal);
-            return Ok(Some(con_mapa(ruta)));
-        }
-        let formato = format!(
+        let formato_video = format!(
             "bestvideo[height<={maximo}][ext~='^(mp4|webm)$'][vcodec~='^(avc1|vp0?9|vp8)']/best[height<={maximo}][ext=mp4][vcodec^=avc1]"
         );
+        // Vídeo y audio de referencia en una sola llamada: cada llamada a
+        // yt-dlp repite la extracción y los retos JS. En serie eran 7,1 s el
+        // audio más 11,4 s el vídeo; juntos y por fragmentos, 8,8 s.
+        let formato = match (video.is_none(), falta_mapa) {
+            (true, true) => format!("({formato_video}),worstaudio"),
+            (true, false) => formato_video,
+            (false, _) => "worstaudio".to_owned(),
+        };
         let resultado = (|| {
-            let salida = yt_dlp()
-                .args([
-                    "--no-playlist",
-                    "--format",
-                    &formato,
-                    "--output",
-                ])
-                .arg(temporal.join("video.%(ext)s"))
-                .arg(format!("https://www.youtube.com/watch?v={id_video}"))
-                .output()
-                .map_err(|_| Fallo::Herramienta)?;
-            if !salida.status.success() {
-                return Err(Fallo::Descarga);
-            }
-            for extension in extensiones {
-                let archivo = temporal.join("video").with_extension(extension);
-                if archivo.metadata().is_ok_and(|meta| meta.len() > 0) {
-                    let destino = destino(extension);
-                    fs::rename(archivo, &destino).map_err(|_| Fallo::Disco)?;
-                    return Ok(Some(con_mapa(destino)));
+            let (descargado, referencia) = bajar_de_youtube(&id_video, &formato, &temporal)?;
+            if falta_mapa {
+                // Sin mapa el vídeo se sigue viendo, solo que alineado desde cero.
+                match referencia.ok_or(Fallo::Descarga).and_then(|referencia| mapa_videoclip(&path, &referencia)) {
+                    Ok(tramos) => {
+                        let datos = serde_json::to_vec(&tramos).expect("los tramos son números finitos");
+                        fs::write(&mapa, datos).map_err(|_| Fallo::Disco)?;
+                    }
+                    Err(_) => log::warn!("No se pudo alinear el videoclip {id_video} con {id}"),
                 }
             }
-            Err(Fallo::Descarga)
+            if let Some(ruta) = video {
+                return Ok(Some(con_mapa(ruta)));
+            }
+            let archivo = descargado.ok_or(Fallo::Descarga)?;
+            let extension = extensiones
+                .into_iter()
+                .find(|ext| archivo.extension().is_some_and(|e| e == *ext))
+                .ok_or(Fallo::Descarga)?;
+            let destino = destino(extension);
+            fs::rename(archivo, &destino).map_err(|_| Fallo::Disco)?;
+            Ok(Some(con_mapa(destino)))
         })();
         limpiar_temporal(&temporal);
         resultado
     })
     .await
     .map_err(|_| Fallo::Descarga)?
+}
+
+/// Devuelve lo bajado como (vídeo, audio solo).
+fn bajar_de_youtube(id_video: &str, formato: &str, temporal: &Path) -> Result<(Option<PathBuf>, Option<PathBuf>), Fallo> {
+    let hilos = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let salida = yt_dlp()
+        .args([
+            "--no-playlist",
+            // YouTube sirve cada formato como un archivo único y lo frena;
+            // «dashy» lo parte en rangos que -N baja a la vez.
+            "--extractor-args",
+            "youtube:formats=dashy",
+            "--concurrent-fragments",
+            &hilos.to_string(),
+            "--format",
+            formato,
+            "--print",
+            "after_move:%(vcodec)s\t%(filepath)s",
+            "--output",
+        ])
+        .arg(temporal.join("%(format_id)s.%(ext)s"))
+        .arg(format!("https://www.youtube.com/watch?v={id_video}"))
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| Fallo::Herramienta)?;
+    if !salida.status.success() {
+        return Err(Fallo::Descarga);
+    }
+    let (mut video, mut audio) = (None, None);
+    for (codec, ruta) in String::from_utf8_lossy(&salida.stdout).lines().filter_map(|linea| linea.split_once('\t')) {
+        let destino = if codec == "none" { &mut audio } else { &mut video };
+        *destino = Some(PathBuf::from(ruta));
+    }
+    Ok((video, audio))
 }
 
 #[derive(Serialize)]
@@ -776,8 +803,6 @@ fn ataques(ruta: &Path) -> Result<Vec<f32>, Fallo> {
 fn alinear(cancion: &[f32], video: &[f32]) -> Vec<[f64; 2]> {
     const VENTANA: usize = 10 * MUESTRAS_POR_SEGUNDO;
     const PASO: usize = 5 * MUESTRAS_POR_SEGUNDO;
-    // Con el audio correcto salió 0,6–0,9; con un desfase equivocado, < 0,3.
-    const CORRELACION_MINIMA: f32 = 0.45;
     if video.len() < VENTANA {
         return Vec::new();
     }
@@ -790,72 +815,111 @@ fn alinear(cancion: &[f32], video: &[f32]) -> Vec<[f64; 2]> {
     }
     let n = VENTANA as f64;
     let sobrante = video.len().saturating_sub(cancion.len()) as f64 / MUESTRAS_POR_SEGUNDO as f64;
-    let mut tramos: Vec<[f64; 2]> = Vec::new();
-    for inicio in (0..cancion.len().saturating_sub(VENTANA)).step_by(PASO) {
+    // El desfase solo crece (con 1 s de holgura) y como mucho lo que el vídeo
+    // dura de más. Sin esta cota los estribillos repetidos casaban con otro
+    // estribillo (desfases de -108 s a +113 s en una canción que iba alineada).
+    let menor = -(MUESTRAS_POR_SEGUNDO as isize);
+    let mayor = ((sobrante + 1.0) * MUESTRAS_POR_SEGUNDO as f64) as isize;
+    let ventanas = (0..cancion.len().saturating_sub(VENTANA)).step_by(PASO).filter_map(|inicio| {
         let trozo = &cancion[inicio..inicio + VENTANA];
         let media = trozo.iter().sum::<f32>() / VENTANA as f32;
         let centrado: Vec<f32> = trozo.iter().map(|x| x - media).collect();
         let norma = f64::from(centrado.iter().map(|x| x * x).sum::<f32>()).sqrt();
         if norma == 0.0 {
-            continue;
-        }
-        // El videoclip añade intro y sketches pero no recorta la canción: el
-        // desfase solo crece, y como mucho hasta lo que el vídeo dura de más.
-        // Sin esta cota los estribillos repetidos casaban con otro estribillo
-        // (desfases de -108 s a +113 s en una canción que iba alineada).
-        let minimo = tramos.last().map_or(0.0, |tramo| tramo[1]) - 1.0;
-        let maximo = sobrante + 1.0;
-        let desde = (inicio as f64 + minimo * MUESTRAS_POR_SEGUNDO as f64).max(0.0) as usize;
-        let hasta = ((inicio as f64 + maximo * MUESTRAS_POR_SEGUNDO as f64) as usize).min(video.len() - VENTANA);
-        if desde > hasta {
-            continue;
+            return None;
         }
         // Con la ventana centrada, el producto con el vídeo sin centrar ya es
         // la covarianza: la media del vídeo se cancela.
-        let mejor = (desde..=hasta)
-            .map(|posicion| {
+        let fila: Vec<f32> = (menor..=mayor)
+            .map(|desfase| {
+                let posicion = inicio as isize + desfase;
+                if posicion < 0 || posicion as usize > video.len() - VENTANA {
+                    return -1.0;
+                }
+                let posicion = posicion as usize;
                 let v = &video[posicion..posicion + VENTANA];
                 let producto: f32 = centrado.iter().zip(v).map(|(a, b)| a * b).sum();
                 let s = suma[posicion + VENTANA] - suma[posicion];
                 let varianza = cuadrados[posicion + VENTANA] - cuadrados[posicion] - s * s / n;
-                let correlacion = if varianza > 0.0 {
-                    f64::from(producto) / (varianza.sqrt() * norma)
+                if varianza > 0.0 {
+                    (f64::from(producto) / (varianza.sqrt() * norma)) as f32
                 } else {
                     0.0
-                };
-                (correlacion as f32, posicion)
+                }
             })
-            .max_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((correlacion, posicion)) = mejor else { continue };
-        if correlacion < CORRELACION_MINIMA {
-            continue;
+            .collect();
+        // Con el audio correcto salió 0,6–0,9; con un desfase equivocado, < 0,3.
+        fila.iter().any(|&c| c >= 0.45).then_some((inicio, fila))
+    });
+    elegir_tramos(ventanas.collect(), menor)
+}
+
+/// Elige a la vez el desfase de todas las ventanas: el que más correlación suma
+/// pagando `COSTE_SALTO` cada vez que cambia. Quedarse con el mejor de cada una
+/// saltaba entre pulsos vecinos (0,32, 0,78 y −0,58 s en un tema alineado) y el
+/// vídeo daba tirones. La app de Android hace lo mismo en AlinearVideo.kt.
+fn elegir_tramos(ventanas: Vec<(usize, Vec<f32>)>, menor: isize) -> Vec<[f64; 2]> {
+    const HOLGURA: usize = 5;
+    const COSTE_SALTO: f32 = 0.5;
+    let Some((_, primera)) = ventanas.first() else { return Vec::new() };
+    let mut total = primera.clone();
+    let ancho = total.len();
+    let mejor = |valores: &[f32], a: usize, b: usize| if valores[b] > valores[a] { b } else { a };
+    let mut vienede = vec![Vec::new()];
+    for (_, fila) in &ventanas[1..] {
+        let mut salto = 0;
+        let mut visto = 0;
+        let (elegidos, nuevo): (Vec<usize>, Vec<f32>) = fila
+            .iter()
+            .enumerate()
+            .map(|(k, &correlacion)| {
+                // El desfase puede retroceder 1 s como mucho.
+                while visto < ancho.min(k + MUESTRAS_POR_SEGUNDO + 1) {
+                    salto = mejor(&total, salto, visto);
+                    visto += 1;
+                }
+                let seguido = (k.saturating_sub(HOLGURA)..ancho.min(k + HOLGURA + 1))
+                    .fold(k, |a, b| mejor(&total, a, b));
+                if total[salto] - COSTE_SALTO > total[seguido] {
+                    (salto, correlacion + total[salto] - COSTE_SALTO)
+                } else {
+                    (seguido, correlacion + total[seguido])
+                }
+            })
+            .unzip();
+        total = nuevo;
+        vienede.push(elegidos);
+    }
+    let mut camino = vec![0; ventanas.len()];
+    let mut k = (0..ancho).fold(0, |a, b| mejor(&total, a, b));
+    for v in (0..ventanas.len()).rev() {
+        camino[v] = k;
+        if v > 0 {
+            k = vienede[v][k];
         }
-        let desfase = (posicion as f64 - inicio as f64) / MUESTRAS_POR_SEGUNDO as f64;
-        if tramos.last().is_some_and(|tramo| (tramo[1] - desfase).abs() < 0.1) {
+    }
+
+    let mut tramos: Vec<[f64; 2]> = Vec::new();
+    for ((inicio, _), k) in ventanas.iter().zip(camino) {
+        let desfase = (k as isize + menor) as f64 / MUESTRAS_POR_SEGUNDO as f64;
+        if tramos.last().is_some_and(|tramo| (tramo[1] - desfase).abs() <= 0.1) {
             continue;
         }
         // El primer tramo vale desde el principio, aunque arranque en silencio.
-        let desde = if tramos.is_empty() { 0.0 } else { inicio as f64 / MUESTRAS_POR_SEGUNDO as f64 };
+        let desde = if tramos.is_empty() { 0.0 } else { *inicio as f64 / MUESTRAS_POR_SEGUNDO as f64 };
         tramos.push([desde, desfase]);
     }
     tramos
 }
 
-/// Baja el audio más ligero del videoclip (~1 MB) solo para compararlo.
-fn mapa_videoclip(cancion: &Path, id_video: &str, temporal: &Path) -> Result<Vec<[f64; 2]>, Fallo> {
-    let salida = yt_dlp()
-        .args(["--no-playlist", "--format", "worstaudio", "--print", "after_move:filepath", "--output"])
-        .arg(temporal.join("referencia.%(ext)s"))
-        .arg(format!("https://www.youtube.com/watch?v={id_video}"))
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|_| Fallo::Herramienta)?;
-    if !salida.status.success() {
-        return Err(Fallo::Descarga);
-    }
-    let referencia = String::from_utf8_lossy(&salida.stdout);
-    let referencia = referencia.lines().last().ok_or(Fallo::Descarga)?;
-    Ok(alinear(&ataques(cancion)?, &ataques(Path::new(referencia))?))
+/// `referencia` es el audio del videoclip (~1 MB), bajado solo para compararlo.
+fn mapa_videoclip(cancion: &Path, referencia: &Path) -> Result<Vec<[f64; 2]>, Fallo> {
+    // Dos ffmpeg de ~1 s cada uno, independientes.
+    let (cancion, referencia) = std::thread::scope(|hilos| {
+        let otro = hilos.spawn(|| ataques(referencia));
+        (ataques(cancion), otro.join().expect("ataques no entra en pánico"))
+    });
+    Ok(alinear(&cancion?, &referencia?))
 }
 
 const EXTENSIONES_PORTADA: [&str; 3] = ["jpg", "webp", "png"];
@@ -1268,6 +1332,26 @@ fn reducir_audio(
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn detecta_la_intro_y_la_escena_a_mitad_del_videoclip() {
+        let mut semilla = 1_u32;
+        let mut ruido = |segundos: usize| -> Vec<f32> {
+            (0..segundos * MUESTRAS_POR_SEGUNDO)
+                .map(|_| {
+                    semilla ^= semilla << 13;
+                    semilla ^= semilla >> 17;
+                    semilla ^= semilla << 5;
+                    (semilla % 1000) as f32 / 1000.0
+                })
+                .collect()
+        };
+        let cancion = ruido(60);
+        let medio = 30 * MUESTRAS_POR_SEGUNDO;
+        let video = [ruido(8), cancion[..medio].to_vec(), ruido(12), cancion[medio..].to_vec()].concat();
+        let tramos = alinear(&cancion, &video);
+        assert_eq!(tramos.iter().map(|t| t[1]).collect::<Vec<_>>(), [8.0, 20.0]);
+    }
 
     #[test]
     fn acepta_progreso_con_y_sin_tamano_de_descarga() {
