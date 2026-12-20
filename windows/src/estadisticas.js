@@ -29,6 +29,10 @@ Object.assign(TRADUCCIONES.es, {
   statsStreakLine: n => `Llevas ${n} días seguidos escuchando música.`,
   statsUnit: { h: 'h', min: 'min', menos: 'menos de 1 min' },
   statsHomeMonth: t => `${t} este mes`, statsHomeEmpty: 'Sin escuchas este mes',
+  statsSummary: 'Tu resumen', statsSeeSummary: 'Ver tu resumen', statsSavePng: 'Guardar PNG',
+  statsPrevious: 'Anterior', statsNext: 'Siguiente', statsClose: 'Cerrar',
+  statsSaved: 'Se ha guardado la imagen', statsSaveError: 'No se pudo guardar la imagen',
+  statsCopyPng: 'Copiar imagen', statsCopied: 'Imagen copiada', statsCopyError: 'No se pudo copiar. Puedes guardar el PNG.',
 });
 Object.assign(TRADUCCIONES.en, {
   stats: 'Statistics', statsWeek: '7 days', statsLast7: 'Last 7 days', statsMonth: 'This month', statsYear: 'This year', statsAll: 'All time', statsAllTime: 'All time',
@@ -44,6 +48,10 @@ Object.assign(TRADUCCIONES.en, {
   statsStreakLine: n => `You have listened ${n} days in a row.`,
   statsUnit: { h: 'h', min: 'min', menos: 'under 1 min' },
   statsHomeMonth: t => `${t} this month`, statsHomeEmpty: 'Nothing played this month',
+  statsSummary: 'Your summary', statsSeeSummary: 'View your summary', statsSavePng: 'Save PNG',
+  statsPrevious: 'Previous', statsNext: 'Next', statsClose: 'Close',
+  statsSaved: 'Saved image', statsSaveError: 'Could not save the image',
+  statsCopyPng: 'Copy image', statsCopied: 'Copied image', statsCopyError: 'Could not copy the image. You can save the PNG.',
 });
 
 // undefined mientras carga; null si el archivo no se pudo leer. Con null no se
@@ -318,6 +326,102 @@ function diaMasActivo(bloques) {
 // que recorrer en vez de un resumen que se lee de un vistazo.
 const PUESTOS_ESTADISTICAS = 5;
 
+let tarjetasResumen = [];
+let paginaResumen = 0;
+
+function mostrarResumen(datos, periodo) {
+  const numero = new Intl.NumberFormat(LANG);
+  tarjetasResumen = [
+    { titulo: T.statsListened, cifra: numero.format(Math.floor(datos.segundos / 60)),
+      filas: [T.statsPlaysLine(numero.format(datos.reproducciones))], fondo: '#20264e', acento: '#b7c8ff' },
+    { titulo: T.statsTopSongs, filas: datos.canciones.slice(0, 5).map(fila => `${fila.title} · ${fila.artist}`),
+      fondo: '#462344', acento: '#ffc0eb' },
+    { titulo: T.statsTopArtists, filas: datos.artistas.slice(0, 5).map(fila => fila.nombre),
+      fondo: '#203c38', acento: '#a5eed6' },
+    { titulo: T.statsTopAlbums, filas: datos.albumes.slice(0, 5).map(({ fila }) => fila.album),
+      fondo: '#48331e', acento: '#ffd299' },
+  ].filter(tarjeta => tarjeta.filas.length).map(tarjeta => ({ ...tarjeta, periodo }));
+  paginaResumen = 0;
+  $('statsSummaryCopy').hidden = !(navigator.clipboard?.write && window.ClipboardItem);
+  pintarTarjetaResumen();
+  $('statsSummaryDialog').showModal();
+}
+
+function pintarTarjetaResumen() {
+  const lienzo = $('statsSummaryCanvas');
+  const ctx = lienzo.getContext('2d');
+  const { titulo, cifra, filas, fondo, acento, periodo } = tarjetasResumen[paginaResumen];
+  const margen = 96;
+  const ancho = lienzo.width - 2 * margen;
+  const texto = (contenido, y, tamano, color, peso = 700, x = margen, limite = ancho) => {
+    ctx.fillStyle = color;
+    ctx.font = `${peso} ${tamano}px system-ui, sans-serif`;
+    if (ctx.measureText(contenido).width > limite) {
+      const letras = Array.from(contenido);
+      while (ctx.measureText(letras.join('') + '…').width > limite) letras.pop();
+      contenido = letras.join('') + '…';
+    }
+    ctx.fillText(contenido, x, y);
+  };
+  ctx.fillStyle = fondo;
+  ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  ctx.strokeStyle = acento;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(margen, 240, ancho, 2);
+  texto('BookOS Player', 184, 44, '#ffffff');
+  texto(periodo, 410, 42, acento, 500);
+  texto(titulo, 560, 78, '#ffffff');
+  if (cifra !== undefined) texto(cifra, 1000, 248, acento);
+  for (const [indice, fila] of filas.entries()) {
+    const y = (cifra === undefined ? 760 : 1160) + indice * 157;
+    if (cifra === undefined) texto(String(indice + 1).padStart(2, '0'), y, 35, acento);
+    texto(fila, y, 50, '#ffffff', 600, margen + (cifra === undefined ? 93 : 0), ancho - 93);
+  }
+  texto(T.statsSummary, 1750, 42, acento);
+  lienzo.setAttribute('aria-label', [periodo, titulo, cifra, ...filas].filter(Boolean).join('. '));
+  $('statsSummaryPage').value = `${paginaResumen + 1} / ${tarjetasResumen.length}`;
+  $('statsSummaryPrevious').disabled = paginaResumen === 0;
+  $('statsSummaryNext').disabled = paginaResumen === tarjetasResumen.length - 1;
+}
+
+$('statsSummaryPrevious').addEventListener('click', () => { paginaResumen--; pintarTarjetaResumen(); });
+$('statsSummaryNext').addEventListener('click', () => { paginaResumen++; pintarTarjetaResumen(); });
+$('statsSummaryClose').addEventListener('click', () => $('statsSummaryDialog').close());
+$('statsSummaryCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagenResumen() })]);
+    $('statsSummaryPage').value = T.statsCopied;
+  } catch (error) {
+    console.warn(T.statsCopyError, error);
+    $('statsSummaryPage').value = T.statsCopyError;
+  }
+});
+
+function imagenResumen() {
+  return new Promise((resolver, rechazar) => {
+    $('statsSummaryCanvas').toBlob(imagen => {
+      if (imagen) resolver(imagen);
+      else rechazar(new Error(T.statsSaveError));
+    }, 'image/png');
+  });
+}
+
+$('statsSummarySave').addEventListener('click', async () => {
+  const pagina = paginaResumen + 1;
+  try {
+    const imagen = await imagenResumen();
+    const ruta = await elegirRuta('save', {
+      defaultPath: `BookOS-resumen-${pagina}.png`, filters: [{ name: 'PNG', extensions: ['png'] }],
+    });
+    if (!ruta) return;
+    await window.__TAURI__.fs.writeFile(/\.png$/i.test(ruta) ? ruta : ruta + '.png', new Uint8Array(await imagen.arrayBuffer()));
+    $('statsSummaryPage').value = T.statsSaved;
+  } catch (error) {
+    console.error(T.statsSaveError, error);
+    $('statsSummaryPage').value = T.statsSaveError;
+  }
+});
+
 function renderEstadisticas() {
   const vista = $('view-stats');
   vista.querySelectorAll('[data-periodo]').forEach(boton => {
@@ -367,6 +471,7 @@ function renderEstadisticas() {
   const reproducibles = datos.canciones.filter(fila => fila.enBiblioteca).map(fila => fila.enBiblioteca);
   $('statsPlayBtn').disabled = !reproducibles.length;
   $('statsPlayBtn').onclick = () => playTracklist(reproducibles.slice(0, 50), 0);
+  $('statsSummaryBtn').onclick = () => mostrarResumen(datos, $('statsPeriodoNombre').textContent);
 
   $('statsTop').replaceChildren(...datos.canciones.slice(0, PUESTOS_ESTADISTICAS).map(fila => itemEstadistica({
     portada: fila.cover, titulo: fila.title, detalle: `${fila.artist} · ${duracionEscuchada(fila.s)}`, veces: fila.n,
@@ -431,6 +536,9 @@ $('view-stats').querySelectorAll('[data-periodo]').forEach(boton => boton.addEve
 
 function traducirEstadisticas() {
   for (const [id, clave] of Object.entries({
+    statsSummaryBtn: 'statsSeeSummary', statsSummaryTitle: 'statsSummary', statsSummaryClose: 'statsClose',
+    statsSummaryPrevious: 'statsPrevious', statsSummaryNext: 'statsNext', statsSummarySave: 'statsSavePng',
+    statsSummaryCopy: 'statsCopyPng',
     statsTitle: 'stats', statsPeriodSemana: 'statsWeek', statsPeriodMes: 'statsMonth', statsPeriodAnio: 'statsYear', statsPeriodSiempre: 'statsAll',
     statsHeroLabel: 'statsExperience', statsListenedLabel: 'statsListened', statsSinceLabel: 'statsSince',
     statsPlayLabel: 'statsPlayTop', statsTopTitle: 'statsTopSongs', statsArtistsTitle: 'statsTopArtists',

@@ -114,7 +114,7 @@ function pintarVideoInmersivo(estado) {
   ampliarVideo.hidden = portada;
   modoPortada.setAttribute('aria-pressed', String(portada));
   modoVideo.setAttribute('aria-pressed', String(!portada));
-  modoVideo.disabled = !pistaVideoInmersivo || cargando;
+  modoVideo.disabled = !pistaVideoInmersivo || pistaVideoInmersivo.startsWith('bookos-youtube://') || cargando;
   $('immVideoMessage').hidden = portada || listo;
   $('immVideoSpinner').hidden = !cargando;
   $('immVideoRetry').hidden = estado !== 'error';
@@ -175,7 +175,7 @@ function vaciarVideo() {
 function actualizarVideoInmersivo(pista) {
   if (pistaVideoInmersivo !== pista?.path) {
     pistaVideoInmersivo = pista?.path;
-    if (videoAmpliado() && pista) {
+    if (videoAmpliado() && pista && !pista.youtubeRemota) {
       seguirAmpliado = true;
       vaciarVideo();
       videoInmersivo.hidden = true;

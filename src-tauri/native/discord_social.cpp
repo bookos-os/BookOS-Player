@@ -26,6 +26,7 @@ struct Session {
     std::string refresh;
     bool alive=true, connected=false, connecting=false, refreshing=false, prompt=false;
     bool revoking=false;
+    bool direct=false;
     unsigned long long media_generation=0;
     std::optional<Track> track;
     Session(uint64_t a, bp_ds_event e) : app(a), event(e) { client.SetApplicationId(app); }
@@ -43,9 +44,8 @@ struct Bridge {
 };
 
 void publish(const Ptr& s) {
-    // UpdateRichPresence would use the desktop IPC automatically if offline.
-    // The Rust broker owns IPC; never let this bridge publish via that path.
-    if (!s->alive || !s->connected || s->client.GetStatus()!=Client::Status::Ready) return;
+    // El puente de escritorio tiene su propio IPC. Android solicita el modo directo al crear la sesión.
+    if (!s->alive || (!s->direct && (!s->connected || s->client.GetStatus()!=Client::Status::Ready))) return;
     if (!s->track) { s->client.ClearRichPresence(); return; }
     const auto& t = *s->track;
     discordpp::Activity act;
@@ -162,7 +162,7 @@ void retire(Bridge& b, bool revoke) {
     if (!s) return;
     s->alive=false;
     if (s->prompt) s->client.AbortAuthorize();
-    if (s->client.GetStatus()==Client::Status::Ready) s->client.ClearRichPresence();
+    if (!s->direct && s->client.GetStatus()==Client::Status::Ready) s->client.ClearRichPresence();
     s->track.reset();
     if (s->client.GetStatus()!=Client::Status::Disconnected) s->client.Disconnect();
     b.active.reset();
@@ -212,6 +212,15 @@ template <typename F> void run(void* h, F fn) noexcept {
 extern "C" void* bp_ds_create(uint64_t app, bp_ds_event event) {
     if (!app || !event) return nullptr;
     try { return new Bridge{app,event,{},{},{}}; } catch (...) { return nullptr; }
+}
+extern "C" void* bp_ds_create_direct(uint64_t app, bp_ds_event event) {
+    auto b=std::unique_ptr<Bridge>(static_cast<Bridge*>(bp_ds_create(app,event)));
+    if (!b) return nullptr;
+    try {
+        b->active=std::make_shared<Session>(app,event);
+        b->active->direct=true;
+        return b.release();
+    } catch (...) { return nullptr; }
 }
 extern "C" void bp_ds_login(void* h) {
     run(h,[](Bridge& b) {

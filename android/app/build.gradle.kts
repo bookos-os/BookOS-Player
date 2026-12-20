@@ -64,7 +64,6 @@ android {
         productFlavors {
             create("discord") {
                 dimension = "presence"
-                manifestPlaceholders["bookosDiscordScheme"] = "discord-$discordId"
                 buildConfigField("String", "BOOKOS_DISCORD_APPLICATION", "\"$discordId\"")
                 ndk { abiFilters.addAll(discordAbis) }
                 externalNativeBuild {

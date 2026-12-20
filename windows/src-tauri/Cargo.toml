@@ -1,6 +1,6 @@
 [package]
 name = "bookos-player"
-version = "0.8.0"
+version = "0.8.6"
 description = "BookOS Music Player"
 authors = ["BookOS"]
 edition = "2021"
@@ -44,6 +44,8 @@ windows = { version = "0.61", features = [
     "Data_Xml_Dom",
     "Foundation",
     "Media",
+    "Networking_Connectivity",
+    "Win32_System_Pipes",
     "Security_Cryptography",
     "Storage_Streams",
     "UI_Notifications",

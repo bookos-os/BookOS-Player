@@ -45,7 +45,7 @@ class BookOSApp : Application() {
 
     /** Lo que el servicio sabe de la pista en curso y la interfaz no puede leer por la sesión. */
     val infoPista = MutableStateFlow(InfoPista())
-    internal val discord by lazy { com.bookos.player.discord.PresenciaDiscord(this, ambito) }
+    internal val discord by lazy { com.bookos.player.discord.PresenciaDiscord(this, vinculo) }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

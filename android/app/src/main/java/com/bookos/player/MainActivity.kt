@@ -90,7 +90,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = app
-        app.discord.preparar(this)
         reproductor = Reproductor(this)
         ui = Interfaz(app, reproductor, navegacion)
         ui.pedirPermiso = { solicitarPermisos() }

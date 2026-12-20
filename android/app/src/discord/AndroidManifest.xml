@@ -8,14 +8,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove"/>
     <application>
-        <!-- Official SDK consumes the callback, bound to the code challenge. -->
-        <activity android:name="com.discord.socialsdk.AuthenticationActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="${bookosDiscordScheme}"/>
-            </intent-filter>
-        </activity>
+        <!-- El modo directo usa la sesión de Discord y no necesita recibir callbacks OAuth. -->
+        <activity android:name="com.discord.socialsdk.AuthenticationActivity" tools:node="remove"/>
     </application>
 </manifest>

@@ -51,7 +51,11 @@
           <div class="sb-search-wrap">
             <svg class="sb-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.1017 17.1624C14.717 18.3101 12.9391 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11C19 12.9391 18.3101 14.717 17.1624 16.1018L21.7803 20.7197C22.0732 21.0126 22.0732 21.4874 21.7803 21.7803C21.4874 22.0732 21.0125 22.0732 20.7196 21.7803L16.1017 17.1624ZM17.5 11C17.5 7.41015 14.5899 4.5 11 4.5C7.41015 4.5 4.5 7.41015 4.5 11C4.5 14.5899 7.41015 17.5 11 17.5C14.5899 17.5 17.5 14.5899 17.5 11Z"/></svg>
             <input class="sb-search" id="searchInput" type="text" placeholder="Buscar en biblioteca…" autocomplete="off"
-              spellcheck="false">
+              spellcheck="false" maxlength="200">
+          </div>
+          <div class="search-sources" role="group" id="searchSources" aria-label="Buscar en">
+            <button type="button" class="btn-action" id="searchLocal" aria-pressed="true">Biblioteca</button>
+            <button type="button" class="btn-action" id="searchYoutube" aria-pressed="false">YouTube Music</button>
           </div>
 
           <div class="sb-card">
@@ -281,6 +285,14 @@
           <div class="track-table" id="adTrackTable"></div>
         </div>
 
+        <div class="view" id="view-youtube-search">
+          <div class="view-header">
+            <h1 class="view-title" id="youtubeSearchHeading" tabindex="-1">YouTube Music</h1>
+          </div>
+          <p class="youtube-search-status" id="youtubeSearchStatus" role="status"></p>
+          <div class="youtube-search-results" id="youtubeSearchResults"></div>
+        </div>
+
         <!-- Artists view -->
         <div class="view" id="view-artists">
           <div class="view-header">
@@ -404,7 +416,10 @@
         <div class="view" id="view-downloads">
           <div class="view-header">
             <div><h1 class="view-title" id="downloadsTitle">Descargas</h1><p class="downloads-subtitle" id="downloadsSubtitle">Tu música, lista para escuchar sin conexión.</p></div>
-            <button class="btn-action" type="button" id="downloadsClear" disabled>Limpiar historial</button>
+            <div class="downloads-actions">
+              <button class="btn-action" type="button" id="downloadsPause">Pausar cola</button>
+              <button class="btn-action" type="button" id="downloadsClear" disabled>Limpiar historial</button>
+            </div>
           </div>
           <div class="downloads-content">
             <div class="downloads-summary" id="downloadsSummary" role="status"></div>
@@ -458,6 +473,7 @@
                 <span id="statsPlayLabel">Reproducir tu resumen</span>
                 <svg class="stats-play-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
+              <button class="btn-action" id="statsSummaryBtn" type="button">Ver tu resumen</button>
               <div class="stats-tops">
                 <section aria-labelledby="statsTopTitle">
                   <h2 class="stats-titulo" id="statsTopTitle">Canciones principales</h2>
@@ -534,7 +550,7 @@
               </button>
               <button class="settings-category" type="button" data-settings-panel="playback" aria-controls="settingsPlaybackPanel">
                 <span class="settings-category-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8.75 14.5C10.2861 14.5 11.5738 15.5656 11.9131 16.998L21.25 17C21.6642 17 22 17.3358 22 17.75C22 18.1297 21.7176 18.4435 21.3516 18.4932L21.25 18.5L11.9131 18.501C11.5742 19.9339 10.2865 21 8.75 21C7.21354 21 5.92583 19.9339 5.58691 18.501L2.75 18.5C2.33579 18.5 2 18.1642 2 17.75C2 17.3703 2.28236 17.0565 2.64844 17.0068L2.75 17L5.58691 16.999C5.92583 15.5661 7.21354 14.5 8.75 14.5ZM8.75 16C7.7835 16 7 16.7835 7 17.75C7 18.7165 7.7835 19.5 8.75 19.5C9.7165 19.5 10.5 18.7165 10.5 17.75C10.5 16.7835 9.7165 16 8.75 16ZM15.25 3C16.7865 3 18.0742 4.06613 18.4131 5.49902L21.25 5.5C21.6642 5.5 22 5.83579 22 6.25C22 6.6297 21.7176 6.9435 21.3516 6.99316L21.25 7L18.4131 7.00098C18.0742 8.43387 16.7865 9.5 15.25 9.5C13.7135 9.5 12.4258 8.43387 12.0869 7.00098L2.75 7C2.33579 7 2 6.66421 2 6.25C2 5.8703 2.28236 5.5565 2.64844 5.50684L2.75 5.5L12.0869 5.49805C12.4262 4.06562 13.7139 3 15.25 3ZM15.25 4.5C14.2836 4.5 13.5002 5.2837 13.5 6.25C13.5 7.2165 14.2835 8 15.25 8C16.2165 8 17 7.2165 17 6.25C16.9998 5.2837 16.2164 4.5 15.25 4.5Z"/></svg></span>
-                <span class="settings-category-copy"><span id="settingsPlaybackLabel">Reproducción</span><small id="settingsPlaybackHelp">Apariencia, volumen y fundido</small></span>
+                <span class="settings-category-copy"><span id="settingsPlaybackLabel">Reproducción</span><small id="settingsPlaybackHelp">Volumen, fundidos y Discord</small></span>
               </button>
               <button class="settings-category" type="button" data-settings-panel="library" aria-controls="settingsLibraryPanel">
                 <span class="settings-category-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 6.25V8H8.12868C8.32759 8 8.51836 7.92098 8.65901 7.78033L10.1893 6.25L8.65901 4.71967C8.51836 4.57902 8.32759 4.5 8.12868 4.5H5.25C4.2835 4.5 3.5 5.2835 3.5 6.25ZM2 6.25C2 4.45507 3.45507 3 5.25 3H8.12868C8.72542 3 9.29771 3.23705 9.71967 3.65901L11.5607 5.5H18.75C20.5449 5.5 22 6.95507 22 8.75V17.75C22 19.5449 20.5449 21 18.75 21H5.25C3.45507 21 2 19.5449 2 17.75V6.25ZM3.5 9.5V17.75C3.5 18.7165 4.2835 19.5 5.25 19.5H18.75C19.7165 19.5 20.5 18.7165 20.5 17.75V8.75C20.5 7.7835 19.7165 7 18.75 7H11.5607L9.71967 8.84099C9.29771 9.26295 8.72542 9.5 8.12868 9.5H3.5Z"/></svg></span>
@@ -626,6 +642,12 @@
                   aria-labelledby="youtubeDownloadToggleLabel" aria-describedby="youtubeDownloadToggleHelp">
               </div>
               <div class="settings-row">
+                <label class="sr-label" for="youtubeDataSaver"><span class="sr-title" id="youtubeDataSaverLabel">Ahorrar datos al escuchar</span>
+                  <span class="sr-sub" id="youtubeDataSaverHelp">Baja la calidad en redes medidas por Windows</span></label>
+                <input class="replay-gain-toggle" id="youtubeDataSaver" type="checkbox" role="switch"
+                  aria-labelledby="youtubeDataSaverLabel" aria-describedby="youtubeDataSaverHelp">
+              </div>
+              <div class="settings-row">
                 <label class="sr-label" for="youtubeQuality"><span class="sr-title" id="youtubeQualityLabel">Calidad de descarga</span>
                   <span class="sr-sub" id="youtubeQualityHelp">Se aplica a las próximas descargas</span></label>
                 <span class="settings-select-wrap">
@@ -637,63 +659,6 @@
                   <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
                   </svg>
-                </span>
-              </div>
-            </section>
-
-            <section class="settings-card settings-general" id="settingsPlaybackPanel" aria-labelledby="appearanceTitle" hidden>
-              <h2 class="sc-title" id="appearanceTitle">Reproducción</h2>
-              <div class="settings-row">
-                <label class="sr-label" for="replayGainToggle"><span class="sr-title" id="replayGainTitle">Igualar volumen</span>
-                  <span class="sr-sub" id="replayGainSub">Usa las etiquetas ReplayGain de cada archivo</span></label>
-                <input class="replay-gain-toggle" type="checkbox" id="replayGainToggle" role="switch"
-                  aria-labelledby="replayGainTitle" aria-describedby="replayGainSub">
-              </div>
-              <div class="settings-row">
-                <label class="sr-label" for="replayGainMode"><span class="sr-title" id="replayGainModeTitle">Modo de igualado</span>
-                  <span class="sr-sub" id="replayGainModeSub">Por álbum respeta las diferencias de volumen entre sus canciones</span></label>
-                <span class="settings-select-wrap">
-                  <select class="settings-select" id="replayGainMode" aria-labelledby="replayGainModeTitle" aria-describedby="replayGainModeSub">
-                    <option value="track">Por canción</option>
-                    <option value="album">Por álbum</option>
-                  </select>
-                  <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
-                  </svg>
-                </span>
-              </div>
-              <div class="settings-row settings-crossfade">
-                <label class="sr-label" for="replayPreampRange"><span class="sr-title" id="replayPreampTitle">Preamplificación</span><span class="sr-sub"
-                    id="replayPreampSub">Sube o baja todo lo igualado; útil si suena bajo</span></label>
-                <div class="s-range-wrap">
-                  <input type="range" class="s-range" id="replayPreampRange" aria-labelledby="replayPreampTitle"
-                    aria-describedby="replayPreampSub replayPreampVal" min="-6" max="6" step="1" value="0">
-                  <span class="s-range-val" id="replayPreampVal">0 dB</span>
-                </div>
-              </div>
-              <h3 class="sc-title settings-group-title" id="youtubePreferencesTitle">Sincronización y descargas</h3>
-              <div class="settings-row">
-                <label class="sr-label" for="youtubeSyncToggle"><span class="sr-title" id="youtubeSyncToggleLabel">Sincronización automática</span>
-                  <span class="sr-sub" id="youtubeSyncToggleHelp">Actualiza tu biblioteca al abrir y cada 15 minutos</span></label>
-                <input class="replay-gain-toggle" id="youtubeSyncToggle" type="checkbox" role="switch"
-                  aria-labelledby="youtubeSyncToggleLabel" aria-describedby="youtubeSyncToggleHelp">
-              </div>
-              <div class="settings-row">
-                <label class="sr-label" for="youtubeDownloadToggle"><span class="sr-title" id="youtubeDownloadToggleLabel">Descargar automáticamente las nuevas canciones</span>
-                  <span class="sr-sub" id="youtubeDownloadToggleHelp">Al sincronizar, guarda las pistas pendientes para escucharlas sin conexión</span></label>
-                <input class="replay-gain-toggle" id="youtubeDownloadToggle" type="checkbox" role="switch"
-                  aria-labelledby="youtubeDownloadToggleLabel" aria-describedby="youtubeDownloadToggleHelp">
-              </div>
-              <div class="settings-row">
-                <label class="sr-label" for="youtubeQuality"><span class="sr-title" id="youtubeQualityLabel">Calidad de descarga</span>
-                  <span class="sr-sub" id="youtubeQualityHelp">Se aplica a las próximas descargas</span></label>
-                <span class="settings-select-wrap">
-                  <select class="settings-select" id="youtubeQuality" aria-labelledby="youtubeQualityLabel" aria-describedby="youtubeQualityHelp">
-                    <option value="original">Original (mejor disponible)</option>
-                    <option value="equilibrada">Equilibrada · AAC 128 kb/s</option>
-                    <option value="ahorro">Ahorro · Opus 64 kb/s</option>
-                  </select>
-                  <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4.21967 8.46967C4.51256 8.17678 4.98744 8.17678 5.28033 8.46967L12 15.1893L18.7197 8.46967C19.0126 8.17678 19.4874 8.17678 19.7803 8.46967C20.0732 8.76256 20.0732 9.23744 19.7803 9.53033L12.5303 16.7803C12.2374 17.0732 11.7626 17.0732 11.4697 16.7803L4.21967 9.53033C3.92678 9.23744 3.92678 8.76256 4.21967 8.46967Z"/></svg>
                 </span>
               </div>
             </section>
@@ -736,6 +701,12 @@
                 </div>
               </div>
               <div class="settings-row">
+                <label class="sr-label" for="saltarSilenciosToggle"><span class="sr-title" id="saltarSilenciosLabel">Saltar silencios</span>
+                  <span class="sr-sub" id="saltarSilenciosHelp">Al principio y al final de las canciones guardadas</span></label>
+                <input class="replay-gain-toggle" type="checkbox" id="saltarSilenciosToggle" role="switch"
+                  aria-labelledby="saltarSilenciosLabel" aria-describedby="saltarSilenciosHelp">
+              </div>
+              <div class="settings-row">
                 <label class="sr-label" for="fadePauseToggle"><span class="sr-title" id="fadePauseTitle">Fundido al pausar</span>
                   <span class="sr-sub" id="fadePauseSub">Suaviza el corte al pausar y reanudar</span></label>
                 <input class="replay-gain-toggle" type="checkbox" id="fadePauseToggle" role="switch"
@@ -764,6 +735,24 @@
                   <span class="sr-sub" id="songNotificationsHelp">Muestra una notificación de Windows con la canción nueva cuando la app no está delante.</span>
                 </label>
                 <input type="checkbox" class="replay-gain-toggle" id="songNotificationsToggle" role="switch" aria-labelledby="songNotificationsLabel" aria-describedby="songNotificationsHelp">
+              </div>
+              <div class="settings-row">
+                <label class="sr-label" for="discordToggle">
+                  <span class="sr-title" id="discordLabel">Discord Rich Presence</span>
+                  <span class="sr-sub" id="discordHelp">Comparte lo que escuchas con la aplicación de escritorio de Discord.</span>
+                  <span class="sr-sub" id="discordStatus" role="status">Desactivado</span>
+                </label>
+                <input class="replay-gain-toggle" id="discordToggle" type="checkbox" role="switch"
+                  aria-labelledby="discordLabel" aria-describedby="discordHelp discordStatus">
+              </div>
+              <div class="discord-preview" id="discordPreview" hidden>
+                <img id="discordPreviewArt" alt="" hidden>
+                <div class="discord-preview-copy">
+                  <p class="sr-sub" id="discordPreviewLabel">Vista previa de Discord</p>
+                  <p id="discordPreviewTitle"></p>
+                  <p class="sr-sub" id="discordPreviewArtist"></p>
+                  <progress id="discordPreviewProgress" aria-label="Progreso de reproducción"></progress>
+                </div>
               </div>
             </section>
 
@@ -1354,6 +1343,25 @@
   <!-- Dos elementos: el crossfade necesita dos pistas sonando a la vez -->
   <audio id="audioEl" preload="auto"></audio>
   <audio id="audioEl2" preload="auto"></audio>
+  <dialog class="stats-summary-dialog" id="statsSummaryDialog" aria-labelledby="statsSummaryTitle">
+    <header>
+      <h2 id="statsSummaryTitle">Tu resumen</h2>
+      <button class="btn-action" id="statsSummaryClose" type="button">Cerrar</button>
+    </header>
+    <canvas id="statsSummaryCanvas" width="1080" height="1920" role="img"></canvas>
+    <div class="stats-summary-actions">
+      <div>
+        <button class="btn-action" id="statsSummaryPrevious" type="button">Anterior</button>
+        <output id="statsSummaryPage" aria-live="polite"></output>
+        <button class="btn-action" id="statsSummaryNext" type="button">Siguiente</button>
+      </div>
+      <div>
+        <button class="btn-action" id="statsSummaryCopy" type="button" hidden>Copiar imagen</button>
+        <button class="btn-primary" id="statsSummarySave" type="button">Guardar PNG</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="main.js"></script>
   <script src="youtube.js"></script>
   <script src="artwork.js"></script>

@@ -8,6 +8,8 @@ mod programa;
 mod updater;
 #[cfg(windows)]
 mod windows_medios;
+#[cfg(windows)]
+mod discord;
 
 use std::fs;
 use std::path::PathBuf;
@@ -239,6 +241,96 @@ struct TrackMeta {
     replay_peak: Option<f64>,
     album_gain: Option<f64>,
     album_peak: Option<f64>,
+}
+
+#[derive(Default, Serialize)]
+struct Silencios {
+    intro: Option<f64>,
+    final_desde: Option<f64>,
+}
+
+fn bordes_silenciosos(informe: &str, duracion: f64) -> Silencios {
+    let mut resultado = Silencios::default();
+    let mut inicio = None;
+    for linea in informe.lines() {
+        if let Some((_, valor)) = linea.split_once("silence_start: ") {
+            inicio = valor.trim().parse::<f64>().ok();
+        }
+        if let (Some(desde), Some((_, datos))) = (inicio, linea.split_once("silence_end: ")) {
+            inicio = None;
+            let Some(hasta) = datos
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<f64>().ok())
+            else {
+                continue;
+            };
+            if desde <= 0.05 && hasta < duracion - 0.1 {
+                resultado.intro = Some(hasta);
+            }
+            if desde > 0.05 && hasta >= duracion - 0.1 {
+                resultado.final_desde = Some(desde);
+            }
+        }
+    }
+    resultado
+}
+
+#[tauri::command]
+async fn detectar_silencios(ruta: String, duracion: f64) -> Result<Silencios, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !duracion.is_finite() || duracion < 2.0 || !std::path::Path::new(&ruta).is_file() {
+            return Ok(Silencios::default());
+        }
+        // Leer solo los bordes evita decodificar la canción entera al empezar.
+        // Una pausa interior o un tramo completamente mudo se conserva.
+        let analizar = |inicio: f64, longitud: f64| {
+            let salida = programa::orden("ffmpeg")
+                .args([
+                    "-hide_banner",
+                    "-nostats",
+                    "-nostdin",
+                    "-protocol_whitelist",
+                    "file",
+                    "-ss",
+                ])
+                .arg(inicio.to_string())
+                .arg("-i")
+                .arg(&ruta)
+                .arg("-t")
+                .arg(longitud.to_string())
+                .args([
+                    "-vn",
+                    "-af",
+                    "silencedetect=n=-55dB:d=0.35",
+                    "-f",
+                    "null",
+                    "-",
+                ])
+                .output()
+                .map_err(|error| error.to_string())?;
+            if !salida.status.success() {
+                return Err("FFmpeg no pudo analizar los silencios".to_owned());
+            }
+            Ok(bordes_silenciosos(
+                &String::from_utf8_lossy(&salida.stderr),
+                longitud,
+            ))
+        };
+        let ventana = duracion.min(10.0);
+        let primero = analizar(0.0, ventana)?;
+        if duracion <= ventana {
+            return Ok(primero);
+        }
+        let comienzo = duracion - ventana;
+        let ultimo = analizar(comienzo, ventana)?;
+        Ok(Silencios {
+            intro: primero.intro,
+            final_desde: ultimo.final_desde.map(|punto| punto + comienzo),
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[derive(Deserialize)]
@@ -986,11 +1078,16 @@ fn read_audio_bytes(path: String) -> Result<tauri::ipc::Response, String> {
 // Mismo comando que en Linux, pero en vez de un servidor MPRIS alimenta el
 // panel multimedia de Windows (windows_medios.rs).
 #[tauri::command]
-fn mpris_publish(state: serde_json::Value) {
+fn mpris_publish(app: tauri::AppHandle, state: serde_json::Value) {
     #[cfg(windows)]
-    windows_medios::publicar(state);
+    {
+        if let Ok(actividad) = serde_json::from_value(state.clone()) {
+            discord::publicar(&app, &actividad);
+        }
+        windows_medios::publicar(state);
+    }
     #[cfg(not(windows))]
-    let _ = state;
+    let _ = (app, state);
 }
 
 // El panel de Windows no tiene «me gusta»: el comando existe porque el front
@@ -1182,6 +1279,7 @@ fn main() {
             read_track_meta,
             save_track_meta,
             read_audio_quality,
+            detectar_silencios,
             audio_output::read_audio_output,
             read_local_lyrics,
             descargar_letra,
@@ -1192,8 +1290,11 @@ fn main() {
             youtube::iniciar_sesion_youtube,
             youtube::cerrar_sesion_youtube,
             youtube::leer_biblioteca_youtube,
+            youtube::buscar_youtube_music,
+            youtube::fuente_audio_youtube,
             youtube::foto_artista_youtube,
             youtube::descargar_pista_youtube,
+            youtube::cancelar_descarga_youtube,
             youtube::recuperar_portada_youtube,
             youtube::preparar_video_inmersivo,
             youtube::leer_almacenamiento,
@@ -1269,4 +1370,23 @@ fn acento_del_sistema() -> Option<String> {
         color(4)?,
         color(1)?
     ))
+}
+
+#[cfg(test)]
+mod pruebas_silencios {
+    use super::bordes_silenciosos;
+
+    #[test]
+    fn salta_los_bordes_y_respeta_las_pausas_interiores() {
+        let informe = "silence_start: 0\nsilence_end: 1.5 | silence_duration: 1.5\n\
+            silence_start: 4\nsilence_end: 5 | silence_duration: 1\n\
+            silence_start: 8.5\nsilence_end: 10 | silence_duration: 1.5";
+        let silencios = bordes_silenciosos(informe, 10.0);
+        assert_eq!(silencios.intro, Some(1.5));
+        assert_eq!(silencios.final_desde, Some(8.5));
+
+        let solo_silencio = bordes_silenciosos("silence_start: 0\nsilence_end: 10", 10.0);
+        assert_eq!(solo_silencio.intro, None);
+        assert_eq!(solo_silencio.final_desde, None);
+    }
 }

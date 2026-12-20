@@ -70,7 +70,7 @@
       album: t.album || '',
       // Las remotas solo para la actual y las cuatro que enseña la isla: cada una es una descarga.
       art_url: Math.abs(i - idx) <= ART_WINDOW ? (t.cover || (Math.abs(i - idx) <= 4 ? portadaLocal(t) : '')) : '',
-      length: Math.round((t.duration || 0) * 1e6),
+      length: Math.round((t.duration || (i === idx && playbackLoaded && Number.isFinite(audio.duration) ? audio.duration : 0)) * 1e6),
       favorite: isFavorite(t.path),
     }));
 
@@ -87,6 +87,9 @@
       loop_status: REPEAT_TO_LOOP[state.repeat] || 'None',
       queue,
       index: idx,
+      discord_app_id: idDiscordActivo(),
+      discord_art: state.queue?.[idx]?.artwork || '',
+      discord_video_id: state.queue?.[idx]?.youtube_id || (state.queue?.[idx]?.youtubeRemota ? state.queue[idx].id : ''),
     };
   }
 
@@ -173,6 +176,7 @@
       pending = null;
       const mpris = snapshot();
       syncMediaSession(mpris);
+      pintarVistaPreviaDiscord(state.queue[mpris.index], mpris);
       invoke('mpris_publish', { state: mpris }).catch(() => { });
       const current = mpris.queue[mpris.index];
       if (!current) {

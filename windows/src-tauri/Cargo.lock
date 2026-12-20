@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "bookos-player"
-version = "0.8.0"
+version = "0.8.6"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",

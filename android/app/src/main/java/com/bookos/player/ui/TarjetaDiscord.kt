@@ -1,5 +1,6 @@
 package com.bookos.player.ui
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,17 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,8 +30,8 @@ import com.bookos.player.discord.PresenciaDiscord.Estado
 internal fun TarjetaDiscord() {
     val discord = LocalInterfaz.current.app.discord
     val estado by discord.estado.collectAsStateWithLifecycle()
-    val vinculada by discord.vinculada.collectAsStateWithLifecycle()
-    LaunchedEffect(discord) { discord.activar() }
+    val habilitada by discord.habilitada.collectAsStateWithLifecycle()
+    val ordenador by LocalInterfaz.current.app.vinculo.ordenador.collectAsStateWithLifecycle()
     val color = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -52,29 +52,25 @@ internal fun TarjetaDiscord() {
                 Text(stringResource(R.string.discord_actividad), style = MaterialTheme.typography.labelLarge)
             }
         }
-        Text(stringResource(when (estado) {
-            Estado.NO_DISPONIBLE -> R.string.discord_no_disponible
-            Estado.COMPROBANDO -> R.string.discord_comprobando
-            Estado.DESCONECTADO -> R.string.discord_desconectado
-            Estado.AUTORIZANDO -> R.string.discord_autorizando
-            Estado.CONECTANDO -> R.string.discord_conectando
-            Estado.LISTO -> R.string.discord_listo
-            Estado.COMPARTIENDO -> R.string.discord_compartiendo
-            Estado.DESVINCULANDO -> R.string.discord_desvinculando
-            Estado.ERROR -> R.string.discord_error
-            Estado.ALMACEN -> R.string.discord_almacen
-            Estado.REVOCACION -> R.string.discord_revocacion
-            Estado.CADUCADO -> R.string.discord_caducado
-        }), style = MaterialTheme.typography.bodyMedium)
-        if (estado in setOf(Estado.DESCONECTADO, Estado.ERROR, Estado.CADUCADO)) {
-            Button(onClick = discord::conectar, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (vinculada) R.string.discord_reintentar else R.string.discord_entrar))
-            }
-        }
-        if (vinculada || estado in setOf(Estado.AUTORIZANDO, Estado.CONECTANDO, Estado.ALMACEN)) {
-            TextButton(onClick = discord::desvincular, enabled = estado != Estado.DESVINCULANDO,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (vinculada || estado == Estado.ALMACEN) R.string.discord_salir else R.string.discord_cancelar))
+        if (ordenador == null) {
+            Text(stringResource(R.string.discord_sin_ordenador), style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text(stringResource(when (estado) {
+                Estado.DESCONECTADO -> R.string.discord_desconectado
+                Estado.LISTO -> R.string.discord_listo
+                Estado.COMPARTIENDO -> R.string.discord_compartiendo
+                Estado.SIN_RESPUESTA -> R.string.discord_sin_respuesta
+                Estado.RECHAZADO -> R.string.discord_rechazado
+                Estado.PC_ANTIGUO -> R.string.discord_pc_antiguo
+                Estado.APAGADO_EN_PC -> R.string.discord_apagado_en_pc
+            }), style = MaterialTheme.typography.bodyMedium)
+            Row(
+                Modifier.fillMaxWidth().toggleable(habilitada, role = Role.Switch, onValueChange = discord::configurar),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.discord_interruptor))
+                Switch(checked = habilitada, onCheckedChange = null)
             }
         }
     }

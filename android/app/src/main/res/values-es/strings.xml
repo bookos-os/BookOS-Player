@@ -411,22 +411,15 @@
     <string name="ahorrar_datos_detalle">Menos calidad en streaming; con wifi, siempre la máxima</string>
     <!-- Discord listening activity -->
     <string name="discord_titulo">Compartir música en Discord</string>
-    <string name="discord_detalle">Muestra la canción, el artista, la portada y el progreso en tu perfil mientras escuchas. Tú decides si compartir.</string>
+    <string name="discord_detalle">Tu ordenador vinculado muestra en tu perfil de Discord lo que suena. Tiene que estar encendido, con BookOS Player y Discord abiertos.</string>
     <string name="discord_actividad">Escuchando</string>
-    <string name="discord_no_disponible">Discord no está disponible en esta versión.</string>
-    <string name="discord_comprobando">Comprobando si tu cuenta está vinculada…</string>
     <string name="discord_desconectado">No estás compartiendo música.</string>
-    <string name="discord_autorizando">Autoriza BookOS Player en Discord o en el navegador.</string>
-    <string name="discord_conectando">Conectando con Discord…</string>
-    <string name="discord_listo">Cuenta vinculada. La actividad aparece cuando reproduces música.</string>
+    <string name="discord_listo">Listo para compartir cuando empieces a escuchar.</string>
     <string name="discord_compartiendo">Compartiendo lo que escuchas.</string>
-    <string name="discord_desvinculando">Desvinculando la cuenta…</string>
-    <string name="discord_error">No se pudo actualizar Discord. Comprueba tu conexión e inténtalo de nuevo.</string>
-    <string name="discord_almacen">No se pudo usar el almacén seguro. Desvincula y vuelve a iniciar sesión.</string>
-    <string name="discord_revocacion">Ya no se comparte música. Para retirar el permiso, quita BookOS Player en Ajustes de Discord → Aplicaciones autorizadas.</string>
-    <string name="discord_caducado">La autorización caducó. Inicia sesión de nuevo para seguir compartiendo.</string>
-    <string name="discord_reintentar">Volver a conectar</string>
-    <string name="discord_entrar">Iniciar sesión con Discord</string>
-    <string name="discord_salir">Desvincular Discord</string>
-    <string name="discord_cancelar">Cancelar</string>
+    <string name="discord_interruptor">Compartir actividad</string>
+    <string name="discord_sin_ordenador">Vincula primero tu ordenador para compartir lo que escuchas.</string>
+    <string name="discord_sin_respuesta">El ordenador no contesta. Comprueba que está encendido y en la misma red.</string>
+    <string name="discord_rechazado">El ordenador ya no acepta este vínculo. Vincúlalo otra vez.</string>
+    <string name="discord_pc_antiguo">Actualiza BookOS Player en el ordenador.</string>
+    <string name="discord_apagado_en_pc">Activa Discord Rich Presence en BookOS Player del ordenador.</string>
 </resources>

@@ -8,6 +8,7 @@ extern "C" {
 #endif
 typedef void (*bp_ds_event)(int, const char*, const char*);
 void* bp_ds_create(uint64_t app, bp_ds_event event);
+void* bp_ds_create_direct(uint64_t app, bp_ds_event event);
 void bp_ds_pump(void*);
 void bp_ds_login(void*);
 void bp_ds_restore(void*, const char* refresh_token);

@@ -337,6 +337,7 @@ fn atender(conexion: TcpStream) -> std::io::Result<()> {
         "hola" => json!({ "nombre": nombre_equipo(), "version": env!("CARGO_PKG_VERSION") }),
         "sesion" => sesion_youtube(),
         "listas" => listas_descargadas(),
+        "actividad" => json!({ "discord": publicar_movil(&peticion) }),
         _ => return responder(&mut salida, "404 Not Found", &[]),
     };
     let cifrada = cifrar(
@@ -345,6 +346,17 @@ fn atender(conexion: TcpStream) -> std::io::Result<()> {
         respuesta.to_string().as_bytes(),
     );
     responder(&mut salida, "200 OK", &cifrada)
+}
+
+/// El publicador de Discord usa el socket Unix del cliente: en Windows no lo hay aquí.
+fn publicar_movil(peticion: &Value) -> bool {
+    #[cfg(unix)]
+    return crate::discord::publicar_movil(peticion);
+    #[cfg(not(unix))]
+    {
+        let _ = peticion;
+        false
+    }
 }
 
 fn responder(salida: &mut TcpStream, estado: &str, cuerpo: &[u8]) -> std::io::Result<()> {

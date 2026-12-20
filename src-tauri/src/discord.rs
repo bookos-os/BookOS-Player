@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -32,27 +33,85 @@ struct Pedido {
     actividad: Value,
 }
 
+enum Mensaje {
+    Pc(Pedido),
+    Movil(Value),
+}
+
+static CANAL: OnceLock<Sender<Mensaje>> = OnceLock::new();
+/// Si el usuario tiene Discord activado aquí; el móvil lo pregunta para avisar.
+static ACTIVADO: AtomicBool = AtomicBool::new(false);
+/// El móvil repite cada 15 s: tres latidos perdidos significan que ya no está.
+const CADUCIDAD_MOVIL: Duration = Duration::from_secs(45);
+
 /// No bloquea: el socket lo atiende un hilo propio.
 pub(crate) fn publicar(app: &AppHandle, estado: &crate::mpris::PlayerState) {
-    static CANAL: OnceLock<Sender<Pedido>> = OnceLock::new();
     // Sin identificador nunca se arranca el hilo; después sí hay que avisarle
     // de que se ha borrado.
     if estado.discord_app_id.is_empty() && CANAL.get().is_none() {
         return;
     }
+    ACTIVADO.store(!estado.discord_app_id.is_empty(), Ordering::Relaxed);
     let canal = CANAL.get_or_init(|| {
-        let (envio, recibo) = mpsc::channel::<Pedido>();
+        let (envio, recibo) = mpsc::channel::<Mensaje>();
         let app = app.clone();
         std::thread::spawn(move || atender(recibo, &app));
         envio
     });
-    let ahora = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
-    let _ = canal.send(Pedido {
+    let _ = canal.send(Mensaje::Pc(Pedido {
         app_id: estado.discord_app_id.clone(),
-        actividad: actividad(estado, ahora),
-    });
+        actividad: actividad(estado, epoca_ms()),
+    }));
+}
+
+/// Lo que suena en el móvil vinculado. No pasa por MPRIS: las teclas
+/// multimedia del PC siguen mandando en su propio reproductor.
+/// Devuelve si aquí hay Discord activado.
+pub(crate) fn publicar_movil(peticion: &Value) -> bool {
+    if let Some(canal) = CANAL.get() {
+        let _ = canal.send(Mensaje::Movil(actividad_movil(peticion, epoca_ms())));
+    }
+    ACTIVADO.load(Ordering::Relaxed)
+}
+
+fn epoca_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+/// El móvil manda la posición y no el instante de inicio, para que un reloj
+/// desajustado no descoloque la barra.
+fn actividad_movil(p: &Value, ahora_ms: i64) -> Value {
+    let texto = |clave: &str| p[clave].as_str().unwrap_or_default().to_owned();
+    // Una semana como tope: evita desbordar al pasar a microsegundos.
+    let micros = |clave: &str| p[clave].as_i64().unwrap_or(0).clamp(0, 604_800_000) * 1000;
+    let titulo = texto("titulo");
+    if titulo.is_empty() {
+        return Value::Null;
+    }
+    let estado = crate::mpris::PlayerState {
+        status: "Playing".into(),
+        position: micros("posicion"),
+        discord_art: texto("portada"),
+        queue: vec![crate::mpris::Track {
+            title: titulo,
+            artist: texto("artista"),
+            album: texto("album"),
+            length: micros("duracion"),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    actividad(&estado, ahora_ms)
+}
+
+fn elegir<'a>(pc: &'a Value, movil: &'a Value, edad_movil: Duration) -> &'a Value {
+    if pc.is_null() && edad_movil < CADUCIDAD_MOVIL {
+        movil
+    } else {
+        pc
+    }
 }
 
 /// Discord rechaza textos de menos de 2 o más de 128 caracteres.
@@ -115,7 +174,7 @@ fn equivalentes(a: &Value, b: &Value) -> bool {
         && a.is_null() == b.is_null()
 }
 
-fn atender(recibo: mpsc::Receiver<Pedido>, app: &AppHandle) {
+fn atender(recibo: mpsc::Receiver<Mensaje>, app: &AppHandle) {
     let mut conexion = None;
     let mut app_id = String::new();
     let mut enviado = Value::Null;
@@ -123,6 +182,8 @@ fn atender(recibo: mpsc::Receiver<Pedido>, app: &AppHandle) {
         app_id: String::new(),
         actividad: Value::Null,
     };
+    let mut movil = Value::Null;
+    let mut visto_movil = Instant::now();
     let mut proxima_conexion = Instant::now();
     let mut proximo_envio = Instant::now();
     let mut proximo_ping = Instant::now();
@@ -141,13 +202,19 @@ fn atender(recibo: mpsc::Receiver<Pedido>, app: &AppHandle) {
         }
     };
     loop {
-        match recibo.recv_timeout(Duration::from_secs(1)) {
-            Ok(nuevo) => pedido = nuevo,
-            Err(RecvTimeoutError::Timeout) => {}
+        let primero = match recibo.recv_timeout(Duration::from_secs(1)) {
+            Ok(nuevo) => Some(nuevo),
+            Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return,
-        }
-        while let Ok(nuevo) = recibo.try_recv() {
-            pedido = nuevo;
+        };
+        for mensaje in primero.into_iter().chain(recibo.try_iter()) {
+            match mensaje {
+                Mensaje::Pc(nuevo) => pedido = nuevo,
+                Mensaje::Movil(actividad) => {
+                    movil = actividad;
+                    visto_movil = Instant::now();
+                }
+            }
         }
         let ahora = Instant::now();
         if app_id != pedido.app_id {
@@ -186,16 +253,17 @@ fn atender(recibo: mpsc::Receiver<Pedido>, app: &AppHandle) {
         let Some(socket) = conexion.as_mut() else {
             continue;
         };
-        let resultado = if ahora >= proximo_envio && !equivalentes(&enviado, &pedido.actividad) {
+        let deseada = elegir(&pedido.actividad, &movil, visto_movil.elapsed());
+        let resultado = if ahora >= proximo_envio && !equivalentes(&enviado, deseada) {
             nonce += 1;
             let orden = json!({
                 "cmd": "SET_ACTIVITY",
-                "args": { "pid": std::process::id(), "activity": pedido.actividad },
+                "args": { "pid": std::process::id(), "activity": deseada },
                 "nonce": nonce.to_string(),
             });
             let resultado = intercambiar(socket, ORDEN, &orden);
             if resultado.is_ok() {
-                enviado = pedido.actividad.clone();
+                enviado = deseada.clone();
                 informar(
                     &app_id,
                     if enviado.is_null() {
@@ -392,6 +460,20 @@ mod pruebas {
         )
         .expect("Discord confirma la actividad");
         par.join().expect("el servidor completó el intercambio");
+    }
+
+    #[test]
+    fn el_movil_solo_suena_si_el_pc_calla_y_no_ha_caducado() {
+        let movil = actividad_movil(
+            &json!({ "titulo": "Móvil", "posicion": 5_000, "duracion": 60_000 }),
+            100_000,
+        );
+        assert_eq!(movil["timestamps"], json!({ "start": 95_000, "end": 155_000 }));
+        let pc = json!({ "details": "PC" });
+        assert_eq!(elegir(&pc, &movil, Duration::ZERO), &pc);
+        assert_eq!(elegir(&Value::Null, &movil, Duration::ZERO), &movil);
+        assert_eq!(elegir(&Value::Null, &movil, CADUCIDAD_MOVIL), &Value::Null);
+        assert_eq!(actividad_movil(&json!({}), 100_000), Value::Null);
     }
 
     #[test]

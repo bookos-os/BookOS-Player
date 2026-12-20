@@ -15,7 +15,7 @@ struct Scope {
 };
 void event(int kind, const char* text, const char*) {
     if (!env || !platform || !callback || env->ExceptionCheck()) return;
-    // The bridge only emits static ASCII codes and opaque OAuth tokens.
+    // Los estados que devuelve el puente son ASCII y no necesitan conversión UTF-8.
     auto str=env->NewStringUTF(text);
     if (!str) return;
     env->CallStaticVoidMethod(platform,callback,static_cast<jint>(kind),str);
@@ -38,21 +38,12 @@ extern "C" JNIEXPORT jlong JNICALL JNI_METHOD(create)(JNIEnv* e,jclass owner,jlo
     platform=static_cast<jclass>(e->NewGlobalRef(owner));
     if (!platform) return 0;
     callback=e->GetStaticMethodID(platform,"eventFromNative","(ILjava/lang/String;)V");
-    auto h=callback ? bp_ds_create(static_cast<uint64_t>(id),event) : nullptr;
+    auto h=callback ? bp_ds_create_direct(static_cast<uint64_t>(id),event) : nullptr;
     if (!h) { e->DeleteGlobalRef(platform); platform=nullptr; callback=nullptr; }
     return static_cast<jlong>(reinterpret_cast<intptr_t>(h));
 }
 extern "C" JNIEXPORT void JNICALL JNI_METHOD(pump)(JNIEnv* e,jclass,jlong n) {
     Scope s(e); bp_ds_pump(handle(n));
-}
-extern "C" JNIEXPORT void JNICALL JNI_METHOD(login)(JNIEnv* e,jclass,jlong n) {
-    Scope s(e); bp_ds_login(handle(n));
-}
-extern "C" JNIEXPORT void JNICALL JNI_METHOD(restore)(JNIEnv* e,jclass,jlong n,jbyteArray refresh) {
-    Scope s(e); try { const auto token=bytes(e,refresh); bp_ds_restore(handle(n),token.c_str()); } catch (...) { event(5,"sdk_error",""); }
-}
-extern "C" JNIEXPORT void JNICALL JNI_METHOD(revoke)(JNIEnv* e,jclass,jlong n,jbyteArray refresh) {
-    Scope s(e); try { const auto token=bytes(e,refresh); bp_ds_revoke_stored(handle(n),token.c_str()); } catch (...) { event(5,"revoke_unconfirmed",""); }
 }
 extern "C" JNIEXPORT void JNICALL JNI_METHOD(activity)(JNIEnv* e,jclass,jlong n,jbyteArray title,jbyteArray artist,jbyteArray album,jbyteArray cover,jlong start,jlong end) {
     Scope s(e);

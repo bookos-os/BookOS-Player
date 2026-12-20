@@ -16,9 +16,6 @@ internal object DiscordSdkPlatform {
     @JvmStatic fun eventFromNative(kind: Int, text: String) { callback?.invoke(kind, text) }
     @JvmStatic external fun create(id: Long): Long
     @JvmStatic external fun pump(handle: Long)
-    @JvmStatic external fun login(handle: Long)
-    @JvmStatic external fun restore(handle: Long, refresh: ByteArray)
-    @JvmStatic external fun revoke(handle: Long, refresh: ByteArray?)
     @JvmStatic external fun activity(handle: Long, title: ByteArray, artist: ByteArray, album: ByteArray,
                                      cover: ByteArray, start: Long, end: Long)
     @JvmStatic external fun clear(handle: Long)
