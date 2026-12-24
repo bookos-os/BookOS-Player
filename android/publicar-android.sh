@@ -9,6 +9,7 @@ TOKEN_FILE="$HOME/.config/bookos-player/github.token"
 GRADLE_APP="app/build.gradle.kts"
 
 SOLO_COMPILAR=false
+CON_DISCORD=false
 POSITIONALS=()
 
 uso() {
@@ -19,9 +20,8 @@ Opciones:
   --solo-compilar  Compila y firma el APK sin subir a GitHub.
   -h, --help       Muestra esta ayuda.
 
-Se usa el AAR oficial de Social SDK 1.10 o posterior de
-$HOME/.config/bookos-player/discord_partner_sdk.aar.
-BOOKOS_DISCORD_ANDROID_AAR permite indicar otra ruta absoluta.
+  --con-discord    Incluye el Social SDK oficial de Discord.
+                   BOOKOS_DISCORD_ANDROID_AAR permite indicar su ruta absoluta.
 
 La firma se lee de $FIRMA
 (storeFile, storePassword, keyAlias, keyPassword). Guarda copia de esa
@@ -38,6 +38,7 @@ while [[ $# -gt 0 ]]; do
   # «- » y se tomaban por una opción desconocida.
   if [[ ${#POSITIONALS[@]} -gt 0 ]]; then POSITIONALS+=("$1"); shift; continue; fi
   case "$1" in
+    --con-discord) CON_DISCORD=true; shift ;;
     --solo-compilar) SOLO_COMPILAR=true; shift ;;
     -h|--help) uso; exit 0 ;;
     -*) echo "Opción desconocida: $1" >&2; uso >&2; exit 1 ;;
@@ -49,7 +50,7 @@ VERSION="${POSITIONALS[0]:-}"
 NOTAS="${POSITIONALS[1]:-}"
 
 AAR_DISCORD="${BOOKOS_DISCORD_ANDROID_AAR:-$HOME/.config/bookos-player/discord_partner_sdk.aar}"
-if [[ "$AAR_DISCORD" != /* || ! -f "$AAR_DISCORD" ]]; then
+if $CON_DISCORD && [[ "$AAR_DISCORD" != /* || ! -f "$AAR_DISCORD" ]]; then
   echo "No se encontró el AAR oficial de Discord en $AAR_DISCORD. Usa una ruta absoluta con BOOKOS_DISCORD_ANDROID_AAR." >&2
   exit 1
 fi
@@ -76,14 +77,21 @@ if [[ ! -f "$FIRMA" ]]; then
   exit 1
 fi
 
-echo "==> Compilando BookOS Player v$VERSION para Android con Discord..."
-./gradlew -q :app:assembleDiscordRelease \
-  "-PbookosDiscordSdkAar=$AAR_DISCORD" \
-  "-PbookosDiscordAppId=${BOOKOS_DISCORD_APP_ID:-1583467650783383574}"
+echo "==> Compilando BookOS Player v$VERSION para Android..."
+if $CON_DISCORD; then
+  ./gradlew -q :app:assembleDiscordRelease \
+    "-PbookosDiscordSdkAar=$AAR_DISCORD" \
+    "-PbookosDiscordAppId=${BOOKOS_DISCORD_APP_ID:-1583467650783383574}"
+  DIRECTORIO_APK="app/build/outputs/apk/discord/release"
+  VARIANTE="discordRelease"
+else
+  ./gradlew -q :app:assembleRelease -PbookosDiscordSdkAar=
+  DIRECTORIO_APK="app/build/outputs/apk/release"
+  VARIANTE="release"
+fi
 
-DIRECTORIO_APK="app/build/outputs/apk/discord/release"
-ARCHIVO_APK="$(jq -er --arg version "$VERSION" '
-  select(.variantName == "discordRelease") |
+ARCHIVO_APK="$(jq -er --arg version "$VERSION" --arg variante "$VARIANTE" '
+  select(.variantName == $variante) |
   .elements[] | select(.type == "SINGLE" and .versionName == $version) | .outputFile
 ' "$DIRECTORIO_APK/output-metadata.json")"
 APK="$DIRECTORIO_APK/$ARCHIVO_APK"
@@ -96,11 +104,13 @@ APKSIGNER="$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/apksigner 
 "$APKSIGNER" verify "$APK"
 
 # Comprueba el APK empaquetado antes de reemplazar el que reciben los usuarios.
-CONTENIDO_APK="$(unzip -Z1 "$APK")"
-if ! grep -Fxq 'lib/arm64-v8a/libbookos_discord_android.so' <<<"$CONTENIDO_APK" ||
-   ! grep -Fxq 'lib/arm64-v8a/libdiscord_partner_sdk.so' <<<"$CONTENIDO_APK"; then
-  echo "El APK no contiene la integración completa de Discord para ARM64." >&2
-  exit 1
+if $CON_DISCORD; then
+  CONTENIDO_APK="$(unzip -Z1 "$APK")"
+  if ! grep -Fxq 'lib/arm64-v8a/libbookos_discord_android.so' <<<"$CONTENIDO_APK" ||
+     ! grep -Fxq 'lib/arm64-v8a/libdiscord_partner_sdk.so' <<<"$CONTENIDO_APK"; then
+    echo "El APK no contiene la integración completa de Discord para ARM64." >&2
+    exit 1
+  fi
 fi
 
 # El nombre lleva la versión: el actualizador de la app busca el primer

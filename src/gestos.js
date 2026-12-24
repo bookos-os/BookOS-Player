@@ -7,7 +7,7 @@ const tarjetaAtras = document.createElement('div');
 tarjetaAtras.className = 'back-card';
 tarjetaAtras.hidden = true;
 tarjetaAtras.setAttribute('aria-hidden', 'true');
-tarjetaAtras.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span></span>';
+tarjetaAtras.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><g transform="rotate(180 12 12)"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg><span></span>';
 const tituloAtras = tarjetaAtras.querySelector('span');
 contenido.append(tarjetaAtras);
 

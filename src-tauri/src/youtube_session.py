@@ -211,6 +211,9 @@ def biblioteca(yt, idioma):
 def principal():
     texto = sys.stdin.read()
     accion = sys.argv[1]
+    if accion == "anadir":
+        pedido = json.loads(texto)
+        texto = pedido["sesion"]
     if accion == "artista":
         return foto_artista(YTMusic(language=sys.argv[2]), texto)
     if accion == "alternativas":
@@ -224,6 +227,9 @@ def principal():
     except (CookieError, TypeError, ValueError, YTMusicUserError):
         sys.exit(11)
     yt = YTMusic(auth=json.dumps(cabeceras), language=sys.argv[2])
+    if accion == "anadir":
+        resultado = yt.add_playlist_items(pedido["lista"], videoIds=pedido["videos"])
+        return isinstance(resultado, dict) and resultado.get("status") == "STATUS_SUCCEEDED"
     if accion == "verificar":
         yt.get_library_playlists(limit=1)
         return cabeceras

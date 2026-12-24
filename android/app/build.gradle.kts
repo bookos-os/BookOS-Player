@@ -17,7 +17,7 @@ val firma = Properties().apply {
 // Opt-in for publisher builds only. The public identifier and SDK do not
 // belong in user settings. Keep the official AAR out of this checkout.
 val discordAar = providers.gradleProperty("bookosDiscordSdkAar")
-    .orElse(providers.environmentVariable("BOOKOS_DISCORD_ANDROID_AAR")).orNull?.let(::File)
+    .orElse(providers.environmentVariable("BOOKOS_DISCORD_ANDROID_AAR")).orNull?.takeIf { it.isNotBlank() }?.let(::File)
 val discordId = providers.gradleProperty("bookosDiscordAppId")
     .orElse(providers.environmentVariable("BOOKOS_DISCORD_APP_ID")).orNull
 val discordAbis = discordAar?.let { aar ->
@@ -51,8 +51,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.bookos.player.PruebaFundido"
         targetSdk = 37
-        versionCode = 806
-        versionName = "0.8.6"
+        versionCode = 807
+        versionName = "0.8.7"
         // Permite probar el aviso con el código actual sin rebajar el código de instalación.
         providers.gradleProperty("versionPrueba").orNull?.let { versionName = it }
     }

@@ -82,6 +82,7 @@ data class ListaReproduccion(
     val rutas: List<String>,
     val fijada: Boolean,
     val youtubeId: String? = null,
+    val pendientesYouTube: List<String>? = null,
     val youtubeTitulo: String? = null,
     val ultimaSincronizacionMs: Long = 0,
     val cancionesAnadidas: Int = 0,
@@ -167,7 +168,16 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
     }
 
     fun editarLista(id: String, cambio: (ListaReproduccion) -> ListaReproduccion) {
-        _listas.update { listas -> listas.map { if (it.id == id) cambio(it) else it } }
+        _listas.update { listas ->
+            listas.map {
+                if (it.id != id) it else {
+                    val nueva = cambio(it)
+                    val pendientes = nueva.pendientesYouTube
+                    if (pendientes.isNullOrEmpty()) nueva
+                    else nueva.copy(pendientesYouTube = pendientes.intersect(nueva.rutas.toSet()).toList())
+                }
+            }
+        }
         guardar()
     }
 
@@ -176,7 +186,8 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
         editarLista(id) { lista ->
             val nuevas = (lista.rutas + rutas).distinct()
             anadidas = nuevas.size - lista.rutas.size
-            lista.copy(rutas = nuevas)
+            val pendientes = lista.pendientesYouTube?.plus(nuevas - lista.rutas.toSet())
+            lista.copy(rutas = nuevas, pendientesYouTube = pendientes)
         }
         return anadidas
     }
@@ -277,6 +288,7 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     .put("rutas", JSONArray(l.rutas))
                     .put("fijada", l.fijada)
                     .putOpt("youtubeId", l.youtubeId)
+                    .putOpt("pendientesYouTube", l.pendientesYouTube?.let { JSONArray(it) })
                     .putOpt("youtubeTitulo", l.youtubeTitulo)
                     .put("ultimaSincronizacionMs", l.ultimaSincronizacionMs)
                     .put("cancionesAnadidas", l.cancionesAnadidas)
@@ -341,6 +353,7 @@ class Estado(contexto: Context, private val ambito: CoroutineScope) {
                     rutas = l.optJSONArray("rutas").textos(),
                     fijada = l.optBoolean("fijada"),
                     youtubeId = l.optString("youtubeId").takeIf { it.isNotBlank() },
+                    pendientesYouTube = l.optJSONArray("pendientesYouTube")?.textos(),
                     youtubeTitulo = l.optString("youtubeTitulo").takeIf { it.isNotBlank() },
                     ultimaSincronizacionMs = l.optLong("ultimaSincronizacionMs"),
                     cancionesAnadidas = l.optInt("cancionesAnadidas"),

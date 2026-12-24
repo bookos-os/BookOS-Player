@@ -220,6 +220,25 @@ class DescargasYouTube(private val contexto: Context, private val ambito: Corout
                 val pendientes = canciones.filter { it.ruta in incorporadas }
                 estado.registrarRemotas(pendientes)
                 encolar(pendientes)
+
+                val enviar = actual.pendientesYouTube.orEmpty()
+                val youtube = contexto.app.youtube
+                if (enviar.isEmpty() || !youtube.conectado.value) return@launch
+                val resueltas = enviar.mapNotNull { ruta ->
+                    val video = if (ruta.startsWith("bookos-youtube://")) ruta.substringAfter("://")
+                        else conocidas[ruta]?.let(youtube::buscarId)
+                    video?.let { ruta to it }
+                }.toMap()
+                val vigente = estado.listas.value.firstOrNull { it.id == id && it.youtubeId == origen } ?: return@launch
+                val actuales = resueltas.filterKeys { it in vigente.pendientesYouTube.orEmpty() }
+                val videos = actuales.values.toSet() - canciones.map { it.ruta.substringAfter("://") }.toSet()
+                if (videos.isNotEmpty()) youtube.anadir(origen, videos)
+                estado.editarLista(id) {
+                    if (it.youtubeId != origen) it else it.copy(pendientesYouTube = it.pendientesYouTube?.minus(actuales.keys))
+                }
+                if (resueltas.size < enviar.size) {
+                    _erroresListas.update { it + (id to "Quedan canciones sin coincidencia única en YouTube Music") }
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 android.util.Log.w("BookOS.Descargas", "No se pudo sincronizar la lista", e)

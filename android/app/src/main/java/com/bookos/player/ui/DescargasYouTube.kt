@@ -154,7 +154,7 @@ fun DialogoVincularYouTube(listaId: String?, alCerrar: () -> Unit) {
             TextButton(enabled = idRemoto != null && (listaId != null || nombre.isNotBlank()), onClick = {
                 val remoto = idRemoto ?: return@TextButton
                 val id = listaId ?: ui.app.estado.crearLista(nombre)
-                ui.app.estado.editarLista(id) { it.copy(youtubeId = remoto, youtubeTitulo = seleccionada?.titulo ?: "YouTube Music", ultimaSincronizacionMs = 0, cancionesAnadidas = 0) }
+                ui.app.estado.editarLista(id) { it.copy(youtubeId = remoto, pendientesYouTube = if (it.youtubeId == remoto) it.pendientesYouTube.orEmpty() else emptyList(), youtubeTitulo = seleccionada?.titulo ?: "YouTube Music", ultimaSincronizacionMs = 0, cancionesAnadidas = 0) }
                 ui.app.descargasYouTube.sincronizarLista(id)
                 alCerrar()
                 if (listaId == null) ui.ir(Pantalla.DescargasYouTube)

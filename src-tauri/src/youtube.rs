@@ -365,6 +365,21 @@ async fn conexion_medida() -> bool {
 }
 
 #[tauri::command]
+pub(crate) async fn anadir_a_youtube(lista: String, videos: Vec<String>) -> Result<(), Fallo> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sesion = fs::read_to_string(ruta_sesion()).map_err(|_| Fallo::Sesion)?;
+        let pedido = serde_json::json!({"sesion": sesion, "lista": lista, "videos": videos});
+        let salida = ejecutar_conector("anadir", "es", pedido.to_string().as_bytes())?;
+        match serde_json::from_slice::<bool>(&salida) {
+            Ok(true) => Ok(()),
+            _ => Err(Fallo::Consulta),
+        }
+    })
+    .await
+    .map_err(|_| Fallo::Consulta)?
+}
+
+#[tauri::command]
 pub(crate) async fn leer_biblioteca_youtube(idioma: String) -> Result<Vec<ListaCuenta>, Fallo> {
     tauri::async_runtime::spawn_blocking(move || {
         let sesion = fs::read(ruta_sesion()).map_err(|error| {
@@ -551,6 +566,10 @@ fn yt_dlp() -> Command {
         "1",
         "--js-runtimes",
         "node",
+        // Recién instalado no hay venv: así el de Fedora baja de su propio
+        // proyecto el resolutor que no empaqueta (comprueba el hash él mismo).
+        "--remote-components",
+        "ejs:github",
     ]);
     cmd
 }

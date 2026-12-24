@@ -153,7 +153,27 @@ class YouTubeMusic(private val contexto: Context) {
         )
     }
 
-    private fun browse(cuerpo: JSONObject, parametros: String = ""): JSONObject {
+    internal fun buscarId(cancion: com.bookos.player.datos.Cancion): String? {
+        if (cancion.titulo.isBlank() || cancion.artista.isBlank()) return null
+        val consulta = JSONObject().put("query", "${cancion.titulo} ${cancion.artista}")
+            .put("params", "EgWKAQIIAWoMEA4QChADEAQQCRAF")
+        val filas = browse(consulta, ruta = "search").buscar("musicShelfRenderer")
+            ?.optJSONArray("contents") ?: return null
+        return filas.objetos().mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer")?.let(::pista) }
+            .filter { it.titulo.equals(cancion.titulo, true) && it.artista.substringBefore(" • ").equals(cancion.artista, true) }
+            .map { it.id }.distinct().singleOrNull()
+    }
+
+    internal fun anadir(lista: String, videos: Set<String>) {
+        val acciones = JSONArray()
+        videos.forEach { acciones.put(JSONObject().put("action", "ACTION_ADD_VIDEO").put("addedVideoId", it)) }
+        val pedido = JSONObject().put("playlistId", lista).put("actions", acciones)
+        if (browse(pedido, ruta = "browse/edit_playlist").optString("status") != "STATUS_SUCCEEDED") {
+            throw IOException("YouTube Music no confirmó los cambios")
+        }
+    }
+
+    private fun browse(cuerpo: JSONObject, parametros: String = "", ruta: String = "browse"): JSONObject {
         val sesion = JSONObject(archivo.takeIf { it.isFile }?.readText() ?: throw SesionCaducada())
         val cookie = sesion.getString("cookie")
         val sapisid = cookie.split(';').map { it.trim() }
@@ -168,7 +188,7 @@ class YouTubeMusic(private val contexto: Context) {
             .put("clientVersion", "1.$fecha.01.00")
             .put("hl", Locale.getDefault().language)))
         val datos = cuerpo.toString().toByteArray()
-        val conexion = (URL("$ORIGEN/youtubei/v1/browse?prettyPrint=false$parametros").openConnection() as HttpURLConnection).apply {
+        val conexion = (URL("$ORIGEN/youtubei/v1/$ruta?prettyPrint=false$parametros").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 20_000
             requestMethod = "POST"

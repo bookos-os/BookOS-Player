@@ -66,7 +66,7 @@ const TRADUCCIONES = {
   es: {
     songs: 'Canciones', albums: 'Álbumes', artists: 'Artistas',
     playlists: 'Listas', settings: 'Ajustes', volver: 'Volver',
-    linkPlaylists: 'Vincular listas', linkHelp: 'Las canciones nuevas de YT Music se descargan y se añaden a la lista local.',
+    linkPlaylists: 'Vincular listas', linkHelp: 'Se descargan las novedades. Al sincronizar con tu cuenta, las canciones que añadas desde ahora se enviarán a la lista editable de YT Music. Los archivos locales se buscan por título y artista.',
     linkLocal: 'Local', linkSave: 'Vincular y sincronizar', unlinkPlaylist: 'Desvincular',
     linkMissingLocal: 'Crea una lista local en Biblioteca.', linkMissingRemote: 'Sincroniza tu cuenta de YouTube Music para cargar sus listas.',
     linkSyncing: 'Sincronizando la lista local…', linkDone: nombre => `Vinculada a ${nombre}`,
@@ -276,7 +276,7 @@ const TRADUCCIONES = {
   en: {
     songs: 'Songs', albums: 'Albums', artists: 'Artists',
     playlists: 'Playlists', settings: 'Settings', volver: 'Back',
-    linkPlaylists: 'Link playlists', linkHelp: 'New songs from YT Music are downloaded and added to the local playlist.',
+    linkPlaylists: 'Link playlists', linkHelp: 'New songs are downloaded. When you sync your account, songs you add from now on are sent to the editable YT Music playlist. Local files are matched by title and artist.',
     linkLocal: 'Local', linkSave: 'Link and sync', unlinkPlaylist: 'Unlink',
     linkMissingLocal: 'Create a local playlist in Library.', linkMissingRemote: 'Sync your YouTube Music account to load its playlists.',
     linkSyncing: 'Syncing the local playlist…', linkDone: name => `Linked to ${name}`,
@@ -1882,6 +1882,7 @@ function showPlaylistView(id) {
       const fila = makeRow(t, i, reproducibles, '4col', espejo ? null : {
       onRemove: (track) => {
         pl.tracks = pl.tracks.filter(p => p !== track.path);
+        if (pl.youtube_pendientes) pl.youtube_pendientes = pl.youtube_pendientes.filter(p => p !== track.path);
         showPlaylistView(id);
         saveState();
       },
@@ -3789,7 +3790,7 @@ async function importarRutas(paths, playlistId = null) {
 
   if (playlistId) {
     const pl = state.playlists.find(x => x.id === playlistId);
-    if (pl && !pl.youtube) added.forEach(t => { if (!pl.tracks.includes(t.path)) pl.tracks.push(t.path); });
+    if (pl && !pl.youtube) added.forEach(t => { if (!pl.tracks.includes(t.path)) anadirPistaLocal(pl, t.path); });
   }
 
   renderSongs(); renderAlbums(); renderArtists(); renderFavorites(); renderHome();
@@ -4369,7 +4370,7 @@ function copiarPistaALista(contexto, destino) {
       mostrarAvisoCtx(T.ctxContains(destino.name));
       return;
     }
-    destino.tracks.push(pista.path);
+    anadirPistaLocal(destino, pista.path);
     if (currentView === 'playlist' && activePlaylistId === destino.id) showPlaylistView(destino.id);
     saveState();
     mostrarAvisoCtx(T.ctxCopied(destino.name));

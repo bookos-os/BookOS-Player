@@ -1290,6 +1290,7 @@ fn main() {
             youtube::iniciar_sesion_youtube,
             youtube::cerrar_sesion_youtube,
             youtube::leer_biblioteca_youtube,
+            youtube::anadir_a_youtube,
             youtube::buscar_youtube_music,
             youtube::fuente_audio_youtube,
             youtube::foto_artista_youtube,

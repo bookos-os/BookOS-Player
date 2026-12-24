@@ -794,7 +794,7 @@ fun PantallaLista(id: String) = ConBiblioteca { bib ->
                     if (lista.youtubeId != null) {
                         ItemMenu(R.drawable.ic_download, stringResource(R.string.sincronizar_youtube), { menu = false }) { ui.app.descargasYouTube.sincronizarLista(id) }
                         ItemMenu(R.drawable.ic_close, stringResource(R.string.desvincular_youtube), { menu = false }) {
-                            ui.app.estado.editarLista(id) { it.copy(youtubeId = null, youtubeTitulo = null, ultimaSincronizacionMs = 0, cancionesAnadidas = 0) }
+                            ui.app.estado.editarLista(id) { it.copy(youtubeId = null, pendientesYouTube = null, youtubeTitulo = null, ultimaSincronizacionMs = 0, cancionesAnadidas = 0) }
                         }
                     }
                     ItemMenu(R.drawable.ic_edit, stringResource(R.string.renombrar), { menu = false }) { renombrar = true }

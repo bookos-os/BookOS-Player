@@ -348,7 +348,7 @@
     <string name="sin_descargas">Todavía no hay descargas</string>
     <string name="sin_descargas_detalle">Descarga una canción o lista de YouTube Music para escuchar sin Internet.</string>
     <string name="vincular_youtube">Vincular con YouTube Music</string>
-    <string name="vincular_youtube_detalle">Las canciones nuevas se descargarán y se añadirán a tu lista local. Lo que añadiste tú se conserva. YouTube no se modifica.</string>
+    <string name="vincular_youtube_detalle">Descarga las novedades. Con sesión iniciada, al sincronizar se añadirán a la lista editable de YouTube Music las canciones que agregues desde ahora. Los archivos locales se buscan por título y artista.</string>
     <string name="enlace_lista_youtube">Enlace de la lista</string>
     <string name="vincular_y_descargar">Vincular y descargar</string>
     <string name="sincronizando_listas">Actualizando listas…</string>

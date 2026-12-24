@@ -263,7 +263,8 @@ function pintarEnlaceLocal(lista) {
         ? T.youtubeErrors[errorCuentaYoutube] || T.linkMissingRemote
         : origen.youtube.entries.some(pista => !pista.path) ? T.linkPending : '';
   $('youtubeStatus').hidden = false;
-  $('youtubeStatus').textContent = [origen && T.linkDone(origen.name), mensaje].filter(Boolean).join(' · ');
+  $('youtubeStatus').textContent = [origen && T.linkDone(origen.name), mensaje,
+    lista.youtube_pendientes?.length && (LANG === 'es' ? 'Pendientes de enviar a YT Music' : 'Pending upload to YT Music')].filter(Boolean).join(' · ');
 }
 
 // La misma canción puede estar dos veces con rutas distintas: el FLAC que ya
@@ -371,6 +372,7 @@ $('playlistLinkForm').addEventListener('submit', evento => {
   const local = state.playlists.find(lista => lista.id === seleccionEnlace('playlistLinkLocal') && !lista.youtube);
   const origen = state.playlists.find(lista => lista.id === seleccionEnlace('playlistLinkRemote') && lista.youtube);
   if (!local || !origen) return;
+  if (local.youtube_vinculada !== origen.youtube.id || !local.youtube_pendientes) local.youtube_pendientes = [];
   local.youtube_vinculada = origen.youtube.id;
   $('playlistLink').close();
   sincronizarEnlaceLocal(origen);
@@ -379,6 +381,7 @@ $('playlistUnlink').addEventListener('click', () => {
   const local = state.playlists.find(lista => lista.id === seleccionEnlace('playlistLinkLocal') && !lista.youtube);
   if (!local) return;
   delete local.youtube_vinculada;
+  delete local.youtube_pendientes;
   $('playlistLink').close();
   saveState();
   refrescarBibliotecaYoutube();
@@ -609,6 +612,44 @@ async function descargarPendientesYoutube(lista, generacion = generacionYoutube)
   refrescarBibliotecaYoutube();
 }
 
+function anadirPistaLocal(lista, ruta) {
+  lista.tracks.push(ruta);
+  lista.youtube_pendientes?.push(ruta);
+}
+
+async function enviarNovedadesYoutube(origen, generacion) {
+  const lista = origen.youtube.id;
+  const presentes = new Set(origen.youtube.entries.map(p => p.id));
+  for (const local of state.playlists) {
+    if (local.youtube_vinculada !== lista || !local.youtube_pendientes?.length) continue;
+    const resueltas = new Map();
+    for (const ruta of [...local.youtube_pendientes]) {
+      const pista = library.find(p => p.path === ruta) || state.imported_tracks.find(p => p.path === ruta);
+      let video = pista?.youtube_id;
+      if (!video && pista?.title?.trim() && pista.artist?.trim()) {
+        const consulta = pista.title + ' ' + pista.artist;
+        const resultados = await invoke('buscar_youtube_music', { consulta, idioma: LANG });
+        const iguales = resultados.filter(p => p.title.toLowerCase() === pista.title.toLowerCase()
+          && p.artist?.toLowerCase() === pista.artist.toLowerCase());
+        if (iguales.length === 1) video = iguales[0].id;
+      }
+      if (video) resueltas.set(ruta, video);
+    }
+    if (generacion !== generacionYoutube) return;
+    if (!state.playlists.includes(local) || local.youtube_vinculada !== lista) continue;
+    const rutas = local.youtube_pendientes.filter(r => resueltas.has(r) && local.tracks.includes(r));
+    const videos = [...new Set(rutas.map(r => resueltas.get(r)))].filter(id => !presentes.has(id));
+    if (videos.length) {
+      await invoke('anadir_a_youtube', { lista, videos });
+      videos.forEach(id => presentes.add(id));
+    }
+    if (local.youtube_vinculada === lista) {
+      local.youtube_pendientes = local.youtube_pendientes.filter(r => !rutas.includes(r));
+      saveState();
+    }
+  }
+}
+
 async function revisarListasYoutube(manual = false) {
   if (faseSincronizacionYoutube || ocupadaSesionYoutube || sesionYoutube !== 'guardada' || (!manual && (!state.youtube_sync || !navigator.onLine))) return;
   const generacion = generacionYoutube;
@@ -642,6 +683,15 @@ async function revisarListasYoutube(manual = false) {
     updatePlaylistNav();
     for (const lista of listas) incorporarDescargas(lista);
     saveState();
+    refrescarBibliotecaYoutube();
+    for (const lista of listas) {
+      if (generacion !== generacionYoutube) return;
+      try {
+        await enviarNovedadesYoutube(lista, generacion);
+      } catch (error) {
+        errorCuentaYoutube = error;
+      }
+    }
     refrescarBibliotecaYoutube();
     const descargar = lista => state.youtube_auto_download || state.playlists.some(local => !local.youtube && local.youtube_vinculada === lista.youtube.id);
     if (listas.some(lista => descargar(lista) && lista.youtube.entries.some(pista => !pista.path))) {

@@ -338,7 +338,7 @@
     <string name="sin_descargas">No downloads yet</string>
     <string name="sin_descargas_detalle">Download a YouTube Music song or playlist to listen without Internet.</string>
     <string name="vincular_youtube">Link to YouTube Music</string>
-    <string name="vincular_youtube_detalle">New songs will be downloaded and added to your local playlist. Your own songs stay. Nothing changes on YouTube.</string>
+    <string name="vincular_youtube_detalle">Download new songs. When signed in, sync also adds songs you add from now on to the editable YouTube Music playlist. Local files are matched by title and artist.</string>
     <string name="enlace_lista_youtube">Playlist link</string>
     <string name="vincular_y_descargar">Link and download</string>
     <string name="sincronizando_listas">Updating playlists…</string>

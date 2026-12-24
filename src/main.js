@@ -66,7 +66,7 @@ const TRADUCCIONES = {
   es: {
     songs: 'Canciones', albums: 'Álbumes', artists: 'Artistas',
     playlists: 'Listas', settings: 'Ajustes', volver: 'Volver',
-    linkPlaylists: 'Vincular listas', linkHelp: 'Las canciones nuevas de YT Music se descargan y se añaden a la lista local.',
+    linkPlaylists: 'Vincular listas', linkHelp: 'Se descargan las novedades. Al sincronizar con tu cuenta, las canciones que añadas desde ahora se enviarán a la lista editable de YT Music. Los archivos locales se buscan por título y artista.',
     linkLocal: 'Local', linkSave: 'Vincular y sincronizar', unlinkPlaylist: 'Desvincular',
     linkMissingLocal: 'Crea una lista local en Biblioteca.', linkMissingRemote: 'Sincroniza tu cuenta de YouTube Music para cargar sus listas.',
     linkSyncing: 'Sincronizando la lista local…', linkDone: nombre => `Vinculada a ${nombre}`,
@@ -258,7 +258,7 @@ const TRADUCCIONES = {
   en: {
     songs: 'Songs', albums: 'Albums', artists: 'Artists',
     playlists: 'Playlists', settings: 'Settings', volver: 'Back',
-    linkPlaylists: 'Link playlists', linkHelp: 'New songs from YT Music are downloaded and added to the local playlist.',
+    linkPlaylists: 'Link playlists', linkHelp: 'New songs are downloaded. When you sync your account, songs you add from now on are sent to the editable YT Music playlist. Local files are matched by title and artist.',
     linkLocal: 'Local', linkSave: 'Link and sync', unlinkPlaylist: 'Unlink',
     linkMissingLocal: 'Create a local playlist in Library.', linkMissingRemote: 'Sync your YouTube Music account to load its playlists.',
     linkSyncing: 'Syncing the local playlist…', linkDone: name => `Linked to ${name}`,
@@ -1095,21 +1095,21 @@ function makeRow(track, index, tracks, cols = '4col', opts = null) {
   const fav = isFavorite(track.path);
   const favLabel = fav ? T.removeFavorite : T.like;
   const likeHtml = `<button class="tr-like${fav ? ' active' : ''}" title="${favLabel}" aria-label="${favLabel}">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="${fav ? 'currentColor' : 'none'}"><g transform="translate(-0.960 -0.960) scale(1.08)"><path d="M12 20.2c-.3 0-.6-.1-.8-.3C7 16.6 3.5 13.6 3.5 9.7c0-2.4 1.8-4.2 4.1-4.2 1.8 0 3.4 1 4.4 2.6 1-1.6 2.6-2.6 4.4-2.6 2.3 0 4.1 1.8 4.1 4.2 0 3.9-3.5 6.9-7.7 10.2-.2.2-.5.3-.8.3z" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
     </button>`;
   const menuHtml = `<button class="tr-menu" type="button" aria-label="${T.ctxMore}">${$('qpMenuIcon').innerHTML}</button>`;
 
   let inner = '';
   if (cols === '2col') {
     inner = `<div class="tr-num">${index + 1}</div>
-      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg></div>
+      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M7.500 5v14c0 .900 1 1.500 1.800 1l10.600-7c.700-.500.700-1.500 0-2L9.300 4C8.500 3.500 7.500 4.100 7.500 5z" fill="currentColor"/></g></svg></div>
       <div class="tr-eq"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
       <div class="tr-title-wrap">${coverHtml}<button type="button" class="tr-title tr-play-track"><span class="tr-track-name">${title}</span></button>${likeHtml}</div>
       <div class="tr-dur">${dur}</div>
       ${menuHtml}`;
   } else if (conTresColumnas) {
     inner = `<div class="tr-num">${index + 1}</div>
-      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg></div>
+      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M7.500 5v14c0 .900 1 1.500 1.800 1l10.600-7c.700-.500.700-1.500 0-2L9.300 4C8.500 3.500 7.500 4.100 7.500 5z" fill="currentColor"/></g></svg></div>
       <div class="tr-eq"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
       <div class="tr-title-wrap">${coverHtml}<button type="button" class="tr-title tr-play-track"><span class="tr-track-name">${title}</span></button>${likeHtml}</div>
       ${cols === '3col-artist' ? `<div class="tr-artist">${artist}</div>` : `<div class="tr-album">${album}</div>`}
@@ -1117,7 +1117,7 @@ function makeRow(track, index, tracks, cols = '4col', opts = null) {
       ${menuHtml}`;
   } else {
     inner = `<div class="tr-num">${index + 1}</div>
-      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/></svg></div>
+      <div class="tr-play-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M7.500 5v14c0 .900 1 1.500 1.800 1l10.600-7c.700-.500.700-1.500 0-2L9.300 4C8.500 3.500 7.500 4.100 7.500 5z" fill="currentColor"/></g></svg></div>
       <div class="tr-eq"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
       <div class="tr-title-wrap">${coverHtml}<button type="button" class="tr-title tr-play-track"><span class="tr-track-name">${title}</span></button>${likeHtml}</div>
       <div class="tr-artist">${artist}</div>
@@ -1598,8 +1598,8 @@ $('clearSmartBtn').addEventListener('click', () => {
 $('homeStatsBtn').addEventListener('click', () => showView('stats'));
 
 // ── Playlists ──────────────────────────────────────────────────────────────
-const iconoLista = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>`;
+const iconoLista = `<svg width="20" height="20" viewBox="0 0 24 24"
+  aria-hidden="true" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M4.500 6.500h15M4.500 11.500h15M4.500 16.500h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.800 14.800v5.400l4.200-2.700z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/></g></svg>`;
 
 function abrirLista(id) {
   if (activePlaylistId !== id) plFilterQuery = '';
@@ -1844,6 +1844,7 @@ function showPlaylistView(id) {
       const fila = makeRow(t, i, reproducibles, '4col', espejo ? null : {
       onRemove: (track) => {
         pl.tracks = pl.tracks.filter(p => p !== track.path);
+        if (pl.youtube_pendientes) pl.youtube_pendientes = pl.youtube_pendientes.filter(p => p !== track.path);
         showPlaylistView(id);
         saveState();
       },
@@ -3733,7 +3734,7 @@ async function importarRutas(paths, playlistId = null) {
 
   if (playlistId) {
     const pl = state.playlists.find(x => x.id === playlistId);
-    if (pl && !pl.youtube) added.forEach(t => { if (!pl.tracks.includes(t.path)) pl.tracks.push(t.path); });
+    if (pl && !pl.youtube) added.forEach(t => { if (!pl.tracks.includes(t.path)) anadirPistaLocal(pl, t.path); });
   }
 
   renderSongs(); renderAlbums(); renderArtists(); renderFavorites(); renderHome();
@@ -3895,7 +3896,7 @@ function renderFolders() {
   state.music_folders.forEach(f => {
     const row = document.createElement('div');
     row.className = 'folder-row';
-    row.innerHTML = `<span class="folder-path">${esc(f)}</span><button class="folder-rm" type="button" aria-label="${esc(T.removeFolder(f))}"><svg width="12" height="12" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg></button>`;
+    row.innerHTML = `<span class="folder-path">${esc(f)}</span><button class="folder-rm" type="button" aria-label="${esc(T.removeFolder(f))}"><svg width="12" height="12" aria-hidden="true" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg></button>`;
     row.querySelector('.folder-rm').addEventListener('click', async () => {
       state.music_folders = state.music_folders.filter(x => x !== f);
       renderFolders(); await flushState(); await scanAll();
@@ -4306,7 +4307,7 @@ function copiarPistaALista(contexto, destino) {
       mostrarAvisoCtx(T.ctxContains(destino.name));
       return;
     }
-    destino.tracks.push(pista.path);
+    anadirPistaLocal(destino, pista.path);
     if (currentView === 'playlist' && activePlaylistId === destino.id) showPlaylistView(destino.id);
     saveState();
     mostrarAvisoCtx(T.ctxCopied(destino.name));
